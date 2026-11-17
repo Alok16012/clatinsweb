@@ -1,12 +1,15 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { blogs as staticBlogs, type Blog } from '@/data/blogs';
+import { sortBlogsNewestFirst } from '@/lib/blogDate';
 
 export default function BlogsScrollSection() {
-  const [blogs, setBlogs] = useState<Blog[]>(staticBlogs);
+  const [blogs, setBlogs] = useState<Blog[]>(() => sortBlogsNewestFirst(staticBlogs));
 
   useEffect(() => {
-    fetch('/api/blogs').then(r => r.json()).then(setBlogs).catch(() => {});
+    fetch('/api/blogs', { cache: 'no-store' })
+      .then(r => r.json())
+      .then((data: Blog[]) => { if (Array.isArray(data)) setBlogs(sortBlogsNewestFirst(data)); }).catch(() => {});
   }, []);
 
   // Duplicate for seamless infinite loop

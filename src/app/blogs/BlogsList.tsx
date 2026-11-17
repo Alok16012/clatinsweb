@@ -1,47 +1,20 @@
 'use client';
 import { useState, useMemo } from 'react';
 import type { Blog } from '@/data/blogs';
+import { parseBlogDate, sortBlogsNewestFirst } from '@/lib/blogDate';
 
 const MONTH_NAMES = [
   'January','February','March','April','May','June',
   'July','August','September','October','November','December',
 ];
 
-const MONTH_MAP: Record<string, number> = {
-  jan:0, feb:1, mar:2, apr:3, may:4, jun:5,
-  jul:6, aug:7, sep:8, oct:9, nov:10, dec:11,
-  january:0, february:1, march:2, april:3, june:5,
-  july:6, august:7, september:8, october:9, november:10, december:11,
-};
-
-function parseBlogDate(dateStr: string): Date | null {
-  if (!dateStr) return null;
-
-  // "DD Mon YYYY" or "DD Mon, YYYY"  →  "05 Jun 2026", "15 May, 2026"
-  const ddMonYYYY = dateStr.match(/^(\d{1,2})\s+([A-Za-z]+),?\s+(\d{4})$/);
-  if (ddMonYYYY) {
-    const mo = MONTH_MAP[ddMonYYYY[2].toLowerCase()];
-    if (mo !== undefined) return new Date(+ddMonYYYY[3], mo, +ddMonYYYY[1]);
-  }
-
-  // "Mon DD, YYYY"  →  "May 10, 2026", "April 28, 2026"
-  const monDDYYYY = dateStr.match(/^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/);
-  if (monDDYYYY) {
-    const mo = MONTH_MAP[monDDYYYY[1].toLowerCase()];
-    if (mo !== undefined) return new Date(+monDDYYYY[3], mo, +monDDYYYY[2]);
-  }
-
-  // ISO / anything else
-  const d = new Date(dateStr);
-  return isNaN(d.getTime()) ? null : d;
-}
-
 export default function BlogsList({ blogs, categories }: { blogs: Blog[]; categories?: { name: string; color: string }[] }) {
   const now = new Date();
   const [activeCategory, setActiveCategory] = useState('All');
-  // -1 = All Months; default = current month
-  const [selectedMonth, setSelectedMonth] = useState(now.getMonth());
-  const [selectedYear, setSelectedYear]   = useState(now.getFullYear());
+  // -1 = All Months / All Years. Default to showing everything so recent posts
+  // are never hidden just because nothing was published in the current month.
+  const [selectedMonth, setSelectedMonth] = useState(-1);
+  const [selectedYear, setSelectedYear]   = useState(-1);
 
   // Years that have at least one blog (+ current year always present)
   const availableYears = useMemo(() => {
@@ -70,20 +43,13 @@ export default function BlogsList({ blogs, categories }: { blogs: Blog[]; catego
     if (activeCategory !== 'All') result = result.filter((b) => b.category === activeCategory);
     result = result.filter((b) => {
       const d = parseBlogDate(b.date);
-      if (!d) return selectedMonth === -1; // unknown date only in "All Months"
-      if (d.getFullYear() !== selectedYear) return false;
+      if (!d) return selectedMonth === -1 && selectedYear === -1; // undated only in "All"
+      if (selectedYear !== -1 && d.getFullYear() !== selectedYear) return false;
       if (selectedMonth === -1) return true;  // any month of this year
       return d.getMonth() === selectedMonth;
     });
-    // Most recent first, then chronologically descending. Undated posts sink to the bottom.
-    result = [...result].sort((a, b) => {
-      const da = parseBlogDate(a.date);
-      const db = parseBlogDate(b.date);
-      if (!da && !db) return 0;
-      if (!da) return 1;
-      if (!db) return -1;
-      return db.getTime() - da.getTime();
-    });
+    // Most recent first. Undated posts sink to the bottom.
+    result = sortBlogsNewestFirst(result);
     return result;
   }, [blogs, activeCategory, selectedMonth, selectedYear]);
 
@@ -123,6 +89,7 @@ export default function BlogsList({ blogs, categories }: { blogs: Blog[]; catego
               <label className="block text-xs font-bold text-gray-500 mb-1.5 ml-0.5">Select Year</label>
               <div className="relative">
                 <select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} className={selectBase}>
+                  <option value={-1}>All Years</option>
                   {availableYears.map((y) => (
                     <option key={y} value={y}>{y}</option>
                   ))}
@@ -156,10 +123,10 @@ export default function BlogsList({ blogs, categories }: { blogs: Blog[]; catego
       {filtered.length === 0 ? (
         <div className="text-center py-20">
           <div className="text-5xl mb-4">📭</div>
-          <p className="text-gray-500 mb-1 font-semibold">No articles for {selectedMonth === -1 ? 'All Months' : MONTH_NAMES[selectedMonth]} {selectedYear}</p>
+          <p className="text-gray-500 mb-1 font-semibold">No articles for {selectedMonth === -1 ? 'All Months' : MONTH_NAMES[selectedMonth]} {selectedYear === -1 ? '' : selectedYear}</p>
           <p className="text-gray-400 text-sm mb-4">Try a different month or view all articles.</p>
           <button
-            onClick={() => { setSelectedMonth(-1); setActiveCategory('All'); }}
+            onClick={() => { setSelectedMonth(-1); setSelectedYear(-1); setActiveCategory('All'); }}
             className="text-sm font-semibold px-5 py-2 rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50">
             Show All Articles
           </button>

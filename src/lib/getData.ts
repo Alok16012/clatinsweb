@@ -12,6 +12,7 @@ import { exams as defaultExams } from '@/data/exams';
 import { blogs as defaultBlogs } from '@/data/blogs';
 import { defaultCourseCategories } from '@/data/courseCategories';
 import { defaultHomeContent } from '@/data/homeContent';
+import { sortBlogsNewestFirst } from './blogDate';
 
 import type { Course } from '@/data/courses';
 import type { Batch } from '@/data/batches';
@@ -247,12 +248,16 @@ export async function getFacultyBySlug(slug: string): Promise<FacultyMember | un
 }
 
 export async function getBlogs(): Promise<Blog[]> {
+  return sortBlogsNewestFirst(await fetchBlogs());
+}
+
+async function fetchBlogs(): Promise<Blog[]> {
   if (!isSupabaseConfigured()) return defaultBlogs;
   try {
     const { data, error } = await supabaseAdmin()
       .from('blogs')
       .select(BLOG_COLUMNS)
-      .order('created_at', { ascending: true });
+      .order('created_at', { ascending: false });
     if (error) throw error;
     // Return Supabase data even if empty — only fall back if query itself failed
     if (data !== null) return data as Blog[];
