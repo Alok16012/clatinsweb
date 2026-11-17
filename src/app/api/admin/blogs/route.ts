@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthenticatedRequest } from '@/lib/auth';
 import { generateSlug } from '@/lib/dataStore';
-import { supabaseAdmin, BLOG_COLUMNS, blogToRow } from '@/lib/supabase';
+import { supabaseAdmin, BLOG_COLUMNS, BLOG_LIST_COLUMNS, blogToRow } from '@/lib/supabase';
 
 export async function GET(req: NextRequest) {
   if (!isAuthenticatedRequest(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { data, error } = await supabaseAdmin()
     .from('blogs')
-    .select(BLOG_COLUMNS)
-    .order('created_at', { ascending: true });
+    .select(BLOG_LIST_COLUMNS)
+    .order('created_at', { ascending: false });
   if (error) return NextResponse.json({ error: 'Failed to load blogs' }, { status: 500 });
   return NextResponse.json(data ?? []);
 }

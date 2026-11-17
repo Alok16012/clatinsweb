@@ -3,9 +3,10 @@
  * and fall back to TypeScript defaults.
  * Only usable in Server Components / API routes (uses fs).
  */
+import { cache } from 'react';
 import { readJSON } from './dataStore';
 import { readFaculty } from './facultyStore';
-import { supabaseAdmin, BLOG_COLUMNS, COURSE_COLUMNS, BATCH_COLUMNS, EXAM_COLUMNS, COURSE_CATEGORY_COLUMNS, isSupabaseConfigured } from './supabase';
+import { supabaseAdmin, BLOG_COLUMNS, BLOG_LIST_COLUMNS, COURSE_COLUMNS, BATCH_COLUMNS, EXAM_COLUMNS, COURSE_CATEGORY_COLUMNS, isSupabaseConfigured } from './supabase';
 import { courses as defaultCourses } from '@/data/courses';
 import { batches as defaultBatches } from '@/data/batches';
 import { exams as defaultExams } from '@/data/exams';
@@ -247,22 +248,27 @@ export async function getFacultyBySlug(slug: string): Promise<FacultyMember | un
   return faculty.find((f) => f.slug === slug);
 }
 
+/**
+ * Blog list for cards/listings, newest first. `content` is always an empty
+ * string here — use getBlogBySlug() when the article body is needed.
+ */
 export async function getBlogs(): Promise<Blog[]> {
-  return sortBlogsNewestFirst(await fetchBlogs());
+  return sortBlogsNewestFirst(await fetchBlogList());
 }
 
-async function fetchBlogs(): Promise<Blog[]> {
+async function fetchBlogList(): Promise<Blog[]> {
   if (!isSupabaseConfigured()) return defaultBlogs;
   try {
     const { data, error } = await supabaseAdmin()
       .from('blogs')
-      .select(BLOG_COLUMNS)
+      .select(BLOG_LIST_COLUMNS)
       .order('created_at', { ascending: false });
     if (error) throw error;
     // Return Supabase data even if empty — only fall back if query itself failed
-    if (data !== null) return data as Blog[];
-  } catch {
-    // table missing or unreachable — fall back to bundled defaults
+    if (data !== null) return (data as unknown as Omit<Blog, 'content'>[]).map((b) => ({ ...b, content: '' }));
+  } catch (err) {
+    // table missing, unreachable or project restricted — fall back to bundled defaults
+    console.error('[getBlogs] Supabase query failed, serving bundled default blogs:', err);
   }
   return defaultBlogs;
 }
@@ -321,8 +327,24 @@ export async function getHomeContent(): Promise<HomeContent> {
 
 export { mergeHomeContent };
 
-export async function getBlogBySlug(slug: string): Promise<Blog | undefined> {
-  const decoded = decodeURIComponent(slug);
-  const all = await getBlogs();
-  return all.find((b) => b.slug === decoded || b.slug === slug);
-}
+/** Single blog including its full content. Deduped per request via React cache. */
+export const getBlogBySlug = cache(async (slug: string): Promise<Blog | undefined> => {
+  let decoded = slug;
+  try { decoded = decodeURIComponent(slug); } catch { /* already decoded */ }
+  const candidates = Array.from(new Set([decoded, slug]));
+
+  if (isSupabaseConfigured()) {
+    try {
+      const { data, error } = await supabaseAdmin()
+        .from('blogs')
+        .select(BLOG_COLUMNS)
+        .in('slug', candidates)
+        .limit(1);
+      if (error) throw error;
+      return (data?.[0] as unknown as Blog | undefined) ?? undefined;
+    } catch (err) {
+      console.error('[getBlogBySlug] Supabase query failed, using bundled default blogs:', err);
+    }
+  }
+  return defaultBlogs.find((b) => candidates.includes(b.slug));
+});

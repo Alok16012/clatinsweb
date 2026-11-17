@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const blog = await getBlogBySlug(decodeURIComponent(slug));
+  const blog = await getBlogBySlug(slug);
   if (!blog) return { title: 'Blog Not Found' };
   return {
     title: `${blog.title} | CLATians Blog`,
@@ -96,14 +96,13 @@ function renderContent(content: string) {
 export default async function BlogDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const decodedSlug = decodeURIComponent(slug);
-  const allBlogs = await getBlogs();
-  const blog = allBlogs.find((b) => b.slug === decodedSlug || b.slug === slug);
+  // Full article for this slug only; the list below carries no article bodies.
+  const [blog, allBlogs] = await Promise.all([getBlogBySlug(slug), getBlogs()]);
   if (!blog) notFound();
 
-  // getBlogs() returns oldest→newest (ordered by created_at asc), so reverse for most-recent first
+  // getBlogs() is newest-first
   const relatedBlogs = allBlogs
-    .filter((b) => b.slug !== decodedSlug && b.slug !== slug)
-    .reverse()
+    .filter((b) => b.slug !== decodedSlug && b.slug !== slug && b.slug !== blog.slug)
     .slice(0, 3);
 
   return (

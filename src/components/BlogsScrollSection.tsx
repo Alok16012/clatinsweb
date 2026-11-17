@@ -12,8 +12,9 @@ export default function BlogsScrollSection() {
       .then((data: Blog[]) => { if (Array.isArray(data)) setBlogs(sortBlogsNewestFirst(data)); }).catch(() => {});
   }, []);
 
-  // Duplicate for seamless infinite loop
-  const items = [...blogs, ...blogs];
+  // Latest 12 only, duplicated for a seamless infinite loop
+  const latest = blogs.slice(0, 12);
+  const items = [...latest, ...latest];
 
   return (
     <section className="py-8 md:py-14 overflow-hidden" style={{ background: '#F8FAFC' }}>

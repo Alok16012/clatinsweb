@@ -26,8 +26,13 @@ export const LEAD_COLUMNS_BASE = 'id, timestamp:created_at, name, phone, email, 
 export const CATEGORY_COLUMNS = 'id, name, color';
 export const COURSE_CATEGORY_COLUMNS = 'key, label, icon, color, accent, bg';
 
-export const BLOG_COLUMNS =
-  'slug, title, excerpt, content, category, categoryColor:category_color, author, authorAvatar:author_avatar, date, readTime:read_time, tags';
+// List views never need the article body. Leaving `content` out keeps a
+// blog-list query to a few KB instead of several MB (the body of every post),
+// which is what exhausted the Supabase egress quota.
+export const BLOG_LIST_COLUMNS =
+  'slug, title, excerpt, category, categoryColor:category_color, author, authorAvatar:author_avatar, date, readTime:read_time, tags';
+
+export const BLOG_COLUMNS = `${BLOG_LIST_COLUMNS}, content`;
 
 // Maps the app's camelCase Blog shape to the snake_case blogs table columns.
 export function blogToRow(b: Record<string, unknown>) {
