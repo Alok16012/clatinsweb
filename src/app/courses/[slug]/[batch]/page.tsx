@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 const cardPalettes: Record<string, { from: string; to: string; accent: string }> = {
-  'Target Batch':     { from: '#0f3460', to: '#1a6b5c', accent: '#08BD80' },
+  'Target Batch':     { from: '#0E3A8A', to: '#1a6b5c', accent: '#0056D2' },
   'Foundation Batch': { from: '#1e3a5f', to: '#1d4ed8', accent: '#3b82f6' },
   'Dream Batch':      { from: '#3b1f6b', to: '#7c3aed', accent: '#8b5cf6' },
   'Crash Course':     { from: '#7c1d1d', to: '#c2410c', accent: '#f97316' },
@@ -56,7 +56,7 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
   const seatsLeft    = batch.seats - batch.filled;
   const pct          = Math.round((batch.filled / batch.seats) * 100);
   const st           = statusConfig[batch.status];
-  const palette      = cardPalettes[batch.batchType] || { from: '#060d1f', to: '#0D1837', accent: '#08BD80' };
+  const palette      = cardPalettes[batch.batchType] || { from: '#040B26', to: '#07133B', accent: '#0056D2' };
   const typeStyle    = batchTypeColors[batch.batchType] || { bg: '#f3f4f6', color: '#374151' };
 
   const sampleReviews = [
@@ -81,7 +81,7 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
   return (
     <>
       <Navbar />
-      <main className="pb-20 md:pb-0" style={{ background: '#F8FAFC' }}>
+      <main className="pb-20 md:pb-0" style={{ background: '#F2F3F8' }}>
 
         {/* ── Hero ──────────────────────────────────────────── */}
         <div className="relative overflow-hidden"
@@ -123,7 +123,7 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
                   </span>
                 </div>
 
-                <h1 className="text-2xl md:text-4xl font-black text-white leading-tight mb-2">
+                <h1 className="text-2xl md:text-4xl font-bold text-white leading-tight mb-2">
                   {batch.name}
                 </h1>
                 <p className="text-white/60 text-sm md:text-base mb-6">
@@ -142,7 +142,7 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
                       className="rounded-xl px-4 py-3"
                       style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.1)' }}>
                       <div className="text-white/50 text-[10px] mb-0.5">{d.icon} {d.label}</div>
-                      <div className="text-white font-black text-sm">{d.val}</div>
+                      <div className="text-white font-bold text-sm">{d.val}</div>
                     </div>
                   ))}
                 </div>
@@ -164,7 +164,7 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
                 {/* CTAs */}
                 <div className="flex gap-3 flex-wrap">
                   <a href="tel:8507700177"
-                    className="px-7 py-3.5 rounded-xl font-black text-white text-sm hover:opacity-90 transition-opacity"
+                    className="px-7 py-3.5 rounded-xl font-bold text-white text-sm hover:opacity-90 transition-opacity"
                     style={{ background: palette.accent }}>
                     📞 Enroll Now — {batch.fee}
                   </a>
@@ -183,7 +183,7 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
                   <p className="text-white/50 text-xs font-bold uppercase tracking-wider mb-3">What&apos;s Included</p>
                   {batch.highlights.map((h, i) => (
                     <div key={i} className="flex items-start gap-3">
-                      <span className="w-5 h-5 rounded-full flex items-center justify-center text-white text-[9px] font-black flex-shrink-0 mt-0.5"
+                      <span className="w-5 h-5 rounded-full flex items-center justify-center text-white text-[9px] font-bold flex-shrink-0 mt-0.5"
                         style={{ background: palette.accent }}>✓</span>
                       <span className="text-white/85 text-sm leading-snug">{h}</span>
                     </div>
@@ -203,14 +203,14 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
 
               {/* About + Faculty combined */}
               <div className="bg-white rounded-2xl p-5"
-                style={{ border: '1.5px solid #E9EEF2', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' }}>
+                style={{ border: '1.5px solid #E5E9F2', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' }}>
                 <p className="text-base text-gray-600 leading-relaxed mb-4">{batch.description}</p>
                 <div className="flex flex-wrap gap-2 pt-3 border-t" style={{ borderColor: '#F3F4F6' }}>
                   <span className="text-sm font-bold mr-1" style={{ color: '#9CA3AF' }}>Faculty:</span>
                   {batch.faculty.map((f) => (
                     <div key={f} className="flex items-center gap-1.5 px-3 py-1.5 rounded-full"
-                      style={{ background: '#F0FDF9', border: '1px solid #C6F3E4' }}>
-                      <div className="w-5 h-5 rounded-full flex items-center justify-center text-white text-[9px] font-black flex-shrink-0"
+                      style={{ background: '#F0F5FF', border: '1px solid #B8D0FF' }}>
+                      <div className="w-5 h-5 rounded-full flex items-center justify-center text-white text-[9px] font-bold flex-shrink-0"
                         style={{ background: palette.accent }}>
                         {f.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()}
                       </div>
@@ -223,18 +223,18 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
               {/* Special Features */}
               {(batch.details?.aboutDuration || batch.details?.aboutStrategy || (batch.details?.aboutFeatures?.length ?? 0) > 0) && (
                 <div className="bg-white rounded-2xl p-5"
-                  style={{ border: '1.5px solid #E9EEF2', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' }}>
-                  <h2 className="text-sm font-black mb-3 uppercase tracking-wide" style={{ color: '#9CA3AF' }}>Special Features</h2>
+                  style={{ border: '1.5px solid #E5E9F2', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' }}>
+                  <h2 className="text-sm font-bold mb-3 uppercase tracking-wide" style={{ color: '#9CA3AF' }}>Special Features</h2>
                   <div className="space-y-3">
                     {batch.details?.aboutDuration && (
                       <p className="text-sm leading-relaxed">
-                        <span className="font-bold" style={{ color: '#0D1837' }}>Duration: </span>
+                        <span className="font-bold" style={{ color: '#07133B' }}>Duration: </span>
                         <span style={{ color: '#6B7280' }}>{batch.details.aboutDuration}</span>
                       </p>
                     )}
                     {batch.details?.aboutStrategy && (
                       <p className="text-sm leading-relaxed">
-                        <span className="font-bold" style={{ color: '#0D1837' }}>Batch Strategy: </span>
+                        <span className="font-bold" style={{ color: '#07133B' }}>Batch Strategy: </span>
                         <span style={{ color: '#6B7280' }}>{batch.details.aboutStrategy}</span>
                       </p>
                     )}
@@ -242,17 +242,17 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
                   {(batch.details?.aboutFeatures?.length ?? 0) > 0 && (
                     <div className="mt-4 pt-4 border-t" style={{ borderColor: '#F3F4F6' }}>
                       {batch.details?.aboutFeaturesLabel && (
-                        <p className="font-bold text-sm mb-2.5" style={{ color: '#0D1837' }}>{batch.details.aboutFeaturesLabel}</p>
+                        <p className="font-bold text-sm mb-2.5" style={{ color: '#07133B' }}>{batch.details.aboutFeaturesLabel}</p>
                       )}
                       <div className="grid sm:grid-cols-2 gap-3">
                         {batch.details!.aboutFeatures!.map((f, i) => (
                           <div key={i} className="rounded-xl p-3.5"
-                            style={{ background: '#F8FAFC', border: '1px solid #E9EEF2' }}>
+                            style={{ background: '#F2F3F8', border: '1px solid #E5E9F2' }}>
                             <div className="flex items-start gap-2.5">
-                              <span className="w-5 h-5 rounded-lg flex items-center justify-center text-white text-[10px] font-black flex-shrink-0 mt-0.5"
+                              <span className="w-5 h-5 rounded-lg flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0 mt-0.5"
                                 style={{ background: palette.accent }}>✓</span>
                               <div>
-                                <p className="font-bold text-sm leading-tight" style={{ color: '#0D1837' }}>{f.title}</p>
+                                <p className="font-bold text-sm leading-tight" style={{ color: '#07133B' }}>{f.title}</p>
                                 {f.subtitle && <p className="text-xs mt-0.5 leading-snug" style={{ color: '#6B7280' }}>{f.subtitle}</p>}
                               </div>
                             </div>
@@ -272,13 +272,13 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
               {/* Batch Includes — only when it actually has content (ignore blank entries) */}
               {batch.chips.filter((c) => c.trim()).length > 0 && (
                 <div className="bg-white rounded-2xl p-5"
-                  style={{ border: '1.5px solid #E9EEF2', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' }}>
-                  <h2 className="text-sm font-black mb-3 uppercase tracking-wide" style={{ color: '#9CA3AF' }}>Batch Includes</h2>
+                  style={{ border: '1.5px solid #E5E9F2', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' }}>
+                  <h2 className="text-sm font-bold mb-3 uppercase tracking-wide" style={{ color: '#9CA3AF' }}>Batch Includes</h2>
                   <div className="space-y-2">
                     {batch.chips.filter((c) => c.trim()).map((chip) => (
                       <div key={chip} className="flex items-center gap-2.5 py-2 px-3 rounded-xl"
-                        style={{ background: '#F0FDF9', border: '1px solid #C6F3E4' }}>
-                        <span className="w-4 h-4 rounded-full flex items-center justify-center text-white text-[9px] font-black flex-shrink-0"
+                        style={{ background: '#F0F5FF', border: '1px solid #B8D0FF' }}>
+                        <span className="w-4 h-4 rounded-full flex items-center justify-center text-white text-[9px] font-bold flex-shrink-0"
                           style={{ background: palette.accent }}>✓</span>
                         <span className="text-base font-semibold" style={{ color: '#0f766e' }}>{chip}</span>
                       </div>
@@ -290,20 +290,20 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
               {/* Pricing Plans */}
               {(batch.details?.plans?.length ?? 0) > 0 && (
                 <div>
-                  <h2 className="text-lg font-black mb-1" style={{ color: '#0D1837' }}>Choose Your Plan</h2>
+                  <h2 className="text-lg font-bold mb-1" style={{ color: '#1043E9' }}>Choose Your Plan</h2>
                   <p className="text-sm mb-3" style={{ color: '#6B7280' }}>Pick the plan that fits your preparation needs.</p>
                   <div className="grid md:grid-cols-2 gap-4">
                     {batch.details!.plans!.map((plan, i) => (
                       <div key={i} className="bg-white rounded-2xl p-5 flex flex-col"
-                        style={{ border: '1.5px solid #E9EEF2', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' }}>
-                        <h3 className="font-black text-base mb-1" style={{ color: '#0D1837' }}>{plan.name}</h3>
-                        <div className="text-2xl font-black mb-3" style={{ color: palette.accent }}>
+                        style={{ border: '1.5px solid #E5E9F2', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' }}>
+                        <h3 className="font-bold text-base mb-1" style={{ color: '#07133B' }}>{plan.name}</h3>
+                        <div className="text-2xl font-bold mb-3" style={{ color: palette.accent }}>
                           {plan.price && !plan.price.trim().startsWith('₹') ? `₹${plan.price}` : plan.price}
                         </div>
                         <div className="space-y-2 mb-4 flex-1">
                           {plan.features.map((f, j) => (
                             <div key={j} className="flex items-start gap-2">
-                              <span className="w-4 h-4 rounded-full flex items-center justify-center text-white text-[9px] font-black flex-shrink-0 mt-0.5"
+                              <span className="w-4 h-4 rounded-full flex items-center justify-center text-white text-[9px] font-bold flex-shrink-0 mt-0.5"
                                 style={{ background: palette.accent }}>✓</span>
                               <span className="text-sm text-gray-700 leading-snug">{f}</span>
                             </div>
@@ -323,12 +323,12 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
               {/* More Details — numbered points */}
               {(batch.details?.moreDetails?.length ?? 0) > 0 && (
                 <div className="bg-white rounded-2xl p-5"
-                  style={{ border: '1.5px solid #E9EEF2', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' }}>
-                  <h2 className="text-sm font-black mb-3 uppercase tracking-wide" style={{ color: '#9CA3AF' }}>More Details</h2>
+                  style={{ border: '1.5px solid #E5E9F2', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' }}>
+                  <h2 className="text-sm font-bold mb-3 uppercase tracking-wide" style={{ color: '#9CA3AF' }}>More Details</h2>
                   <div className="space-y-3">
                     {batch.details!.moreDetails!.map((d, i) => (
                       <div key={i} className="flex items-start gap-3">
-                        <span className="w-6 h-6 rounded-lg flex items-center justify-center text-white text-[11px] font-black flex-shrink-0"
+                        <span className="w-6 h-6 rounded-lg flex items-center justify-center text-white text-[11px] font-bold flex-shrink-0"
                           style={{ background: palette.accent }}>{String(i + 1).padStart(2, '0')}</span>
                         <span className="text-sm text-gray-700 leading-relaxed">{d}</span>
                       </div>
@@ -339,17 +339,17 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
 
               {/* Student Reviews — 2 col compact */}
               <div>
-                <h2 className="text-lg font-black mb-3" style={{ color: '#0D1837' }}>Student Reviews</h2>
+                <h2 className="text-lg font-bold mb-3" style={{ color: '#1043E9' }}>Student Reviews</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {reviews.map((r) => (
                     <div key={r.name} className="bg-white rounded-2xl p-4"
-                      style={{ border: '1.5px solid #E9EEF2' }}>
+                      style={{ border: '1.5px solid #E5E9F2' }}>
                       <div className="flex items-center gap-2.5 mb-2">
-                        <div className="w-10 h-10 rounded-full flex items-center justify-center text-white font-black text-sm flex-shrink-0"
+                        <div className="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm flex-shrink-0"
                           style={{ background: r.color }}>{r.avatar}</div>
                         <div>
-                          <p className="font-bold text-base leading-tight" style={{ color: '#0D1837' }}>{r.name}</p>
-                          <p className="text-sm font-bold" style={{ color: '#08BD80' }}>{r.badge} · CLAT</p>
+                          <p className="font-bold text-base leading-tight" style={{ color: '#07133B' }}>{r.name}</p>
+                          <p className="text-sm font-bold" style={{ color: '#0056D2' }}>{r.badge} · CLAT</p>
                         </div>
                         <span className="ml-auto text-sm" style={{ color: '#f59e0b' }}>⭐⭐⭐⭐⭐</span>
                       </div>
@@ -362,12 +362,12 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
               {/* FAQs */}
               {(batch.details?.faqs?.length ?? 0) > 0 && (
                 <div>
-                  <h2 className="text-lg font-black mb-3" style={{ color: '#0D1837' }}>Frequently Asked Questions</h2>
+                  <h2 className="text-lg font-bold mb-3" style={{ color: '#1043E9' }}>Frequently Asked Questions</h2>
                   <div className="space-y-2.5">
                     {batch.details!.faqs!.map((faq, i) => (
                       <details key={i} className="bg-white rounded-2xl p-4 group"
-                        style={{ border: '1.5px solid #E9EEF2' }}>
-                        <summary className="flex items-center justify-between cursor-pointer list-none font-bold text-sm" style={{ color: '#0D1837' }}>
+                        style={{ border: '1.5px solid #E5E9F2' }}>
+                        <summary className="flex items-center justify-between cursor-pointer list-none font-bold text-sm" style={{ color: '#07133B' }}>
                           <span>{faq.question}</span>
                           <span className="ml-3 text-lg transition-transform group-open:rotate-45 flex-shrink-0" style={{ color: palette.accent }}>+</span>
                         </summary>
@@ -383,7 +383,7 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
                 style={{ background: `linear-gradient(135deg, ${palette.from}, ${palette.to})` }}>
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div>
-                    <h3 className="font-black text-white text-lg mb-1">Ready to Join This Batch?</h3>
+                    <h3 className="font-bold text-white text-lg mb-1">Ready to Join This Batch?</h3>
                     <p className="text-white/60 text-sm">
                       {batch.seats < 999 ? `Only ${seatsLeft} seats left.` : 'Enrollment open.'} Secure your spot now.
                     </p>
@@ -410,20 +410,20 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
 
                 {/* Enroll Card */}
                 <div className="bg-white rounded-2xl overflow-hidden"
-                  style={{ border: '1.5px solid #E9EEF2', boxShadow: '0 4px 20px rgba(0,0,0,0.08)' }}>
+                  style={{ border: '1.5px solid #E5E9F2', boxShadow: '0 4px 20px rgba(0,0,0,0.08)' }}>
                   <div className="px-5 pt-5 pb-4">
                     <div className="flex items-center gap-2 mb-3">
                       <span className="text-xs font-bold px-2.5 py-1 rounded-full"
                         style={{ background: st.bg, color: st.color }}>{st.label}</span>
                     </div>
                     <div className="flex items-baseline gap-2 mb-0.5">
-                      <span className="text-3xl font-black" style={{ color: '#0D1837' }}>{batch.fee}</span>
+                      <span className="text-3xl font-bold" style={{ color: '#07133B' }}>{batch.fee}</span>
                       {batch.originalFee && (
                         <span className="text-sm line-through" style={{ color: '#9CA3AF' }}>{batch.originalFee}</span>
                       )}
                     </div>
                     {batch.offer && (
-                      <p className="text-xs font-bold mb-2" style={{ color: '#08BD80' }}>🎉 {batch.offer}</p>
+                      <p className="text-xs font-bold mb-2" style={{ color: '#0056D2' }}>🎉 {batch.offer}</p>
                     )}
                     <p className="text-xs mb-3" style={{ color: '#9CA3AF' }}>EMI: {batch.emi}</p>
 
@@ -441,7 +441,7 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
                     )}
 
                     <a href="tel:8507700177"
-                      className="block text-center py-3 rounded-xl font-black text-white text-sm mb-2 hover:opacity-90 transition-opacity"
+                      className="block text-center py-3 rounded-xl font-bold text-white text-sm mb-2 hover:opacity-90 transition-opacity"
                       style={{ background: `linear-gradient(135deg, ${palette.from}, ${palette.to})` }}>
                       📞 Enroll Now
                     </a>
@@ -452,7 +452,7 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
                     </a>
                     <a href="/admission"
                       className="block text-center py-2.5 rounded-xl font-bold text-sm border-2 hover:bg-gray-50 transition-colors"
-                      style={{ borderColor: '#E9EEF2', color: '#6B7280' }}>
+                      style={{ borderColor: '#E5E9F2', color: '#6B7280' }}>
                       Fill Admission Form
                     </a>
                   </div>
@@ -468,7 +468,7 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
                     ].map((d) => (
                       <div key={d.label} className="flex items-center justify-between text-xs">
                         <span style={{ color: '#9CA3AF' }}>{d.icon} {d.label}</span>
-                        <span className="font-bold text-right" style={{ color: '#0D1837', maxWidth: '55%' }}>{d.val}</span>
+                        <span className="font-bold text-right" style={{ color: '#07133B', maxWidth: '55%' }}>{d.val}</span>
                       </div>
                     ))}
                   </div>
@@ -477,8 +477,8 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
                 {/* Related batches from SAME course */}
                 {otherBatches.length > 0 && (
                   <div className="bg-white rounded-2xl p-5"
-                    style={{ border: '1.5px solid #E9EEF2', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
-                    <h3 className="font-black text-sm mb-4" style={{ color: '#0D1837' }}>
+                    style={{ border: '1.5px solid #E5E9F2', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
+                    <h3 className="font-bold text-sm mb-4" style={{ color: '#07133B' }}>
                       Other {course.title} Batches
                     </h3>
                     <div className="space-y-3">
@@ -489,18 +489,18 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
                           <a key={b.slug}
                             href={`/courses/${slug}/${b.slug}`}
                             className="block p-3.5 rounded-xl transition-all hover:shadow-md hover:border-green-400"
-                            style={{ border: '1.5px solid #E9EEF2', background: '#FAFAFA' }}
+                            style={{ border: '1.5px solid #E5E9F2', background: '#FAFAFA' }}
                           >
                             <div className="flex items-start justify-between gap-2 mb-1.5">
-                              <p className="font-bold text-xs leading-snug" style={{ color: '#0D1837' }}>{b.name}</p>
-                              <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full flex-shrink-0"
+                              <p className="font-bold text-xs leading-snug" style={{ color: '#07133B' }}>{b.name}</p>
+                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full flex-shrink-0"
                                 style={{ background: bSt.bg, color: bSt.color }}>
                                 {b.status === 'upcoming' ? 'NEW' : b.status === 'filling-fast' ? '🔥' : '✅'}
                               </span>
                             </div>
                             <div className="flex items-center justify-between">
                               <div>
-                                <p className="text-[11px] font-bold" style={{ color: '#08BD80' }}>{b.fee}</p>
+                                <p className="text-[11px] font-bold" style={{ color: '#0056D2' }}>{b.fee}</p>
                                 {b.originalFee && <p className="text-[10px] line-through" style={{ color: '#9CA3AF' }}>{b.originalFee}</p>}
                               </div>
                               <div className="text-right">
@@ -518,7 +518,7 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
                 {/* Back to courses */}
                 <a href={`/courses?cat=${course.category}`}
                   className="flex items-center justify-center gap-2 text-sm font-semibold px-5 py-3 rounded-xl border transition-colors hover:bg-white"
-                  style={{ color: '#6B7280', borderColor: '#E9EEF2' }}>
+                  style={{ color: '#6B7280', borderColor: '#E5E9F2' }}>
                   ← All {course.title} Batches
                 </a>
               </div>
@@ -534,7 +534,7 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
           style={{ background: `linear-gradient(135deg, ${palette.from}, ${palette.to})` }}>
           <div className="px-4 py-3 flex items-center gap-3">
             <div className="flex-1 min-w-0">
-              <div className="text-white font-black text-lg leading-none">{batch.fee}</div>
+              <div className="text-white font-bold text-lg leading-none">{batch.fee}</div>
               <div className="text-[11px] mt-0.5" style={{ color: 'rgba(255,255,255,0.6)' }}>
                 {batch.seats < 999 ? `${seatsLeft} seats left · ` : ''}{batch.emi}
               </div>
@@ -545,7 +545,7 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
               💬
             </a>
             <a href="tel:8507700177"
-              className="px-5 py-2.5 rounded-xl text-sm font-black text-white"
+              className="px-5 py-2.5 rounded-xl text-sm font-bold text-white"
               style={{ background: palette.accent }}>
               Enroll →
             </a>

@@ -6,7 +6,7 @@ export default function Footer() {
   const settings = useSiteSettings();
 
   return (
-    <footer style={{ background: '#111827' }} className="text-white">
+    <footer style={{ background: '#14151A' }} className="text-white">
 
       {/* ── Desktop Main footer ─────────────────────────── */}
       <div className="hidden md:block max-w-7xl mx-auto px-4 py-14">
@@ -84,7 +84,7 @@ export default function Footer() {
         <div className="flex gap-3 mb-7">
           <a href={`tel:${settings.phone}`}
             className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl font-bold text-sm"
-            style={{ background: '#08BD80', color: 'white' }}>
+            style={{ background: '#0056D2', color: 'white' }}>
             📞 Call Us
           </a>
           <a href={`https://wa.me/${settings.whatsapp}`} target="_blank" rel="noopener noreferrer"
@@ -96,7 +96,7 @@ export default function Footer() {
 
         {/* Courses section */}
         <div className="mb-5">
-          <p className="text-[10px] font-black uppercase tracking-widest mb-2.5" style={{ color: '#8b5cf6' }}>📚 {settings.footerCoursesTitle}</p>
+          <p className="text-[10px] font-bold uppercase tracking-widest mb-2.5" style={{ color: '#8b5cf6' }}>📚 {settings.footerCoursesTitle}</p>
           <div className="flex flex-wrap gap-2">
             {settings.footerCourses.map((item) => (
               <a key={item.label} href={item.href}
@@ -110,7 +110,7 @@ export default function Footer() {
 
         {/* Exams section */}
         <div className="mb-5">
-          <p className="text-[10px] font-black uppercase tracking-widest mb-2.5" style={{ color: '#f59e0b' }}>⚖️ {settings.footerExamsTitle}</p>
+          <p className="text-[10px] font-bold uppercase tracking-widest mb-2.5" style={{ color: '#f59e0b' }}>⚖️ {settings.footerExamsTitle}</p>
           <div className="flex flex-wrap gap-2">
             {settings.footerExams.map((item) => (
               <a key={item.label} href={item.href}
@@ -124,19 +124,19 @@ export default function Footer() {
 
         {/* Quick links section */}
         <div className="mb-6">
-          <p className="text-[10px] font-black uppercase tracking-widest mb-2.5" style={{ color: '#08BD80' }}>🔗 {settings.footerQuickLinksTitle}</p>
+          <p className="text-[10px] font-bold uppercase tracking-widest mb-2.5" style={{ color: '#0056D2' }}>🔗 {settings.footerQuickLinksTitle}</p>
           <div className="flex flex-wrap gap-2">
             {settings.footerQuickLinks.map((item) => (
               <a key={item.label} href={item.href}
                 className="text-xs font-semibold px-3 py-1.5 rounded-full transition-opacity hover:opacity-80"
-                style={{ background: 'rgba(8,189,128,0.1)', color: '#08BD80', border: '1px solid rgba(8,189,128,0.2)' }}>
+                style={{ background: 'rgba(0,86,210,0.1)', color: '#0056D2', border: '1px solid rgba(0,86,210,0.2)' }}>
                 {item.label}
               </a>
             ))}
             {!settings.footerQuickLinks.some((item) => item.href === '/privacy-policy') && (
               <a href="/privacy-policy"
                 className="text-xs font-semibold px-3 py-1.5 rounded-full transition-opacity hover:opacity-80"
-                style={{ background: 'rgba(8,189,128,0.1)', color: '#08BD80', border: '1px solid rgba(8,189,128,0.2)' }}>
+                style={{ background: 'rgba(0,86,210,0.1)', color: '#0056D2', border: '1px solid rgba(0,86,210,0.2)' }}>
                 Privacy Policy
               </a>
             )}

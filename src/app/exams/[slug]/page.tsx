@@ -37,7 +37,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
         {/* ── Hero ───────────────────────────────────────── */}
         <div
           className="relative overflow-hidden py-14 md:py-20"
-          style={{ background: `linear-gradient(135deg, #0D1837, #08BD80)` }}>
+          style={{ background: 'linear-gradient(180deg,#E7EEFF 0%,#F5F8FF 60%,#FFFFFF 100%)' }}>
           {/* Decorative circles */}
           <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full opacity-10"
             style={{ background: '#fff' }} />
@@ -45,7 +45,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
             style={{ background: '#fff' }} />
 
           <div className="max-w-7xl mx-auto px-4">
-            <a href="/" className="inline-flex items-center gap-1.5 text-white/50 text-sm mb-6 hover:text-white transition-colors">
+            <a href="/" className="inline-flex items-center gap-1.5 text-gray-500 text-sm mb-6 hover:text-[#0056D2] transition-colors">
               ← Back to Home
             </a>
             <div className="flex flex-col md:flex-row items-start md:items-center gap-8">
@@ -53,14 +53,14 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
               <div className="flex-1">
                 <div className="flex items-center gap-3 mb-4">
                   <span className="text-5xl">{exam.icon}</span>
-                  <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-white/20 text-white border border-white/30">
+                  <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-white text-[#07133B] border border-[#DCE4F5]">
                     {exam.code} 2026
                   </span>
                 </div>
-                <h1 className="text-3xl md:text-5xl font-black text-white leading-tight">
+                <h1 className="text-3xl md:text-5xl font-bold text-[#07133B] leading-tight">
                   {exam.fullName}
                 </h1>
-                <p className="text-white/70 mt-3 text-base md:text-lg">{exam.tagline}</p>
+                <p className="text-gray-500 mt-3 text-base md:text-lg">{exam.tagline}</p>
 
                 {/* Quick Stats Row */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-8">
@@ -70,38 +70,38 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                     { label: 'Questions', value: String(exam.questions), icon: '❓' },
                     { label: 'Duration', value: exam.duration, icon: '⏱️' },
                   ].map(s => (
-                    <div key={s.label} className="bg-white/10 backdrop-blur border border-white/20 rounded-xl p-3 text-center">
+                    <div key={s.label} className="bg-white backdrop-blur border border-[#DCE4F5] rounded-xl p-3 text-center">
                       <div className="text-xl mb-0.5">{s.icon}</div>
-                      <div className="text-white font-black text-lg leading-none">{s.value}</div>
-                      <div className="text-white/50 text-xs mt-1">{s.label}</div>
+                      <div className="text-[#07133B] font-bold text-lg leading-none">{s.value}</div>
+                      <div className="text-gray-500 text-xs mt-1">{s.label}</div>
                     </div>
                   ))}
                 </div>
 
                 <div className="flex flex-wrap gap-3 mt-6">
                   <a href="/courses/offline"
-                    className="px-6 py-3 rounded-xl font-bold text-white text-sm bg-white/20 hover:bg-white/30 transition-colors border border-white/30">
+                    className="px-6 py-3 rounded-lg font-semibold text-white text-sm transition hover:-translate-y-0.5" style={{ background: '#0056D2', boxShadow: '0 7px 16px rgba(36,88,206,0.3)' }}>
                     Enroll Now →
                   </a>
                   <a href="#pattern"
-                    className="px-6 py-3 rounded-xl font-semibold text-white border border-white/20 text-sm hover:bg-white/10 transition-colors">
+                    className="px-6 py-3 rounded-xl font-semibold text-[#07133B] border border-[#DCE4F5] text-sm hover:bg-[#E7EEFF] transition-colors">
                     Exam Pattern ↓
                   </a>
                 </div>
               </div>
 
               {/* Right: Info Card — desktop only */}
-              <div className="hidden md:flex w-full md:w-64 bg-white/10 backdrop-blur rounded-2xl border border-white/20 p-5 flex-shrink-0 flex-col">
-                <h3 className="text-white font-bold text-sm mb-3 opacity-70 uppercase tracking-wide">Exam Info</h3>
+              <div className="hidden md:flex w-full md:w-64 bg-white backdrop-blur rounded-2xl border border-[#DCE4F5] p-5 flex-shrink-0 flex-col">
+                <h3 className="text-[#07133B] font-bold text-sm mb-3 opacity-70 uppercase tracking-wide">Exam Info</h3>
                 {[
                   { label: 'Total Marks', value: String(exam.marks), icon: '📊' },
                   { label: 'Negative Marking', value: `-${exam.negativeMark}`, icon: '⚠️' },
                   { label: 'Mode', value: exam.mode, icon: '💻' },
                   { label: 'Conducted By', value: exam.conductedBy, icon: '🏢' },
                 ].map((item) => (
-                  <div key={item.label} className="flex items-center justify-between py-2.5 border-b border-white/10 last:border-0">
-                    <span className="text-white/60 text-xs flex items-center gap-1.5">{item.icon} {item.label}</span>
-                    <span className="text-white font-semibold text-xs text-right max-w-[110px] leading-tight">{item.value}</span>
+                  <div key={item.label} className="flex items-center justify-between py-2.5 border-b border-[#DCE4F5] last:border-0">
+                    <span className="text-gray-500 text-xs flex items-center gap-1.5">{item.icon} {item.label}</span>
+                    <span className="text-[#07133B] font-semibold text-xs text-right max-w-[110px] leading-tight">{item.value}</span>
                   </div>
                 ))}
               </div>
@@ -111,16 +111,16 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
 
         {/* ── Latest Updates Banner ────────────────────── */}
         {exam.latestUpdates && exam.latestUpdates.length > 0 && (
-          <div className="py-3 overflow-hidden" style={{ background: '#E6FAF4', borderBottom: '1px solid #D1FAE5' }}>
+          <div className="py-3 overflow-hidden" style={{ background: '#E7EEFF', borderBottom: '1px solid #DCE6FF' }}>
             <div className="max-w-7xl mx-auto px-4 flex items-center gap-4">
-              <span className="text-xs font-black px-2.5 py-1 rounded-full text-white flex-shrink-0"
+              <span className="text-xs font-bold px-2.5 py-1 rounded-full text-white flex-shrink-0"
                 style={{ background: exam.color }}>
                 🔔 LATEST
               </span>
               <div className="flex gap-6 overflow-x-auto scrollbar-hide whitespace-nowrap text-sm text-gray-600">
                 {exam.latestUpdates.map((u, i) => (
                   <span key={i} className="flex-shrink-0">
-                    <span className="font-bold" style={{ color: '#08BD80' }}>{u.date}:</span> {u.update}
+                    <span className="font-bold" style={{ color: '#0056D2' }}>{u.date}:</span> {u.update}
                     {i < exam.latestUpdates!.length - 1 && <span className="mx-3 text-gray-300">|</span>}
                   </span>
                 ))}
@@ -130,14 +130,14 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
         )}
 
         {/* Mobile: quick enroll strip */}
-        <div className="md:hidden px-4 py-4" style={{ background: '#F8FAFC', borderBottom: '1px solid #E9EEF2' }}>
+        <div className="md:hidden px-4 py-4" style={{ background: '#F2F3F8', borderBottom: '1px solid #E5E9F2' }}>
           <div className="flex gap-3">
             <a href="/courses/offline"
-              style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '12px 0', borderRadius: '16px', fontWeight: 800, fontSize: '13px', color: 'white', textDecoration: 'none', background: exam.color }}>
+              style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '12px 0', borderRadius: '16px', fontWeight: 700, fontSize: '13px', color: 'white', textDecoration: 'none', background: exam.color }}>
               Enroll Now →
             </a>
             <a href="tel:8507700177"
-              style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '12px 0', borderRadius: '16px', fontWeight: 800, fontSize: '13px', color: '#0D1837', textDecoration: 'none', background: 'white', border: '1.5px solid #E9EEF2' }}>
+              style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '12px 0', borderRadius: '16px', fontWeight: 700, fontSize: '13px', color: '#07133B', textDecoration: 'none', background: 'white', border: '1.5px solid #E5E9F2' }}>
               📞 Free Call
             </a>
           </div>
@@ -145,9 +145,9 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
           <div style={{ overflowX: 'auto', display: 'flex', gap: '10px', paddingTop: '12px', paddingBottom: '2px' }} className="scrollbar-none">
             {otherExams.map((e) => (
               <a key={e.slug} href={`/exams/${e.slug}`}
-                style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px', borderRadius: '99px', background: 'white', border: '1.5px solid #E9EEF2', textDecoration: 'none' }}>
+                style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px', borderRadius: '99px', background: 'white', border: '1.5px solid #E5E9F2', textDecoration: 'none' }}>
                 <span style={{ fontSize: '16px' }}>{e.icon}</span>
-                <span style={{ fontSize: '12px', fontWeight: 700, color: '#0D1837' }}>{e.code}</span>
+                <span style={{ fontSize: '12px', fontWeight: 700, color: '#07133B' }}>{e.code}</span>
               </a>
             ))}
           </div>
@@ -164,7 +164,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                 <div className="flex items-center gap-3 mb-4">
                   <span className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-base flex-shrink-0"
                     style={{ background: exam.color }}>📋</span>
-                  <h2 className="text-2xl font-black" style={{ color: '#0D1837' }}>Overview</h2>
+                  <h2 className="text-2xl font-bold" style={{ color: '#1043E9' }}>Overview</h2>
                 </div>
                 <p className="text-gray-600 leading-relaxed text-base">{exam.overview}</p>
               </section>
@@ -174,7 +174,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                 <div className="flex items-center gap-3 mb-5">
                   <span className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-base flex-shrink-0"
                     style={{ background: exam.color }}>✅</span>
-                  <h2 className="text-2xl font-black" style={{ color: '#0D1837' }}>Eligibility Criteria</h2>
+                  <h2 className="text-2xl font-bold" style={{ color: '#1043E9' }}>Eligibility Criteria</h2>
                 </div>
                 <div className="grid gap-3">
                   {exam.eligibility.map((e, i) => (
@@ -194,7 +194,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                 <div className="flex items-center gap-3 mb-5">
                   <span className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-base flex-shrink-0"
                     style={{ background: exam.color }}>📊</span>
-                  <h2 className="text-2xl font-black" style={{ color: '#0D1837' }}>Exam Pattern</h2>
+                  <h2 className="text-2xl font-bold" style={{ color: '#1043E9' }}>Exam Pattern</h2>
                 </div>
                 <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-sm">
                   <table className="w-full text-sm">
@@ -213,7 +213,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                           <td className="px-5 py-4 text-gray-400 font-bold text-xs">{String(i + 1).padStart(2, '0')}</td>
                           <td className="px-5 py-4 font-semibold text-gray-800">{row.section}</td>
                           <td className="px-5 py-4 text-center">
-                            <span className="font-black text-base" style={{ color: exam.color }}>{row.questions}</span>
+                            <span className="font-bold text-base" style={{ color: exam.color }}>{row.questions}</span>
                           </td>
                           <td className="px-5 py-4 text-center font-semibold text-gray-700">{row.marks}</td>
                           <td className="px-5 py-4 hidden md:table-cell">
@@ -231,9 +231,9 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                       ))}
                       <tr style={{ background: exam.color + '12' }} className="border-t-2 border-gray-200">
                         <td className="px-5 py-4" />
-                        <td className="px-5 py-4 font-black text-gray-900">Total</td>
-                        <td className="px-5 py-4 text-center font-black text-xl" style={{ color: exam.color }}>{exam.questions}</td>
-                        <td className="px-5 py-4 text-center font-black text-gray-900">{exam.marks}</td>
+                        <td className="px-5 py-4 font-bold text-gray-900">Total</td>
+                        <td className="px-5 py-4 text-center font-bold text-xl" style={{ color: exam.color }}>{exam.questions}</td>
+                        <td className="px-5 py-4 text-center font-bold text-gray-900">{exam.marks}</td>
                         <td className="px-5 py-4 hidden md:table-cell text-center text-xs font-bold text-gray-500">100%</td>
                       </tr>
                     </tbody>
@@ -255,7 +255,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                 <div className="flex items-center gap-3 mb-5">
                   <span className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-base flex-shrink-0"
                     style={{ background: exam.color }}>📚</span>
-                  <h2 className="text-2xl font-black" style={{ color: '#0D1837' }}>Syllabus</h2>
+                  <h2 className="text-2xl font-bold" style={{ color: '#1043E9' }}>Syllabus</h2>
                 </div>
                 <div className="grid md:grid-cols-2 gap-4">
                   {exam.syllabus.map((s, si) => (
@@ -285,7 +285,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                 <div className="flex items-center gap-3 mb-5">
                   <span className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-base flex-shrink-0"
                     style={{ background: exam.color }}>📅</span>
-                  <h2 className="text-2xl font-black" style={{ color: '#0D1837' }}>Important Dates</h2>
+                  <h2 className="text-2xl font-bold" style={{ color: '#1043E9' }}>Important Dates</h2>
                 </div>
                 <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-sm">
                   <table className="w-full text-sm">
@@ -323,7 +323,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                   <div className="flex items-center gap-3 mb-5">
                     <span className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-base flex-shrink-0"
                       style={{ background: exam.color }}>💳</span>
-                    <h2 className="text-2xl font-black" style={{ color: '#0D1837' }}>Application Fee</h2>
+                    <h2 className="text-2xl font-bold" style={{ color: '#1043E9' }}>Application Fee</h2>
                   </div>
                   <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-sm">
                     <table className="w-full text-sm">
@@ -338,7 +338,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                           <tr key={i} className={`border-t border-gray-50 hover:bg-gray-50 transition-colors ${i % 2 === 0 ? '' : 'bg-gray-50/30'}`}>
                             <td className="px-5 py-4 text-gray-700 font-medium">{row.category}</td>
                             <td className="px-5 py-4 text-right">
-                              <span className="font-black text-xl" style={{ color: exam.color }}>{row.fee}</span>
+                              <span className="font-bold text-xl" style={{ color: exam.color }}>{row.fee}</span>
                             </td>
                           </tr>
                         ))}
@@ -354,7 +354,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                   <div className="flex items-center gap-3 mb-5">
                     <span className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-base flex-shrink-0"
                       style={{ background: exam.color }}>📝</span>
-                    <h2 className="text-2xl font-black" style={{ color: '#0D1837' }}>How to Apply</h2>
+                    <h2 className="text-2xl font-bold" style={{ color: '#1043E9' }}>How to Apply</h2>
                   </div>
                   <div className="relative">
                     {/* Vertical line */}
@@ -363,7 +363,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                     <div className="space-y-4">
                       {exam.applicationProcess.map((step, i) => (
                         <div key={i} className="flex items-start gap-4">
-                          <span className="relative z-10 w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-black flex-shrink-0 shadow-md"
+                          <span className="relative z-10 w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-bold flex-shrink-0 shadow-md"
                             style={{ background: exam.color }}>
                             {i + 1}
                           </span>
@@ -383,7 +383,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                   <div className="flex items-center gap-3 mb-2">
                     <span className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-base flex-shrink-0"
                       style={{ background: exam.color }}>🏛️</span>
-                    <h2 className="text-2xl font-black" style={{ color: '#0D1837' }}>
+                    <h2 className="text-2xl font-bold" style={{ color: '#1043E9' }}>
                       Participating Universities ({exam.nluList.length})
                     </h2>
                   </div>
@@ -428,14 +428,14 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                 <div className="flex items-center gap-3 mb-5">
                   <span className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-base flex-shrink-0"
                     style={{ background: exam.color }}>🎯</span>
-                  <h2 className="text-2xl font-black" style={{ color: '#0D1837' }}>
+                  <h2 className="text-2xl font-bold" style={{ color: '#1043E9' }}>
                     CLATians Preparation Tips
                   </h2>
                 </div>
                 <div className="grid md:grid-cols-2 gap-3">
                   {exam.preparationTips.map((tip, i) => (
                     <div key={i} className="flex items-start gap-3 p-4 rounded-xl border border-gray-100 bg-white hover:shadow-sm transition-shadow">
-                      <span className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-sm font-black flex-shrink-0"
+                      <span className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-sm font-bold flex-shrink-0"
                         style={{ background: exam.color }}>
                         {i + 1}
                       </span>
@@ -451,7 +451,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                   <div className="flex items-center gap-3 mb-5">
                     <span className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-base flex-shrink-0"
                       style={{ background: exam.color }}>🔔</span>
-                    <h2 className="text-2xl font-black" style={{ color: '#0D1837' }}>Latest Updates</h2>
+                    <h2 className="text-2xl font-bold" style={{ color: '#1043E9' }}>Latest Updates</h2>
                   </div>
                   <div className="relative pl-4 border-l-2" style={{ borderColor: exam.color }}>
                     {exam.latestUpdates.map((u, i) => (
@@ -474,7 +474,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                 <div className="flex items-center gap-3 mb-5">
                   <span className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-base flex-shrink-0"
                     style={{ background: exam.color }}>💬</span>
-                  <h2 className="text-2xl font-black" style={{ color: '#0D1837' }}>
+                  <h2 className="text-2xl font-bold" style={{ color: '#1043E9' }}>
                     Frequently Asked Questions
                   </h2>
                 </div>
@@ -501,9 +501,9 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
 
               {/* CTA Banner */}
               <div className="rounded-2xl p-6 flex flex-col gap-4"
-                style={{ background: `linear-gradient(135deg, #0D1837, #08BD80)` }}>
+                style={{ background: `linear-gradient(135deg, #07133B, #0056D2)` }}>
                 <div>
-                  <h3 className="text-white font-black text-xl mb-1">Ready to Crack {exam.code} 2026?</h3>
+                  <h3 className="text-white font-bold text-xl mb-1">Ready to Crack {exam.code} 2026?</h3>
                   <p className="text-white/70 text-sm">Join 15,000+ students who trusted CLATians.</p>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-3">
@@ -513,7 +513,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                   </a>
                   <a href="/courses/online"
                     className="flex-1 text-center px-5 py-2.5 rounded-xl font-bold text-sm"
-                    style={{ background: '#fff', color: '#08BD80' }}>
+                    style={{ background: '#fff', color: '#0056D2' }}>
                     Online Course →
                   </a>
                 </div>
@@ -526,7 +526,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
 
                 {/* Enroll CTA */}
                 <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
-                  <h3 className="font-black text-lg mb-1" style={{ color: '#0D1837' }}>
+                  <h3 className="font-bold text-lg mb-1" style={{ color: '#07133B' }}>
                     Crack {exam.code} 2026
                   </h3>
                   <p className="text-sm text-gray-500 mb-4">
@@ -543,7 +543,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                     Join Online Course
                   </a>
                   <div className="mt-4 pt-4 border-t border-gray-50 text-center">
-                    <a href="tel:8507700177" className="text-sm font-bold flex items-center justify-center gap-1.5" style={{ color: '#0D1837' }}>
+                    <a href="tel:8507700177" className="text-sm font-bold flex items-center justify-center gap-1.5" style={{ color: '#07133B' }}>
                       📞 8507700177
                     </a>
                     <p className="text-xs text-gray-400 mt-0.5">Free counselling available</p>
@@ -552,7 +552,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
 
                 {/* Exam at a Glance */}
                 <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
-                  <h3 className="font-bold text-sm mb-3" style={{ color: '#0D1837' }}>⚡ Quick Facts</h3>
+                  <h3 className="font-bold text-sm mb-3" style={{ color: '#07133B' }}>⚡ Quick Facts</h3>
                   <div className="space-y-2.5">
                     {[
                       { label: 'Total Questions', value: String(exam.questions) },
@@ -572,7 +572,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
 
                 {/* Other Exams */}
                 <div className="bg-white border border-gray-100 rounded-2xl p-5">
-                  <h3 className="font-bold text-sm mb-3" style={{ color: '#0D1837' }}>Other Exams</h3>
+                  <h3 className="font-bold text-sm mb-3" style={{ color: '#07133B' }}>Other Exams</h3>
                   <div className="space-y-2">
                     {otherExams.map((e) => (
                       <a key={e.slug} href={`/exams/${e.slug}`}
@@ -592,13 +592,13 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
 
                 {/* College Predictor */}
                 <div className="rounded-2xl p-5"
-                  style={{ background: `linear-gradient(135deg, #0D1837, #08BD80)` }}>
+                  style={{ background: `linear-gradient(135deg, #07133B, #0056D2)` }}>
                   <div className="text-3xl mb-2">🔮</div>
                   <h3 className="font-bold text-white text-sm mb-1">College Predictor</h3>
                   <p className="text-white/60 text-xs mb-3">Check your chances for all NLUs based on your {exam.code} rank.</p>
                   <a href="/college-predictor"
                     className="block text-center py-2.5 rounded-xl font-bold text-sm"
-                    style={{ background: '#fff', color: '#08BD80' }}>
+                    style={{ background: '#fff', color: '#0056D2' }}>
                     Try Free Predictor
                   </a>
                 </div>

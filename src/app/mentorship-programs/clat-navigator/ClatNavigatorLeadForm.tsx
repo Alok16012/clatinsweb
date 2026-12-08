@@ -51,7 +51,7 @@ export default function ClatNavigatorLeadForm() {
   return (
     <form onSubmit={handleSubmit} className="bg-white border border-gray-100 rounded-2xl p-5 md:p-6 shadow-sm space-y-4">
       <div>
-        <h2 className="font-black text-xl" style={{ color: '#0D1837' }}>Book My Mentorship Session</h2>
+        <h2 className="font-bold text-xl" style={{ color: '#1043E9' }}>Book My Mentorship Session</h2>
         <p className="text-sm text-gray-500 mt-1">Share your details and our mentor team will call you.</p>
       </div>
 
@@ -77,8 +77,8 @@ export default function ClatNavigatorLeadForm() {
       <button
         type="submit"
         disabled={loading}
-        className="w-full py-3.5 rounded-xl font-black text-white text-sm disabled:opacity-60"
-        style={{ background: '#08BD80' }}
+        className="w-full py-3.5 rounded-xl font-bold text-white text-sm disabled:opacity-60"
+        style={{ background: '#0056D2' }}
       >
         {loading ? 'Submitting...' : 'Book My Mentorship Session'}
       </button>

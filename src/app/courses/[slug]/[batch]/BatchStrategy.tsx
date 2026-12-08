@@ -26,9 +26,9 @@ export default function BatchStrategy({ sections }: { sections: Section[] }) {
   return (
     <div
       className="bg-white rounded-2xl p-5"
-      style={{ border: '1.5px solid #E9EEF2', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' }}
+      style={{ border: '1.5px solid #E5E9F2', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' }}
     >
-      <h2 className="text-sm font-black mb-3 uppercase tracking-wide" style={{ color: '#9CA3AF' }}>
+      <h2 className="text-sm font-bold mb-3 uppercase tracking-wide" style={{ color: '#9CA3AF' }}>
         Batch Strategy
       </h2>
 
@@ -51,7 +51,7 @@ export default function BatchStrategy({ sections }: { sections: Section[] }) {
                 aria-expanded={isOpen}
               >
                 <span>
-                  <span className="block font-black text-sm" style={{ color: '#0D1837' }}>
+                  <span className="block font-bold text-sm" style={{ color: '#07133B' }}>
                     {sec.title}
                   </span>
                   {sec.subtitle && (
@@ -82,7 +82,7 @@ export default function BatchStrategy({ sections }: { sections: Section[] }) {
                 <ul className="space-y-1.5 px-4 pb-4 -mt-1">
                   {sec.items.map((it, j) => (
                     <li key={j} className="flex items-start gap-2 text-sm" style={{ color: '#374151' }}>
-                      <span className="font-black flex-shrink-0" style={{ color: c.bar }}>
+                      <span className="font-bold flex-shrink-0" style={{ color: c.bar }}>
                         •
                       </span>
                       <span className="leading-snug">{it}</span>

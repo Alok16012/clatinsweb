@@ -107,29 +107,29 @@ export default function ContactPage() {
         {/* Hero */}
         <div
           className="relative overflow-hidden py-10 md:py-20"
-          style={{ background: 'linear-gradient(135deg, #060d1f 0%, #0D1837 100%)' }}
+          style={{ background: 'linear-gradient(180deg,#E7EEFF 0%,#F5F8FF 60%,#FFFFFF 100%)' }}
         >
           <div
             className="absolute"
-            style={{ width: 300, height: 300, borderRadius: '50%', background: 'radial-gradient(circle, rgba(8,189,128,0.12), transparent)', top: -60, right: -60, pointerEvents: 'none' }}
+            style={{ width: 300, height: 300, borderRadius: '50%', background: 'radial-gradient(circle, rgba(0,86,210,0.12), transparent)', top: -60, right: -60, pointerEvents: 'none' }}
           />
           <div className="max-w-4xl mx-auto px-4 text-center relative z-10">
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold mb-4"
-              style={{ background: 'rgba(8,189,128,0.15)', color: '#08BD80' }}>
+              style={{ background: 'rgba(0,86,210,0.15)', color: '#0056D2' }}>
               <span>📞</span> Free Counselling Available
             </div>
-            <h1 className="text-2xl md:text-5xl font-black text-white mb-3">Get in Touch</h1>
-            <p className="text-white/60 max-w-xl mx-auto text-sm md:text-base">
+            <h1 className="text-2xl md:text-5xl font-bold text-[#07133B] mb-3">Get in Touch</h1>
+            <p className="text-gray-500 max-w-xl mx-auto text-sm md:text-base">
               Have questions about CLAT preparation? Our experts are here to help.
             </p>
             {/* Mobile quick action buttons */}
             <div className="md:hidden flex gap-3 mt-5 justify-center">
               <a href="tel:8507700177"
-                style={{ flex: 1, maxWidth: '160px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '12px 16px', borderRadius: '16px', background: '#08BD80', color: 'white', fontWeight: 800, fontSize: '13px', textDecoration: 'none' }}>
+                style={{ flex: 1, maxWidth: '160px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '12px 16px', borderRadius: '16px', background: '#0056D2', color: 'white', fontWeight: 700, fontSize: '13px', textDecoration: 'none' }}>
                 📞 Call Now
               </a>
               <a href="https://wa.me/918507700177" target="_blank" rel="noopener noreferrer"
-                style={{ flex: 1, maxWidth: '160px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '12px 16px', borderRadius: '16px', background: '#25D366', color: 'white', fontWeight: 800, fontSize: '13px', textDecoration: 'none' }}>
+                style={{ flex: 1, maxWidth: '160px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '12px 16px', borderRadius: '16px', background: '#25D366', color: 'white', fontWeight: 700, fontSize: '13px', textDecoration: 'none' }}>
                 💬 WhatsApp
               </a>
             </div>
@@ -137,10 +137,10 @@ export default function ContactPage() {
         </div>
 
         {/* Mobile: horizontal scroll contact cards */}
-        <div className="md:hidden px-4 py-5" style={{ background: '#F8FAFC' }}>
+        <div className="md:hidden px-4 py-5" style={{ background: '#F2F3F8' }}>
           <div style={{ overflowX: 'auto', display: 'flex', gap: '12px', paddingBottom: '4px' }} className="scrollbar-none">
             {[
-              { icon: '📞', title: 'Call Us', sub: 'Mon–Sat 9AM–7PM', href: 'tel:8507700177', bg: '#E6FAF4', color: '#08BD80' },
+              { icon: '📞', title: 'Call Us', sub: 'Mon–Sat 9AM–7PM', href: 'tel:8507700177', bg: '#E7EEFF', color: '#0056D2' },
               { icon: '📍', title: 'Visit Us', sub: 'Boring Rd, Patna', href: 'https://maps.google.com/?q=Gangotri+Palace+Boring+Road+Patna', bg: '#EEF2FF', color: '#6366F1' },
               { icon: '💬', title: 'WhatsApp', sub: '9AM–9PM', href: 'https://wa.me/918507700177', bg: '#F0FFF4', color: '#22C55E' },
               { icon: '🌐', title: 'Social', sub: 'Daily updates', href: '#', bg: '#FFF7ED', color: '#F97316' },
@@ -148,7 +148,7 @@ export default function ContactPage() {
               <a key={c.title} href={c.href} target={c.href.startsWith('http') ? '_blank' : undefined} rel={c.href.startsWith('http') ? 'noopener noreferrer' : undefined}
                 style={{ flexShrink: 0, width: '120px', background: 'white', borderRadius: '16px', padding: '14px 12px', border: '1.5px solid #F0F0F0', boxShadow: '0 2px 8px rgba(0,0,0,0.06)', textDecoration: 'none', display: 'block' }}>
                 <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: c.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px', marginBottom: '8px' }}>{c.icon}</div>
-                <div style={{ fontWeight: 800, fontSize: '12px', color: '#0D1837', marginBottom: '2px' }}>{c.title}</div>
+                <div style={{ fontWeight: 700, fontSize: '12px', color: '#07133B', marginBottom: '2px' }}>{c.title}</div>
                 <div style={{ fontSize: '10px', color: '#9CA3AF' }}>{c.sub}</div>
                 <div style={{ marginTop: '8px', fontSize: '10px', fontWeight: 700, color: c.color }}>Tap →</div>
               </a>
@@ -168,11 +168,11 @@ export default function ContactPage() {
                 { icon: '🌐', title: 'Social Media', lines: ['Follow us for daily updates', 'GK, tips & success stories'], href: '#', cta: 'Follow CLATians' },
               ].map((c) => (
                 <div key={c.title} className="bg-white rounded-2xl p-5" style={{ border: '1.5px solid #f0f0f0', boxShadow: '0 2px 12px rgba(0,0,0,0.04)' }}>
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl mb-3" style={{ background: 'rgba(8,189,128,0.1)' }}>{c.icon}</div>
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl mb-3" style={{ background: 'rgba(0,86,210,0.1)' }}>{c.icon}</div>
                   <h3 className="font-bold text-gray-900 mb-1 text-sm">{c.title}</h3>
                   {c.lines.map((l, i) => <p key={i} className="text-xs text-gray-500">{l}</p>)}
                   <a href={c.href} target={c.href.startsWith('http') ? '_blank' : undefined} rel={c.href.startsWith('http') ? 'noopener noreferrer' : undefined}
-                    className="mt-3 inline-block text-xs font-semibold" style={{ color: '#08BD80' }}>
+                    className="mt-3 inline-block text-xs font-semibold" style={{ color: '#0056D2' }}>
                     {c.cta} →
                   </a>
                 </div>
@@ -190,20 +190,20 @@ export default function ContactPage() {
                   <div className="flex flex-col items-center justify-center py-12 text-center">
                     <div
                       className="w-20 h-20 rounded-full flex items-center justify-center mb-5"
-                      style={{ background: 'rgba(8,189,128,0.12)' }}
+                      style={{ background: 'rgba(0,86,210,0.12)' }}
                     >
                       <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
-                        <circle cx="20" cy="20" r="20" fill="#08BD80" fillOpacity="0.15" />
+                        <circle cx="20" cy="20" r="20" fill="#0056D2" fillOpacity="0.15" />
                         <path
                           d="M12 20.5L17.5 26L28 14"
-                          stroke="#08BD80"
+                          stroke="#0056D2"
                           strokeWidth="2.5"
                           strokeLinecap="round"
                           strokeLinejoin="round"
                         />
                       </svg>
                     </div>
-                    <h2 className="text-2xl font-black mb-2" style={{ color: '#0D1837' }}>
+                    <h2 className="text-2xl font-bold mb-2" style={{ color: '#1043E9' }}>
                       Message Sent!
                     </h2>
                     <p className="text-gray-500 text-sm max-w-xs mb-2">
@@ -215,14 +215,14 @@ export default function ContactPage() {
                     <button
                       onClick={() => setStatus('idle')}
                       className="px-6 py-2.5 rounded-xl text-sm font-semibold text-white"
-                      style={{ background: '#08BD80' }}
+                      style={{ background: '#0056D2' }}
                     >
                       Send Another Message
                     </button>
                   </div>
                 ) : (
                   <>
-                    <h2 className="text-2xl font-black mb-1" style={{ color: '#0D1837' }}>
+                    <h2 className="text-2xl font-bold mb-1" style={{ color: '#1043E9' }}>
                       Send Us a Message
                     </h2>
                     <p className="text-gray-400 text-sm mb-6">Our team will respond within 24 hours.</p>
@@ -253,7 +253,7 @@ export default function ContactPage() {
                             placeholder="Your name"
                             required
                             style={inputStyle}
-                            onFocus={(e) => { (e.target as HTMLInputElement).style.borderColor = '#08BD80'; }}
+                            onFocus={(e) => { (e.target as HTMLInputElement).style.borderColor = '#0056D2'; }}
                             onBlur={(e) => { (e.target as HTMLInputElement).style.borderColor = '#e5e7eb'; }}
                           />
                         </div>
@@ -277,7 +277,7 @@ export default function ContactPage() {
                               borderColor: phoneError ? '#dc2626' : '#e5e7eb',
                             }}
                             onFocus={(e) => {
-                              if (!phoneError) (e.target as HTMLInputElement).style.borderColor = '#08BD80';
+                              if (!phoneError) (e.target as HTMLInputElement).style.borderColor = '#0056D2';
                             }}
                             onBlur={(e) => {
                               if (!phoneError) (e.target as HTMLInputElement).style.borderColor = '#e5e7eb';
@@ -303,7 +303,7 @@ export default function ContactPage() {
                           onChange={handleChange}
                           placeholder="your@email.com"
                           style={inputStyle}
-                          onFocus={(e) => { (e.target as HTMLInputElement).style.borderColor = '#08BD80'; }}
+                          onFocus={(e) => { (e.target as HTMLInputElement).style.borderColor = '#0056D2'; }}
                           onBlur={(e) => { (e.target as HTMLInputElement).style.borderColor = '#e5e7eb'; }}
                         />
                       </div>
@@ -321,7 +321,7 @@ export default function ContactPage() {
                             value={form.program}
                             onChange={handleChange}
                             style={inputStyle}
-                            onFocus={(e) => { (e.target as HTMLSelectElement).style.borderColor = '#08BD80'; }}
+                            onFocus={(e) => { (e.target as HTMLSelectElement).style.borderColor = '#0056D2'; }}
                             onBlur={(e) => { (e.target as HTMLSelectElement).style.borderColor = '#e5e7eb'; }}
                           >
                             {PROGRAMS.map((p) => (
@@ -344,7 +344,7 @@ export default function ContactPage() {
                             value={form.exam}
                             onChange={handleChange}
                             style={inputStyle}
-                            onFocus={(e) => { (e.target as HTMLSelectElement).style.borderColor = '#08BD80'; }}
+                            onFocus={(e) => { (e.target as HTMLSelectElement).style.borderColor = '#0056D2'; }}
                             onBlur={(e) => { (e.target as HTMLSelectElement).style.borderColor = '#e5e7eb'; }}
                           >
                             {EXAMS.map((ex) => (
@@ -370,7 +370,7 @@ export default function ContactPage() {
                           rows={4}
                           placeholder="Tell us about your preparation, doubts, or questions..."
                           style={{ ...inputStyle, resize: 'none' }}
-                          onFocus={(e) => { (e.target as HTMLTextAreaElement).style.borderColor = '#08BD80'; }}
+                          onFocus={(e) => { (e.target as HTMLTextAreaElement).style.borderColor = '#0056D2'; }}
                           onBlur={(e) => { (e.target as HTMLTextAreaElement).style.borderColor = '#e5e7eb'; }}
                         />
                       </div>
@@ -382,7 +382,7 @@ export default function ContactPage() {
                         style={{
                           background: status === 'loading'
                             ? '#6b7280'
-                            : 'linear-gradient(135deg, #0D1837, #1a2f5e)',
+                            : 'linear-gradient(135deg, #07133B, #1a2f5e)',
                           cursor: status === 'loading' ? 'not-allowed' : 'pointer',
                         }}
                       >
@@ -402,24 +402,24 @@ export default function ContactPage() {
           {/* Free Counselling CTA */}
           <div
             className="mt-12 rounded-2xl p-8 md:p-10 text-center relative overflow-hidden"
-            style={{ background: 'linear-gradient(135deg, #0D1837 0%, #1f3160 100%)' }}
+            style={{ background: 'linear-gradient(135deg, #07133B 0%, #163A8A 100%)' }}
           >
             <div
               className="absolute"
               style={{
                 width: 200, height: 200, borderRadius: '50%',
-                background: 'radial-gradient(circle, rgba(8,189,128,0.15), transparent)',
+                background: 'radial-gradient(circle, rgba(0,86,210,0.15), transparent)',
                 top: -40, right: -40, pointerEvents: 'none',
               }}
             />
             <div className="relative z-10">
               <div
                 className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold mb-4"
-                style={{ background: 'rgba(8,189,128,0.2)', color: '#08BD80' }}
+                style={{ background: 'rgba(0,86,210,0.2)', color: '#0056D2' }}
               >
                 Free Session
               </div>
-              <h2 className="text-2xl md:text-3xl font-black text-white mb-3">
+              <h2 className="text-2xl md:text-3xl font-bold text-white mb-3">
                 Free 1-on-1 Counselling
               </h2>
               <p className="text-white/60 max-w-xl mx-auto text-sm md:text-base mb-6">
@@ -429,7 +429,7 @@ export default function ContactPage() {
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
                 <a href="tel:8507700177"
                   className="w-full sm:w-auto px-8 py-3.5 rounded-xl font-bold text-white text-sm text-center"
-                  style={{ background: '#08BD80' }}>
+                  style={{ background: '#0056D2' }}>
                   📞 Call 8507700177
                 </a>
                 <a href="https://wa.me/918507700177" target="_blank" rel="noopener noreferrer"

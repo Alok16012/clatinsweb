@@ -48,12 +48,12 @@ export default function CollegePredictorPage() {
 
         {/* Hero */}
         <div className="relative overflow-hidden py-10 md:py-20"
-          style={{ background: 'linear-gradient(135deg, #060d1f, #0D1837)' }}>
+          style={{ background: 'linear-gradient(180deg,#E7EEFF 0%,#F5F8FF 60%,#FFFFFF 100%)' }}>
           <div className="absolute -top-20 -right-20 w-80 h-80 rounded-full opacity-10" style={{ background: '#06b6d4' }} />
           <div className="max-w-4xl mx-auto px-4 text-center">
             <div className="text-5xl mb-4">🔮</div>
-            <h1 className="text-3xl md:text-5xl font-black text-white">College Predictor</h1>
-            <p className="text-white/60 mt-3 text-base md:text-lg max-w-xl mx-auto">
+            <h1 className="text-3xl md:text-5xl font-bold text-[#07133B]">College Predictor</h1>
+            <p className="text-gray-500 mt-3 text-base md:text-lg max-w-xl mx-auto">
               Enter your expected CLAT rank and predict your chances of getting into any of the 23 NLUs.
             </p>
           </div>
@@ -63,7 +63,7 @@ export default function CollegePredictorPage() {
 
           {/* Predictor tool */}
           <div className="bg-white border border-gray-100 rounded-2xl p-6 md:p-10 mb-10 shadow-sm">
-            <h2 className="text-2xl font-black mb-6" style={{ color: '#0D1837' }}>
+            <h2 className="text-2xl font-bold mb-6" style={{ color: '#1043E9' }}>
               Predict Your NLU Admission Chances
             </h2>
 
@@ -97,7 +97,7 @@ export default function CollegePredictorPage() {
               <div className="flex items-end">
                 <button onClick={predict}
                   className="w-full py-3 rounded-xl font-bold text-white text-sm transition-opacity hover:opacity-90"
-                  style={{ background: 'linear-gradient(135deg, #0D1837, #08BD80)' }}>
+                  style={{ background: 'linear-gradient(135deg, #07133B, #0056D2)' }}>
                   🔍 Predict My Colleges
                 </button>
               </div>
@@ -115,7 +115,7 @@ export default function CollegePredictorPage() {
               <div>
                 <div className="flex items-center gap-3 mb-4">
                   <div className="w-3 h-3 rounded-full bg-green-500" />
-                  <h3 className="text-lg font-black text-gray-900">
+                  <h3 className="text-lg font-bold text-gray-900">
                     Likely to Get ({predicted.length} NLUs)
                   </h3>
                   <span className="text-xs font-bold px-2.5 py-1 rounded-full text-white bg-green-500">
@@ -131,7 +131,7 @@ export default function CollegePredictorPage() {
                     {predicted.map((nlu) => (
                       <div key={nlu.name}
                         className="flex items-center gap-4 p-4 bg-white border border-green-100 rounded-xl">
-                        <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-black text-sm flex-shrink-0"
+                        <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0"
                           style={{ background: 'linear-gradient(135deg, #10b981, #06b6d4)' }}>
                           #{nlu.rank}
                         </div>
@@ -153,7 +153,7 @@ export default function CollegePredictorPage() {
                 <div>
                   <div className="flex items-center gap-3 mb-4">
                     <div className="w-3 h-3 rounded-full bg-red-400" />
-                    <h3 className="text-lg font-black text-gray-900">
+                    <h3 className="text-lg font-bold text-gray-900">
                       Need Higher Rank ({notPredicted.length} NLUs)
                     </h3>
                   </div>
@@ -161,7 +161,7 @@ export default function CollegePredictorPage() {
                     {notPredicted.map((nlu) => (
                       <div key={nlu.name}
                         className="flex items-center gap-4 p-4 bg-white border border-red-100 rounded-xl opacity-60">
-                        <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-black text-sm flex-shrink-0 bg-gray-300">
+                        <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0 bg-gray-300">
                           #{nlu.rank}
                         </div>
                         <div className="flex-1 min-w-0">
@@ -179,12 +179,12 @@ export default function CollegePredictorPage() {
 
               {/* Counselling CTA */}
               <div className="rounded-2xl p-6 md:p-8"
-                style={{ background: 'linear-gradient(135deg, #0D1837, #1f3160)' }}>
-                <h3 className="font-black text-white text-xl mb-2">Need Expert College Guidance?</h3>
+                style={{ background: 'linear-gradient(135deg, #07133B, #163A8A)' }}>
+                <h3 className="font-bold text-white text-xl mb-2">Need Expert College Guidance?</h3>
                 <p className="text-white/60 text-sm mb-4">
                   Our counsellors help you select the best NLU based on your rank, preferences, and career goals.
                 </p>
-                <a href="tel:8507700177" style={{ background: '#08BD80' }}
+                <a href="tel:8507700177" style={{ background: '#0056D2' }}
                   className="inline-block px-6 py-3 rounded-xl font-bold text-white text-sm">
                   📞 Book Free Counselling
                 </a>

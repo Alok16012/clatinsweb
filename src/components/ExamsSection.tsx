@@ -1,253 +1,165 @@
 'use client';
-import { useState, useEffect, useRef } from 'react';
+import { useMemo, useState } from 'react';
 import type { Exam } from '@/data/exams';
 
-function useReveal(threshold = 0.1) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const el = ref.current; if (!el) return;
-    const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setVisible(true); obs.disconnect(); } }, { threshold });
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [threshold]);
-  return { ref, visible };
-}
+/**
+ * CollegeVidya-style program explorer: category list on the left,
+ * compact exam cards on the right with a badge on top and a blue
+ * action strip at the bottom. On mobile the categories become chips.
+ */
+type Category = { key: string; label: string; sub: string; codes: string[] | null };
 
-function DifficultyBar({ pct, color }: { pct: number; color: string }) {
-  const [w, setW] = useState(0);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current; if (!el) return;
-    const obs = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) { setTimeout(() => setW(pct), 200); obs.disconnect(); }
-    }, { threshold: 0.5 });
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [pct]);
-  return (
-    <div ref={ref} style={{ background: '#F3F4F6', borderRadius: '99px', height: '5px', overflow: 'hidden' }}>
-      <div style={{ height: '100%', width: `${w}%`, background: color, borderRadius: '99px', transition: 'width 1s ease' }} />
-    </div>
-  );
-}
+const CATEGORIES: Category[] = [
+  { key: 'all', label: 'All Law Exams', sub: 'After 12th', codes: null },
+  { key: 'national', label: 'National Level', sub: 'NLUs & Top Colleges', codes: ['CLAT', 'AILET'] },
+  { key: 'central', label: 'Central Universities', sub: 'BHU · DU · AMU & more', codes: ['CUET'] },
+  { key: 'state', label: 'State Level', sub: 'Maharashtra Colleges', codes: ['MH-CET LAW', 'MH-CET'] },
+  { key: 'private', label: 'Private & Defence', sub: 'AIL · Private Universities', codes: ['AIL-LET', 'LSAT'] },
+];
+
+const BADGES = [
+  { bg: '#CAF4DE', color: '#0F7A4E' },
+  { bg: '#FDF0DC', color: '#A1450F' },
+  { bg: '#E7EEFF', color: '#0056D2' },
+];
 
 export default function ExamsSection({ exams }: { exams: Exam[] }) {
-  const [hovered, setHovered] = useState<string | null>(null);
-  const { ref, visible } = useReveal(0.1);
-  const visibleExams = exams.slice(0, 6);
+  const categories = useMemo(
+    () => CATEGORIES.filter((c) => !c.codes || exams.some((e) => c.codes!.includes(e.code.toUpperCase()))),
+    [exams],
+  );
+  const [active, setActive] = useState('all');
+  const cat = categories.find((c) => c.key === active) ?? categories[0];
+  const list = cat?.codes ? exams.filter((e) => cat.codes!.includes(e.code.toUpperCase())) : exams;
 
   return (
-    <>
-      <style>{`
-        @keyframes floatIcon{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
-        .exam-icon-float{animation:floatIcon 3s ease-in-out infinite}
-        @keyframes fadeSlide{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
-      `}</style>
-
-      {/* ── DESKTOP ─────────────────────────────────────────── */}
-      <section id="exams" className="hidden md:block" style={{ background: '#0D1837', padding: '72px 0', position: 'relative', overflow: 'hidden' }}>
-        {/* BG orbs */}
-        <div style={{ position: 'absolute', top: '-60px', right: '-60px', width: '320px', height: '320px', borderRadius: '50%', background: '#08BD80', opacity: 0.05, filter: 'blur(60px)', pointerEvents: 'none' }} />
-        <div style={{ position: 'absolute', bottom: '-40px', left: '-40px', width: '240px', height: '240px', borderRadius: '50%', background: '#3b82f6', opacity: 0.06, filter: 'blur(50px)', pointerEvents: 'none' }} />
-        {/* Grid overlay */}
-        <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', opacity: 0.04, backgroundImage: 'linear-gradient(rgba(255,255,255,1) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,1) 1px,transparent 1px)', backgroundSize: '48px 48px' }} />
-
-        <div className="max-w-7xl mx-auto px-4 md:px-10 relative z-10">
-          {/* Header */}
-          <div ref={ref} style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: '40px', opacity: visible ? 1 : 0, transform: visible ? 'none' : 'translateY(20px)', transition: 'opacity .6s ease, transform .6s ease' }}>
-            <div>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginBottom: '10px', padding: '5px 14px', borderRadius: '99px', background: 'rgba(8,189,128,0.12)', border: '1px solid rgba(8,189,128,0.25)' }}>
-                <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#08BD80' }} />
-                <span style={{ color: '#08BD80', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>Law Entrance Exams</span>
-              </div>
-              <h2 style={{ color: 'white', fontWeight: 900, fontSize: 'clamp(24px, 3vw, 38px)', lineHeight: 1.2, marginBottom: '6px' }}>
-                Expert Coaching for<br />
-                <span style={{ background: 'linear-gradient(90deg,#08BD80,#34d399)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>Every Major Law Exam</span>
-              </h2>
-              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px' }}>Pick your exam — we have a specialist batch ready for you.</p>
-            </div>
-            <a href="/exams/clat" style={{ color: '#08BD80', fontWeight: 700, fontSize: '13px', textDecoration: 'none', border: '1px solid rgba(8,189,128,0.3)', padding: '8px 18px', borderRadius: '10px', flexShrink: 0, marginBottom: '4px', transition: 'all .2s' }}>
-              See All Exams →
-            </a>
+    <section id="exams" className="pt-4 pb-8 md:pt-6 md:pb-14" style={{ background: '#FFFFFF' }}>
+      <div className="max-w-7xl mx-auto px-4 md:px-10">
+        <div className="flex items-end justify-between gap-4 mb-5 md:mb-7">
+          <div>
+            <h2 className="font-bold leading-tight" style={{ color: '#111827', fontSize: 'clamp(20px, 2.4vw, 30px)' }}>
+              Choose your exam
+            </h2>
+            <p className="mt-1 text-sm" style={{ color: '#6B7280' }}>
+              Pick a law entrance exam and see how CLATians prepares you for it.
+            </p>
           </div>
-
-          {/* Exam cards grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
-            {visibleExams.map((exam, i) => {
-              const isHov = hovered === exam.code;
-              const color = exam.color || '#08BD80';
-              const accent = '#34d399';
-              const examDate = getExamDate(exam);
-              const level = getCompetitionLevel(exam);
-              return (
-                <a
-                  key={exam.code}
-                  href={`/exams/${exam.slug}`}
-                  onMouseEnter={() => setHovered(exam.code)}
-                  onMouseLeave={() => setHovered(null)}
-                  style={{
-                    display: 'block', textDecoration: 'none',
-                    background: isHov ? `linear-gradient(135deg, ${color}ee, ${color}aa)` : 'rgba(255,255,255,0.05)',
-                    border: `1.5px solid ${isHov ? accent + '66' : 'rgba(255,255,255,0.08)'}`,
-                    borderRadius: '18px', padding: '20px',
-                    transition: 'all .25s ease',
-                    boxShadow: isHov ? `0 8px 32px ${color}55` : 'none',
-                    transform: isHov ? 'translateY(-4px)' : 'none',
-                    opacity: visible ? 1 : 0,
-                    animationDelay: `${i * 0.08}s`,
-                    backdropFilter: 'blur(8px)',
-                  }}
-                >
-                  {/* Top row */}
-                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '14px' }}>
-                    <div style={{
-                      width: '52px', height: '52px', borderRadius: '14px',
-                      background: isHov ? 'rgba(255,255,255,0.15)' : 'rgba(255,255,255,0.08)',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '26px',
-                      ...(isHov ? { animation: 'floatIcon 2s ease-in-out infinite' } : {}),
-                    }}>
-                      {exam.icon}
-                    </div>
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ background: isHov ? accent : 'rgba(255,255,255,0.1)', color: isHov ? 'white' : 'rgba(255,255,255,0.7)', fontSize: '11px', fontWeight: 800, padding: '4px 10px', borderRadius: '99px', display: 'inline-block', transition: 'all .2s' }}>
-                        {exam.code}
-                      </div>
-                      <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', marginTop: '4px' }}>📅 {examDate}</div>
-                    </div>
-                  </div>
-
-                  {/* Name */}
-                  <div style={{ color: 'white', fontWeight: 800, fontSize: '15px', lineHeight: 1.3, marginBottom: '4px' }}>{exam.fullName || exam.name}</div>
-                  <div style={{ color: accent, fontWeight: 600, fontSize: '12px', marginBottom: '14px' }}>{exam.tagline}</div>
-
-                  {/* Infographic stats */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '14px' }}>
-                    {[
-                      { label: 'Seats', val: exam.seats, icon: '🪑' },
-                      { label: 'Colleges', val: exam.colleges, icon: '🏛️' },
-                      { label: 'Questions', val: String(exam.questions), icon: '❓' },
-                      { label: 'Duration', val: exam.duration, icon: '⏱️' },
-                    ].map(s => (
-                      <div key={s.label} style={{ background: 'rgba(255,255,255,0.06)', borderRadius: '10px', padding: '8px 10px' }}>
-                        <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: '9px', fontWeight: 600, textTransform: 'uppercase', marginBottom: '2px' }}>{s.icon} {s.label}</div>
-                        <div style={{ color: 'white', fontWeight: 800, fontSize: '12px' }}>{s.val}</div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Difficulty bar */}
-                  <div style={{ marginBottom: '14px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                      <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', fontWeight: 600 }}>Competition Level</span>
-                      <span style={{ color: accent, fontSize: '10px', fontWeight: 700 }}>{level}%</span>
-                    </div>
-                    <DifficultyBar pct={level} color={accent} />
-                  </div>
-
-                  {/* CTA */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ color: accent, fontWeight: 700, fontSize: '13px' }}>Prepare Now</span>
-                    <div style={{
-                      width: '28px', height: '28px', borderRadius: '50%',
-                      background: isHov ? accent : 'rgba(255,255,255,0.08)',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      color: 'white', fontSize: '13px', fontWeight: 700,
-                      transition: 'all .2s',
-                      transform: isHov ? 'translateX(3px)' : 'none',
-                    }}>→</div>
-                  </div>
-                </a>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* ── MOBILE — App horizontal scroll cards ──────────── */}
-      <section className="md:hidden" style={{ background: '#0D1837', padding: '24px 0 28px' }}>
-        {/* Header */}
-        <div style={{ padding: '0 16px', marginBottom: '18px' }}>
-          <span style={{ background: 'rgba(8,189,128,0.15)', color: '#08BD80', fontSize: '10px', fontWeight: 700, padding: '5px 12px', borderRadius: '99px', display: 'inline-block', marginBottom: '10px', border: '1px solid rgba(8,189,128,0.25)' }}>
-            LAW ENTRANCE EXAMS
-          </span>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <h2 style={{ color: 'white', fontWeight: 900, fontSize: '20px', lineHeight: 1.25, margin: 0 }}>Choose Your Exam</h2>
-          </div>
+          <a href="/exams/clat" className="hidden md:inline text-sm font-semibold flex-shrink-0" style={{ color: '#0056D2' }}>
+            View all exams →
+          </a>
         </div>
 
-        {/* Horizontal scroll exam cards */}
-        <div style={{ display: 'flex', gap: '12px', overflowX: 'auto', padding: '4px 16px 8px', scrollbarWidth: 'none' }}>
-          {visibleExams.map((exam) => {
-            const color = exam.color || '#08BD80';
-            const accent = '#34d399';
-            const level = getCompetitionLevel(exam);
+        {/* Mobile category chips */}
+        <div className="md:hidden flex gap-2 overflow-x-auto -mx-4 px-4 pb-3 scrollbar-none">
+          {categories.map((c) => {
+            const on = c.key === cat.key;
             return (
-            <a key={exam.code} href={`/exams/${exam.slug}`}
-              style={{
-                flexShrink: 0, width: '160px', textDecoration: 'none',
-                background: `linear-gradient(160deg,${color}ee,${color}bb)`,
-                borderRadius: '20px', padding: '16px 14px',
-                border: `1.5px solid ${accent}33`,
-                boxShadow: `0 8px 24px ${color}55`,
-                display: 'flex', flexDirection: 'column', gap: '10px',
-              }}>
-              {/* Icon + code */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ width: '44px', height: '44px', borderRadius: '14px', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>
-                  {exam.icon}
-                </div>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: accent, background: `${accent}22`, padding: '3px 8px', borderRadius: '99px', border: `1px solid ${accent}44` }}>{exam.code}</span>
-              </div>
-
-              {/* Name + tagline */}
-              <div>
-                <div style={{ color: 'white', fontWeight: 800, fontSize: '13px', lineHeight: 1.25, marginBottom: '3px' }}>{exam.name}</div>
-                <div style={{ color: accent, fontWeight: 600, fontSize: '11px' }}>{exam.tagline}</div>
-              </div>
-
-              {/* Stats */}
-              <div style={{ display: 'flex', gap: '6px' }}>
-                <div style={{ flex: 1, background: 'rgba(255,255,255,0.1)', borderRadius: '10px', padding: '6px 8px', textAlign: 'center' }}>
-                  <div style={{ color: 'white', fontWeight: 800, fontSize: '12px' }}>{exam.seats}</div>
-                  <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: '9px', fontWeight: 600 }}>SEATS</div>
-                </div>
-                <div style={{ flex: 1, background: 'rgba(255,255,255,0.1)', borderRadius: '10px', padding: '6px 8px', textAlign: 'center' }}>
-                  <div style={{ color: 'white', fontWeight: 800, fontSize: '12px' }}>{exam.questions}</div>
-                  <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: '9px', fontWeight: 600 }}>QUESTIONS</div>
-                </div>
-              </div>
-
-              {/* Difficulty bar */}
-              <div>
-                <div style={{ background: 'rgba(255,255,255,0.15)', borderRadius: '99px', height: '4px', overflow: 'hidden' }}>
-                  <div style={{ height: '100%', width: `${level}%`, background: accent, borderRadius: '99px' }} />
-                </div>
-              </div>
-
-              {/* CTA */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{ color: accent, fontWeight: 700, fontSize: '12px' }}>Prepare →</span>
-                <span style={{ color: 'rgba(255,255,255,0.45)', fontSize: '10px' }}>📅 {getExamDate(exam)}</span>
-              </div>
-            </a>
+              <button
+                key={c.key}
+                onClick={() => setActive(c.key)}
+                className="flex-shrink-0 px-3.5 py-2 rounded-lg text-xs font-medium transition"
+                style={on
+                  ? { background: 'linear-gradient(90deg,#0056D2,#2F7BEA)', color: 'white' }
+                  : { background: '#F2F3F8', color: '#444' }}
+              >
+                {c.label}
+              </button>
             );
           })}
         </div>
 
-      </section>
-    </>
+        <div className="flex gap-6 items-start">
+          {/* Desktop sidebar */}
+          <aside
+            className="hidden md:block w-[250px] flex-shrink-0 rounded-[10px] bg-white p-2.5"
+            style={{ boxShadow: '0 2px 8px rgba(99,99,99,0.2)' }}
+          >
+            {categories.map((c) => {
+              const on = c.key === cat.key;
+              return (
+                <button
+                  key={c.key}
+                  onClick={() => setActive(c.key)}
+                  className="w-full text-left rounded-lg px-3.5 py-3 transition mb-1 last:mb-0"
+                  style={on ? { background: 'linear-gradient(90deg,#0056D2,#2F7BEA)' } : undefined}
+                  onMouseEnter={(e) => { if (!on) e.currentTarget.style.background = '#F2F3F8'; }}
+                  onMouseLeave={(e) => { if (!on) e.currentTarget.style.background = 'transparent'; }}
+                >
+                  <span className="block text-[15px] font-medium" style={{ color: on ? 'white' : '#111' }}>{c.label}</span>
+                  <span
+                    className="inline-block mt-1.5 text-[10px] font-semibold px-2 py-0.5 rounded"
+                    style={on ? { background: 'white', color: '#0056D2' } : { background: '#E7EEFF', color: '#0056D2' }}
+                  >
+                    {c.sub}
+                  </span>
+                </button>
+              );
+            })}
+          </aside>
+
+          {/* Exam cards */}
+          <div className="flex-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4">
+            {list.map((exam, i) => {
+              const badge = BADGES[i % BADGES.length];
+              return (
+                <a
+                  key={exam.code}
+                  href={`/exams/${exam.slug}`}
+                  className="group relative flex flex-col rounded-[10px] bg-white overflow-hidden transition hover:-translate-y-1"
+                  style={{ boxShadow: '0 2px 8px rgba(99,99,99,0.2)' }}
+                >
+                  <span
+                    className="absolute top-0 right-0 text-[10px] font-semibold px-2.5 py-1 rounded-bl-[10px]"
+                    style={{ background: badge.bg, color: badge.color }}
+                  >
+                    ⚡ {exam.seats} Seats
+                  </span>
+
+                  <div className="flex-1 flex flex-col items-center text-center px-3 pt-8 pb-4">
+                    <span
+                      className="w-12 h-12 rounded-full flex items-center justify-center text-2xl mb-2.5 transition group-hover:scale-110"
+                      style={{ background: '#F2F3F8' }}
+                    >
+                      {exam.icon}
+                    </span>
+                    <span className="text-sm font-semibold leading-snug" style={{ color: '#111' }}>{exam.name}</span>
+                    <span className="mt-1 text-[11px] leading-snug line-clamp-2" style={{ color: '#6B7280' }}>{exam.fullName}</span>
+                    <span className="mt-2 text-[10px] font-medium" style={{ color: '#444' }}>📅 {getExamDate(exam)}</span>
+                  </div>
+
+                  <span
+                    className="block text-center text-[11px] md:text-xs font-semibold text-white py-2 transition group-hover:brightness-110"
+                    style={{ background: '#0056D2', borderRadius: '0 0 10px 10px' }}
+                  >
+                    Prepare for {exam.code.replace(' LAW', '')} →
+                  </span>
+                </a>
+              );
+            })}
+
+            {/* Predictor tile */}
+            <a
+              href="/college-predictor"
+              className={`group col-span-2 flex items-center gap-4 rounded-[10px] px-5 py-5 transition hover:-translate-y-1 relative overflow-hidden ${list.length % 2 === 0 ? 'sm:col-span-2' : 'sm:col-span-1'} lg:col-span-2`}
+              style={{ background: 'linear-gradient(120deg,#0047B3 0%,#0056D2 55%,#3FA9F5 100%)', boxShadow: '0 7px 16px rgba(36,88,206,0.25)' }}
+            >
+              <span className="absolute -right-8 -bottom-10 w-36 h-36 rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }} />
+              <span className="w-14 h-14 flex-shrink-0 rounded-full flex items-center justify-center text-3xl bg-white/15">🔮</span>
+              <span className="relative min-w-0">
+                <span className="block text-[11px] font-semibold uppercase tracking-wider" style={{ color: '#FFC531' }}>Free tool</span>
+                <span className="block text-base md:text-lg font-semibold text-white leading-snug">NLU College Predictor</span>
+                <span className="block mt-0.5 text-xs" style={{ color: 'rgba(255,255,255,0.8)' }}>Enter your expected rank and see which NLUs you can get.</span>
+                <span className="inline-block mt-2.5 text-xs font-semibold px-3 py-1.5 rounded-md bg-white" style={{ color: '#0056D2' }}>Predict now →</span>
+              </span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 
 function getExamDate(exam: Exam) {
   const examDate = exam.importantDates?.find((item) => /exam date|exam/i.test(item.event));
   return examDate?.date || exam.importantDates?.[0]?.date || exam.duration;
-}
-
-function getCompetitionLevel(exam: Exam) {
-  if (exam.questions >= 150) return 85;
-  if (exam.questions >= 120) return 78;
-  if (exam.questions >= 100) return 72;
-  return 65;
 }

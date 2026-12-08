@@ -33,11 +33,11 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
 
         {/* ── Hero ──────────────────────────────────── */}
         <div className="relative overflow-hidden py-14 md:py-20"
-          style={{ background: 'linear-gradient(135deg, #060d1f, #0D1837)' }}>
+          style={{ background: 'linear-gradient(180deg,#E7EEFF 0%,#F5F8FF 60%,#FFFFFF 100%)' }}>
           <div className="absolute -top-20 -right-20 w-80 h-80 rounded-full opacity-10"
             style={{ background: course.color }} />
           <div className="max-w-7xl mx-auto px-4">
-            <a href="/" className="inline-flex items-center gap-1 text-white/50 text-sm mb-5 hover:text-white transition-colors">
+            <a href="/" className="inline-flex items-center gap-1 text-gray-500 text-sm mb-5 hover:text-[#0056D2] transition-colors">
               ← Back to Home
             </a>
             <div className="grid md:grid-cols-2 gap-10 items-center">
@@ -46,8 +46,8 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
                   style={{ background: course.bg }}>
                   {course.icon}
                 </div>
-                <h1 className="text-3xl md:text-5xl font-black text-white leading-tight">{course.title}</h1>
-                <p className="text-white/60 mt-3 text-base md:text-lg">{course.tagline}</p>
+                <h1 className="text-3xl md:text-5xl font-bold text-[#07133B] leading-tight">{course.title}</h1>
+                <p className="text-gray-500 mt-3 text-base md:text-lg">{course.tagline}</p>
 
                 <div className="flex flex-wrap gap-4 mt-6 text-sm">
                   {[
@@ -55,9 +55,9 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
                     { label: 'Mode', value: course.mode },
                     { label: 'Batch Size', value: course.batchSize },
                   ].map((d) => (
-                    <div key={d.label} className="bg-white/10 rounded-xl px-4 py-2">
-                      <div className="text-white/50 text-xs">{d.label}</div>
-                      <div className="text-white font-bold">{d.value}</div>
+                    <div key={d.label} className="bg-white rounded-xl px-4 py-2">
+                      <div className="text-gray-500 text-xs">{d.label}</div>
+                      <div className="text-[#07133B] font-bold">{d.value}</div>
                     </div>
                   ))}
                 </div>
@@ -69,7 +69,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
                     Enroll Now — {course.fee}
                   </a>
                   <a href="tel:8507700177"
-                    className="px-6 py-3.5 rounded-xl font-semibold text-white border border-white/20 text-sm hover:bg-white/10 transition-colors">
+                    className="px-6 py-3.5 rounded-xl font-semibold text-[#07133B] border border-[#DCE4F5] text-sm hover:bg-[#E7EEFF] transition-colors">
                     📞 Free Counselling
                   </a>
                 </div>
@@ -79,10 +79,10 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
               <div className="grid grid-cols-2 gap-3">
                 {course.includes.map((item) => (
                   <div key={item.label}
-                    className="bg-white/10 border border-white/15 rounded-xl p-4 flex flex-col gap-1">
+                    className="bg-white border border-[#DCE4F5] rounded-xl p-4 flex flex-col gap-1">
                     <span className="text-2xl">{item.icon}</span>
-                    <span className="font-black text-white text-lg">{item.value}</span>
-                    <span className="text-white/50 text-xs">{item.label}</span>
+                    <span className="font-bold text-[#07133B] text-lg">{item.value}</span>
+                    <span className="text-gray-500 text-xs">{item.label}</span>
                   </div>
                 ))}
               </div>
@@ -98,17 +98,17 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
 
               {/* Overview */}
               <section>
-                <h2 className="text-2xl font-black mb-4" style={{ color: '#0D1837' }}>Course Overview</h2>
+                <h2 className="text-2xl font-bold mb-4" style={{ color: '#1043E9' }}>Course Overview</h2>
                 <p className="text-gray-600 leading-relaxed">{course.overview}</p>
               </section>
 
               {/* Features */}
               <section>
-                <h2 className="text-2xl font-black mb-4" style={{ color: '#0D1837' }}>What You Get</h2>
+                <h2 className="text-2xl font-bold mb-4" style={{ color: '#1043E9' }}>What You Get</h2>
                 <div className="grid md:grid-cols-2 gap-3">
                   {course.features.map((f, i) => (
                     <div key={i} className="flex items-start gap-3 p-4 bg-white border border-gray-100 rounded-xl">
-                      <span className="w-5 h-5 rounded-full flex items-center justify-center text-white text-[10px] font-black flex-shrink-0 mt-0.5"
+                      <span className="w-5 h-5 rounded-full flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0 mt-0.5"
                         style={{ background: course.color }}>
                         ✓
                       </span>
@@ -120,13 +120,13 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
 
               {/* Curriculum */}
               <section>
-                <h2 className="text-2xl font-black mb-4" style={{ color: '#0D1837' }}>Curriculum</h2>
+                <h2 className="text-2xl font-bold mb-4" style={{ color: '#1043E9' }}>Curriculum</h2>
                 <div className="space-y-4">
                   {course.curriculum.map((mod, i) => (
                     <details key={i} className="bg-white border border-gray-100 rounded-xl overflow-hidden group" open={i === 0}>
                       <summary className="flex items-center justify-between px-5 py-4 cursor-pointer select-none">
                         <div className="flex items-center gap-3">
-                          <span className="w-7 h-7 rounded-lg flex items-center justify-center text-white text-xs font-black flex-shrink-0"
+                          <span className="w-7 h-7 rounded-lg flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
                             style={{ background: course.color }}>
                             {i + 1}
                           </span>
@@ -151,7 +151,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
 
               {/* Who is this for */}
               <section>
-                <h2 className="text-2xl font-black mb-4" style={{ color: '#0D1837' }}>Who Is This For?</h2>
+                <h2 className="text-2xl font-bold mb-4" style={{ color: '#1043E9' }}>Who Is This For?</h2>
                 <div className="space-y-2">
                   {course.whoFor.map((w, i) => (
                     <div key={i} className="flex items-center gap-3 p-4 bg-white border border-gray-100 rounded-xl">
@@ -164,14 +164,14 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
 
               {/* Student Testimonial */}
               <section>
-                <h2 className="text-2xl font-black mb-4" style={{ color: '#0D1837' }}>Student Success Story</h2>
+                <h2 className="text-2xl font-bold mb-4" style={{ color: '#1043E9' }}>Student Success Story</h2>
                 <div className="rounded-2xl p-6 md:p-8"
-                  style={{ background: `linear-gradient(135deg, #0D1837, #1f3160)` }}>
+                  style={{ background: `linear-gradient(135deg, #07133B, #163A8A)` }}>
                   <p className="text-white text-lg md:text-xl font-semibold leading-relaxed">
                     &ldquo;{course.testimonial.quote}&rdquo;
                   </p>
                   <div className="flex items-center gap-3 mt-5">
-                    <div className="w-10 h-10 rounded-full flex items-center justify-center text-white font-black"
+                    <div className="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold"
                       style={{ background: course.color }}>
                       {course.testimonial.avatar}
                     </div>
@@ -191,9 +191,9 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
                 {/* Batches card */}
                 <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-sm">
                   <div className="px-5 py-4 border-b border-gray-50 flex items-center justify-between"
-                    style={{ background: 'linear-gradient(135deg, #060d1f, #0D1837)' }}>
+                    style={{ background: 'linear-gradient(135deg, #040B26, #07133B)' }}>
                     <div>
-                      <h3 className="font-black text-white text-base">Available Batches</h3>
+                      <h3 className="font-bold text-white text-base">Available Batches</h3>
                       <p className="text-white/60 text-xs mt-0.5">{courseBatches.length} batches · {course.title}</p>
                     </div>
                     <span className="text-2xl">📅</span>
@@ -264,7 +264,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
 
                 {/* Other Courses */}
                 <div className="bg-white border border-gray-100 rounded-2xl p-5">
-                  <h3 className="font-bold text-sm mb-3" style={{ color: '#0D1837' }}>Other Programs</h3>
+                  <h3 className="font-bold text-sm mb-3" style={{ color: '#07133B' }}>Other Programs</h3>
                   <div className="space-y-2">
                     {otherCourses.map((c) => (
                       <a key={c.slug} href={`/courses/${c.slug}`}
@@ -290,9 +290,9 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
       {/* ── Mobile Sticky Enroll Bar ──────────────── */}
       <div className="md:hidden fixed bottom-16 left-0 right-0 z-40 px-4 pb-2">
         <div className="rounded-2xl shadow-2xl overflow-hidden flex items-center gap-3 px-4 py-3"
-          style={{ background: '#0D1837', border: '1px solid rgba(255,255,255,0.1)' }}>
+          style={{ background: '#07133B', border: '1px solid rgba(255,255,255,0.1)' }}>
           <div className="flex-1 min-w-0">
-            <div className="text-white font-black text-base leading-none">{course.fee}</div>
+            <div className="text-white font-bold text-base leading-none">{course.fee}</div>
             <div className="text-[11px] mt-0.5" style={{ color: 'rgba(255,255,255,0.55)' }}>EMI: {course.emi}</div>
           </div>
           <a href="tel:8507700177"
@@ -305,7 +305,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
           </a>
           <a href="#enroll"
             className="px-5 py-2.5 rounded-xl text-sm font-bold text-white"
-            style={{ background: '#08BD80' }}>
+            style={{ background: '#0056D2' }}>
             Enroll Now →
           </a>
         </div>

@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
-import { Plus_Jakarta_Sans } from 'next/font/google';
+import { Poppins } from 'next/font/google';
 import { SiteSettingsProvider } from '@/components/SiteSettingsProvider';
 import { getHomeContent } from '@/lib/getData';
 import './globals.css';
 
-const plusJakarta = Plus_Jakarta_Sans({
+const poppins = Poppins({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-jakarta',
+  weight: ['300', '400', '500', '600', '700', '800'],
+  variable: '--font-poppins',
 });
 
 export const metadata: Metadata = {
@@ -21,8 +21,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const homeContent = await getHomeContent();
 
   return (
-    <html lang="en" className={plusJakarta.variable}>
-      <body className={plusJakarta.className} style={{ overflowX: 'clip', maxWidth: '100%' }}>
+    <html lang="en" className={poppins.variable}>
+      <body className={poppins.className} style={{ overflowX: 'clip', maxWidth: '100%' }}>
         <SiteSettingsProvider settings={homeContent.site}>{children}</SiteSettingsProvider>
       </body>
     </html>

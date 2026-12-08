@@ -7,22 +7,22 @@ export default function CollegePredictorSection({ content = defaultHomeContent.p
 
         {/* Unacademy-style CTA Banner: "Get subscription to start your preparation" */}
         <div className="flex flex-col md:flex-row items-center justify-between gap-6 rounded-2xl px-8 py-8 mb-8 border"
-          style={{ background: 'white', borderColor: '#E9EEF2' }}>
+          style={{ background: 'white', borderColor: '#E5E9F2' }}>
           <div>
-            <h2 className="text-2xl md:text-3xl font-extrabold leading-tight" style={{ color: '#3C4852' }}>
+            <h2 className="text-2xl md:text-3xl font-bold leading-tight" style={{ color: '#3C4852' }}>
               {content.bannerTitle}
             </h2>
             <div className="flex flex-wrap gap-5 mt-4">
               {content.bannerFeatures.map(f => (
                 <span key={f} className="flex items-center gap-1.5 text-sm" style={{ color: '#7A8B94' }}>
-                  <span style={{ color: '#08BD80' }}>✓</span> {f}
+                  <span style={{ color: '#0056D2' }}>✓</span> {f}
                 </span>
               ))}
             </div>
           </div>
           <a href={content.bannerCtaLink}
             className="flex-shrink-0 px-7 py-3.5 rounded-lg font-bold text-white text-sm transition-opacity hover:opacity-90 whitespace-nowrap"
-            style={{ background: '#08BD80' }}>
+            style={{ background: '#0056D2' }}>
             {content.bannerCtaLabel}
           </a>
         </div>
@@ -31,8 +31,8 @@ export default function CollegePredictorSection({ content = defaultHomeContent.p
         <div className="grid md:grid-cols-2 gap-10 items-center">
           {/* Left */}
           <div>
-            <p className="text-sm font-bold uppercase tracking-widest mb-3" style={{ color: '#08BD80' }}>{content.eyebrow}</p>
-            <h2 className="text-3xl md:text-4xl font-extrabold mb-4" style={{ color: '#3C4852' }}>
+            <p className="text-sm font-bold uppercase tracking-widest mb-3" style={{ color: '#0056D2' }}>{content.eyebrow}</p>
+            <h2 className="text-3xl md:text-4xl font-bold mb-4" style={{ color: '#3C4852' }}>
               {content.title}
             </h2>
             <p className="text-base leading-relaxed mb-6" style={{ color: '#7A8B94' }}>
@@ -42,26 +42,26 @@ export default function CollegePredictorSection({ content = defaultHomeContent.p
               {content.features.map((item) => (
                 <li key={item} className="flex items-center gap-2 text-sm" style={{ color: '#5a6a75' }}>
                   <span className="w-5 h-5 rounded-full flex items-center justify-center text-white text-xs flex-shrink-0"
-                    style={{ background: '#08BD80' }}>✓</span>
+                    style={{ background: '#0056D2' }}>✓</span>
                   {item}
                 </li>
               ))}
             </ul>
             <a href={content.ctaLink}
               className="inline-flex items-center gap-2 px-7 py-3.5 rounded-lg font-bold text-white text-sm transition-opacity hover:opacity-90"
-              style={{ background: '#08BD80' }}>
+              style={{ background: '#0056D2' }}>
               {content.ctaLabel}
             </a>
           </div>
 
           {/* Right: Predictor Card UI */}
-          <div className="rounded-2xl border p-6 shadow-sm" style={{ background: 'white', borderColor: '#E9EEF2' }}>
+          <div className="rounded-2xl border p-6 shadow-sm" style={{ background: 'white', borderColor: '#E5E9F2' }}>
             <div className="flex items-center gap-2 mb-6">
               <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg"
-                style={{ background: '#e6faf4' }}>{content.cardIcon}</div>
+                style={{ background: '#E7EEFF' }}>{content.cardIcon}</div>
               <h3 className="font-bold" style={{ color: '#3C4852' }}>{content.cardTitle}</h3>
               <span className="ml-auto text-xs font-bold px-2.5 py-1 rounded-full text-white"
-                style={{ background: '#08BD80' }}>{content.cardBadge}</span>
+                style={{ background: '#0056D2' }}>{content.cardBadge}</span>
             </div>
 
             <div className="space-y-4">
@@ -70,7 +70,7 @@ export default function CollegePredictorSection({ content = defaultHomeContent.p
                   {content.rankLabel}
                 </label>
                 <div className="flex items-center border rounded-lg px-4 py-3 transition-colors"
-                  style={{ borderColor: '#E9EEF2' }}>
+                  style={{ borderColor: '#E5E9F2' }}>
                   <span className="text-sm mr-2" style={{ color: '#7A8B94' }}>#</span>
                   <input type="number" placeholder={content.rankPlaceholder} readOnly
                     className="flex-1 outline-none text-sm font-semibold bg-transparent"
@@ -82,7 +82,7 @@ export default function CollegePredictorSection({ content = defaultHomeContent.p
                   {content.categoryLabel}
                 </label>
                 <select className="w-full border rounded-lg px-4 py-3 text-sm outline-none bg-white"
-                  style={{ borderColor: '#E9EEF2', color: '#3C4852' }}>
+                  style={{ borderColor: '#E5E9F2', color: '#3C4852' }}>
                   {content.categories.map((category) => <option key={category}>{category}</option>)}
                 </select>
               </div>

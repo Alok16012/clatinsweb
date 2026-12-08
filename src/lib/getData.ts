@@ -13,6 +13,7 @@ import { exams as defaultExams } from '@/data/exams';
 import { blogs as defaultBlogs } from '@/data/blogs';
 import { defaultCourseCategories } from '@/data/courseCategories';
 import { defaultHomeContent } from '@/data/homeContent';
+import { facultyMembers as defaultFaculty } from '@/data/faculty';
 import { sortBlogsNewestFirst } from './blogDate';
 
 import type { Course } from '@/data/courses';
@@ -123,8 +124,8 @@ function createDefaultClatNavigatorBatch(courseSlug: string): Batch {
     filled: 0,
     fee: 'Call for Fee',
     emi: '',
-    color: '#08BD80',
-    bg: '#E6FAF4',
+    color: '#0056D2',
+    bg: '#E7EEFF',
     status: 'ongoing',
     language: 'Hinglish',
     batchType: 'Personal Mentorship',
@@ -239,8 +240,17 @@ export async function getExamBySlug(slug: string): Promise<Exam | undefined> {
   return exams.find((e) => e.slug === slug);
 }
 
+const PLACEHOLDER_NAME = /^(demo|test|sample|abc|xyz)\b/i;
+
+/** A saved entry counts only if it looks like a real profile (not admin test data). */
+function isRealFaculty(f: FacultyMember) {
+  const name = f.name?.trim() ?? '';
+  return name.length > 1 && !PLACEHOLDER_NAME.test(name) && !!f.designation?.trim() && !!f.subject?.trim();
+}
+
 export async function getFaculty(): Promise<FacultyMember[]> {
-  return readFaculty();
+  const saved = (await readFaculty()).filter(isRealFaculty);
+  return saved.length ? saved : defaultFaculty;
 }
 
 export async function getFacultyBySlug(slug: string): Promise<FacultyMember | undefined> {

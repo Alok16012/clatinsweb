@@ -43,7 +43,7 @@ function StarRating({ rating }: { rating: number }) {
 
 function MobileCard({ f, idx }: { f: FacultyMember; idx: number }) {
   const avatarBg = f.bg || avatarColors[idx % avatarColors.length];
-  const accent = f.color || '#08BD80';
+  const accent = f.color || '#0056D2';
   const initials = f.avatar || getInitials(f.name);
   return (
     <Link
@@ -63,7 +63,7 @@ function MobileCard({ f, idx }: { f: FacultyMember; idx: number }) {
           ) : (
             <div
               aria-label={f.name}
-              style={{ width: '64px', height: '64px', borderRadius: '50%', border: '3px solid white', boxShadow: '0 4px 12px rgba(0,0,0,0.12)', marginBottom: '8px', background: `linear-gradient(135deg, ${accent}, ${accent}bb)`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 900, fontSize: '22px' }}
+              style={{ width: '64px', height: '64px', borderRadius: '50%', border: '3px solid white', boxShadow: '0 4px 12px rgba(0,0,0,0.12)', marginBottom: '8px', background: `linear-gradient(135deg, ${accent}, ${accent}bb)`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 700, fontSize: '22px' }}
             >
               {initials}
             </div>
@@ -73,11 +73,11 @@ function MobileCard({ f, idx }: { f: FacultyMember; idx: number }) {
         </div>
         {/* Info */}
         <div style={{ padding: '12px 12px 14px' }}>
-          <div style={{ fontWeight: 800, fontSize: '12px', color: '#0D1837', marginBottom: '3px', lineHeight: 1.2 }}>{f.name}</div>
+          <div style={{ fontWeight: 700, fontSize: '12px', color: '#07133B', marginBottom: '3px', lineHeight: 1.2 }}>{f.name}</div>
           <div style={{ fontSize: '10px', fontWeight: 700, color: accent, marginBottom: '5px' }}>{f.designation}</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px' }}>
             {f.tags.slice(0, 2).map(tag => (
-              <span key={tag} style={{ fontSize: '9px', fontWeight: 700, padding: '2px 6px', borderRadius: '6px', background: '#F0FDF9', color: accent, border: '1px solid #D1FAE5' }}>{tag}</span>
+              <span key={tag} style={{ fontSize: '9px', fontWeight: 700, padding: '2px 6px', borderRadius: '6px', background: '#F0F5FF', color: accent, border: '1px solid #DCE6FF' }}>{tag}</span>
             ))}
           </div>
         </div>
@@ -99,17 +99,17 @@ export default function FacultySection({ faculty }: { faculty: FacultyMember[] }
         <div className="flex items-center justify-between">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full"
-              style={{ background: '#F0FDF9', color: '#08BD80' }}>
+              style={{ background: '#F0F5FF', color: '#0056D2' }}>
               Our Faculty
             </span>
-            <h2 className="mt-2 font-black text-xl md:text-3xl" style={{ color: '#0D1837' }}>
+            <h2 className="mt-2 font-bold text-xl md:text-3xl" style={{ color: '#1043E9' }}>
               Meet Our Expert Faculty
             </h2>
             <p className="text-sm mt-1" style={{ color: '#7A8B94' }}>
               Advocates, NLU alumni &amp; toppers — handpicked for your selection.
             </p>
           </div>
-          <Link href="/faculty" className="text-sm font-bold flex-shrink-0" style={{ color: '#08BD80' }}>
+          <Link href="/faculty" className="text-sm font-bold flex-shrink-0" style={{ color: '#0056D2' }}>
             See All →
           </Link>
         </div>

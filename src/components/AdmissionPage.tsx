@@ -71,8 +71,8 @@ const programs = [
     emi: '₹6,250/mo',
     seats: 8,
     totalSeats: 30,
-    color: '#0f3460',
-    accent: '#08BD80',
+    color: '#0E3A8A',
+    accent: '#0056D2',
     badge: '🔥 Almost Full',
     features: ['Personal mentorship', 'Daily classes 4hrs', 'Study material', '150+ mocks', 'Doubt sessions'],
   },
@@ -98,7 +98,7 @@ const programs = [
     seats: 3,
     totalSeats: 10,
     color: '#065f46',
-    accent: '#34d399',
+    accent: '#3FA9F5',
     badge: '👑 Premium',
     features: ['1-on-1 sessions', 'Personalized plan', 'All materials', 'Priority doubt', 'NLU counselling'],
   },
@@ -160,7 +160,7 @@ const testimonials = [
     college: 'GNLU Gandhinagar',
     year: 'CLAT 2024',
     avatar: 'VM',
-    color: '#08BD80',
+    color: '#0056D2',
     quote: "I was a dropper who had failed CLAT twice. CLATians' personalized approach completely changed my strategy. Third attempt — AIR 156 and GNLU confirmed.",
     stars: 5,
   },
@@ -224,7 +224,7 @@ function EnrollmentToast({ enrollments }: { enrollments: AdmissionContent['enrol
         background: 'white',
         borderRadius: '14px',
         boxShadow: '0 8px 32px rgba(0,0,0,0.15)',
-        border: '1.5px solid #E9EEF2',
+        border: '1.5px solid #E5E9F2',
         padding: '12px 16px',
         display: 'flex',
         alignItems: 'center',
@@ -234,7 +234,7 @@ function EnrollmentToast({ enrollments }: { enrollments: AdmissionContent['enrol
       <div style={{ position: 'relative', flexShrink: 0 }}>
         <div style={{
           width: '36px', height: '36px', borderRadius: '50%',
-          background: 'linear-gradient(135deg, #08BD80, #06a865)',
+          background: 'linear-gradient(135deg, #0056D2, #06a865)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           color: 'white', fontWeight: 700, fontSize: '13px',
         }}>
@@ -247,7 +247,7 @@ function EnrollmentToast({ enrollments }: { enrollments: AdmissionContent['enrol
         }} />
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: '12px', fontWeight: 700, color: '#0D1837', lineHeight: 1.3 }}>
+        <div style={{ fontSize: '12px', fontWeight: 700, color: '#07133B', lineHeight: 1.3 }}>
           {enroll.name} from {enroll.city}
         </div>
         <div style={{ fontSize: '11px', color: '#6B7280', marginTop: '1px' }}>
@@ -336,7 +336,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
       {/* ── HERO ── */}
       <section
         style={{
-          background: 'linear-gradient(135deg, #060d1f 0%, #0D1837 50%, #0f3460 100%)',
+          background: 'linear-gradient(180deg,#E7EEFF 0%,#F5F8FF 60%,#FFFFFF 100%)',
           position: 'relative',
           overflow: 'hidden',
           paddingTop: '40px',
@@ -344,7 +344,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
         }}
       >
         {/* Animated orbs */}
-        <div style={{ position: 'absolute', top: '-80px', right: '-80px', width: '400px', height: '400px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(8,189,128,0.12) 0%, transparent 70%)', pointerEvents: 'none' }} />
+        <div style={{ position: 'absolute', top: '-80px', right: '-80px', width: '400px', height: '400px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(0,86,210,0.12) 0%, transparent 70%)', pointerEvents: 'none' }} />
         <div style={{ position: 'absolute', bottom: '-60px', left: '-60px', width: '300px', height: '300px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(109,40,217,0.15) 0%, transparent 70%)', pointerEvents: 'none' }} />
         <div style={{ position: 'absolute', top: '30%', left: '30%', width: '200px', height: '200px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(6,182,212,0.08) 0%, transparent 70%)', pointerEvents: 'none' }} />
 
@@ -361,24 +361,24 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
           <div className="md:col-span-3">
             <div style={{
               display: 'inline-flex', alignItems: 'center', gap: '8px',
-              background: 'rgba(8,189,128,0.15)', border: '1px solid rgba(8,189,128,0.3)',
+              background: 'rgba(0,86,210,0.15)', border: '1px solid rgba(0,86,210,0.3)',
               borderRadius: '99px', padding: '6px 14px', marginBottom: '20px',
             }}>
-              <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#08BD80', animation: 'pulse 2s infinite' }} />
-              <span style={{ color: '#08BD80', fontSize: '12px', fontWeight: 700, letterSpacing: '0.05em' }}>
+              <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#0056D2', animation: 'pulse 2s infinite' }} />
+              <span style={{ color: '#0056D2', fontSize: '12px', fontWeight: 700, letterSpacing: '0.05em' }}>
                 {content.hero.eyebrow}
               </span>
             </div>
 
             <h1 style={{
-              color: 'white', fontWeight: 900, fontSize: 'clamp(28px, 4vw, 48px)',
+              color: '#07133B', fontWeight: 700, fontSize: 'clamp(28px, 4vw, 48px)',
               lineHeight: 1.15, marginBottom: '16px',
             }}>
               {content.hero.title}<br />
-              <span style={{ color: '#08BD80' }}>{content.hero.highlight}</span>
+              <span style={{ color: '#0056D2' }}>{content.hero.highlight}</span>
             </h1>
 
-            <p style={{ color: 'rgba(255,255,255,0.65)', fontSize: '16px', marginBottom: '28px', lineHeight: 1.6 }}>
+            <p style={{ color: '#4B5563', fontSize: '16px', marginBottom: '28px', lineHeight: 1.6 }}>
               <span style={{ color: '#f59e0b', fontWeight: 700 }}>{content.hero.descriptionPrefix}</span>{' '}
               {content.hero.descriptionSuffix}
             </p>
@@ -387,9 +387,9 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginBottom: '32px' }}>
               {content.hero.badges.map(badge => (
                 <span key={badge} style={{
-                  background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)',
+                  background: 'white', boxShadow: '0 2px 8px rgba(99,99,99,0.15)', border: '1px solid #DCE4F5',
                   borderRadius: '8px', padding: '6px 12px',
-                  color: 'rgba(255,255,255,0.9)', fontSize: '12px', fontWeight: 600,
+                  color: '#374151', fontSize: '12px', fontWeight: 600,
                 }}>
                   {badge}
                 </span>
@@ -399,11 +399,11 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
             {/* CTAs */}
             <div className="flex flex-col sm:flex-row gap-3">
               <a href={content.hero.primaryHref}
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: '#08BD80', color: 'white', fontWeight: 700, fontSize: '14px', padding: '14px 24px', borderRadius: '12px', textDecoration: 'none', boxShadow: '0 4px 20px rgba(8,189,128,0.4)' }}>
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: '#0056D2', color: 'white', fontWeight: 700, fontSize: '14px', padding: '14px 24px', borderRadius: '12px', textDecoration: 'none', boxShadow: '0 4px 20px rgba(0,86,210,0.4)' }}>
                 {content.hero.primaryCta}
               </a>
               <a href={content.hero.secondaryHref} target="_blank" rel="noopener noreferrer"
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: '#075E54', color: 'white', fontWeight: 700, fontSize: '14px', padding: '14px 24px', borderRadius: '12px', textDecoration: 'none', border: '1px solid rgba(255,255,255,0.2)' }}>
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: '#25D366', color: 'white', fontWeight: 700, fontSize: '14px', padding: '14px 24px', borderRadius: '12px', textDecoration: 'none', boxShadow: '0 7px 16px rgba(37,211,102,0.25)' }}>
                 {content.hero.secondaryCta}
               </a>
             </div>
@@ -413,17 +413,17 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
           <div
             className="hidden md:block md:col-span-2"
             style={{
-              background: 'rgba(255,255,255,0.05)',
+              background: 'white', boxShadow: '0 2px 8px rgba(99,99,99,0.15)',
               backdropFilter: 'blur(20px)',
-              border: '1.5px solid rgba(255,255,255,0.12)',
+              border: '1.5px solid #DCE4F5',
               borderRadius: '20px',
               padding: '20px',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-              <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#08BD80' }} />
-              <span style={{ color: 'white', fontWeight: 700, fontSize: '13px' }}>{content.hero.cardTitle}</span>
-              <span style={{ marginLeft: 'auto', background: 'rgba(8,189,128,0.2)', color: '#08BD80', fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '99px' }}>
+              <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#0056D2' }} />
+              <span style={{ color: '#07133B', fontWeight: 700, fontSize: '13px' }}>{content.hero.cardTitle}</span>
+              <span style={{ marginLeft: 'auto', background: 'rgba(0,86,210,0.2)', color: '#0056D2', fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '99px' }}>
                 {content.hero.cardBadge}
               </span>
             </div>
@@ -432,27 +432,27 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
               {content.recentStudents.map((s) => (
                 <div key={s.name} style={{
                   display: 'flex', alignItems: 'center', gap: '10px',
-                  background: 'rgba(255,255,255,0.06)', borderRadius: '12px', padding: '10px 12px',
+                  background: 'white', boxShadow: '0 2px 8px rgba(99,99,99,0.15)', borderRadius: '12px', padding: '10px 12px',
                 }}>
                   <div style={{
                     width: '36px', height: '36px', borderRadius: '50%',
                     background: s.color, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    color: 'white', fontWeight: 700, fontSize: '12px', flexShrink: 0,
+                    color: '#07133B', fontWeight: 700, fontSize: '12px', flexShrink: 0,
                   }}>
                     {s.avatar}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ color: 'white', fontWeight: 600, fontSize: '12px' }}>{s.name}</div>
-                    <div style={{ color: 'rgba(255,255,255,0.55)', fontSize: '10px' }}>{s.program} · {s.city}</div>
+                    <div style={{ color: '#07133B', fontWeight: 600, fontSize: '12px' }}>{s.name}</div>
+                    <div style={{ color: '#4B5563', fontSize: '10px' }}>{s.program} · {s.city}</div>
                   </div>
-                  <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', flexShrink: 0 }}>{s.time}</span>
+                  <span style={{ color: '#6B7280', fontSize: '10px', flexShrink: 0 }}>{s.time}</span>
                 </div>
               ))}
             </div>
 
             <div style={{ marginTop: '14px', textAlign: 'center' }}>
               <a href={content.hero.cardButtonHref} style={{
-                display: 'block', background: '#08BD80', color: 'white',
+                display: 'block', background: '#0056D2', color: 'white',
                 fontWeight: 700, fontSize: '13px', padding: '10px',
                 borderRadius: '10px', textDecoration: 'none',
               }}>
@@ -467,7 +467,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
       <div
         ref={urgencyReveal.ref}
         style={{
-          background: 'linear-gradient(90deg, #065f46, #08BD80, #065f46)',
+          background: 'linear-gradient(90deg, #065f46, #0056D2, #065f46)',
           padding: '12px 0',
           overflow: 'hidden',
           opacity: urgencyReveal.visible ? 1 : 0,
@@ -488,13 +488,13 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
       {content.scholarship.enabled && <CsatSection scholarship={content.scholarship} />}
 
       {/* ── REAL BATCHES ── */}
-      <section style={{ background: '#F8FAFC', padding: '60px 0' }}>
+      <section style={{ background: '#F2F3F8', padding: '60px 0' }}>
         <div className="max-w-7xl mx-auto px-4 md:px-10">
           <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-            <span style={{ background: '#e6faf4', color: '#08BD80', fontSize: '12px', fontWeight: 700, padding: '6px 14px', borderRadius: '99px', display: 'inline-block', marginBottom: '10px' }}>
+            <span style={{ background: '#E7EEFF', color: '#0056D2', fontSize: '12px', fontWeight: 700, padding: '6px 14px', borderRadius: '99px', display: 'inline-block', marginBottom: '10px' }}>
               {content.batchSection.eyebrow}
             </span>
-            <h2 style={{ color: '#0D1837', fontWeight: 900, fontSize: 'clamp(22px, 3vw, 34px)', marginBottom: '8px' }}>
+            <h2 style={{ color: '#1043E9', fontWeight: 700, fontSize: 'clamp(22px, 3vw, 34px)', marginBottom: '8px' }}>
               {content.batchSection.title}
             </h2>
             <p style={{ color: '#6B7280', fontSize: '15px', maxWidth: '500px', margin: '0 auto' }}>
@@ -523,7 +523,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
               }}>
                 {content.processSection.eyebrow}
               </span>
-              <h2 style={{ color: '#0D1837', fontWeight: 900, fontSize: 'clamp(24px, 3vw, 36px)', marginBottom: '10px' }}>
+              <h2 style={{ color: '#1043E9', fontWeight: 700, fontSize: 'clamp(24px, 3vw, 36px)', marginBottom: '10px' }}>
                 {content.processSection.title}
               </h2>
               <p style={{ color: '#6B7280', fontSize: '15px' }}>{content.processSection.subtitle}</p>
@@ -547,11 +547,11 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
                   {/* Number circle */}
                   <div style={{
                     width: '56px', height: '56px', borderRadius: '50%',
-                    background: 'linear-gradient(135deg, #0D1837, #0f3460)',
+                    background: 'linear-gradient(135deg, #07133B, #0E3A8A)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     margin: '0 auto 16px',
-                    boxShadow: '0 4px 16px rgba(13,24,55,0.25)',
-                    fontSize: '20px', fontWeight: 900, color: 'white',
+                    boxShadow: '0 4px 16px rgba(7,19,59,0.25)',
+                    fontSize: '20px', fontWeight: 700, color: 'white',
                     position: 'relative',
                   }}>
                     {step.num}
@@ -561,11 +561,11 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
 
                   <div style={{
                     background: 'white', borderRadius: '16px',
-                    border: '1.5px solid #E9EEF2',
+                    border: '1.5px solid #E5E9F2',
                     boxShadow: '0 2px 6px rgba(0,0,0,0.04)',
                     padding: '16px',
                   }}>
-                    <h3 style={{ color: '#0D1837', fontWeight: 800, fontSize: '15px', marginBottom: '6px' }}>
+                    <h3 style={{ color: '#07133B', fontWeight: 700, fontSize: '15px', marginBottom: '6px' }}>
                       {step.title}
                     </h3>
                     <p style={{ color: '#6B7280', fontSize: '12px', lineHeight: 1.6 }}>{step.desc}</p>
@@ -578,7 +578,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
       </section>
 
       {/* ── FORM + TRUST SIDEBAR ── */}
-      <section style={{ background: '#F8FAFC' }} className="py-10 md:py-[72px]" id="form">
+      <section style={{ background: '#F2F3F8' }} className="py-10 md:py-[72px]" id="form">
         <div className="max-w-7xl mx-auto px-4 md:px-10">
           <div
             ref={formReveal.ref}
@@ -595,12 +595,12 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
             {/* Form */}
             <div>
               <span style={{
-                background: '#E6FAF4', color: '#08BD80', fontSize: '12px', fontWeight: 700,
+                background: '#E7EEFF', color: '#0056D2', fontSize: '12px', fontWeight: 700,
                 padding: '6px 14px', borderRadius: '99px', display: 'inline-block', marginBottom: '16px',
               }}>
                 {content.formSection.eyebrow}
               </span>
-              <h2 style={{ color: '#0D1837', fontWeight: 900, fontSize: 'clamp(22px, 2.5vw, 30px)', marginBottom: '8px' }}>
+              <h2 style={{ color: '#1043E9', fontWeight: 700, fontSize: 'clamp(22px, 2.5vw, 30px)', marginBottom: '8px' }}>
                 {content.formSection.title}
               </h2>
               <p style={{ color: '#6B7280', fontSize: '14px', marginBottom: '28px' }}>
@@ -609,11 +609,11 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
 
               {submitted ? (
                 <div style={{
-                  background: '#E6FAF4', border: '2px solid #08BD80',
+                  background: '#E7EEFF', border: '2px solid #0056D2',
                   borderRadius: '16px', padding: '32px', textAlign: 'center',
                 }}>
                   <div style={{ fontSize: '40px', marginBottom: '12px' }}>🎉</div>
-                  <h3 style={{ color: '#7a3412', fontWeight: 800, fontSize: '18px', marginBottom: '6px' }}>
+                  <h3 style={{ color: '#7a3412', fontWeight: 700, fontSize: '18px', marginBottom: '6px' }}>
                     {content.formSection.successTitle}
                   </h3>
                   <p style={{ color: '#374151', fontSize: '13px' }}>
@@ -636,13 +636,13 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
                       required
                       style={{
                         width: '100%', padding: '12px 16px', fontSize: '14px',
-                        border: '1.5px solid #E9EEF2', borderRadius: '12px',
-                        outline: 'none', background: 'white', color: '#0D1837',
+                        border: '1.5px solid #E5E9F2', borderRadius: '12px',
+                        outline: 'none', background: 'white', color: '#07133B',
                         boxSizing: 'border-box',
                         transition: 'border-color .2s ease',
                       }}
-                      onFocus={e => (e.target.style.borderColor = '#08BD80')}
-                      onBlur={e => (e.target.style.borderColor = '#E9EEF2')}
+                      onFocus={e => (e.target.style.borderColor = '#0056D2')}
+                      onBlur={e => (e.target.style.borderColor = '#E5E9F2')}
                     />
                   </div>
 
@@ -661,13 +661,13 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
                       pattern="[0-9]{10}"
                       style={{
                         width: '100%', padding: '12px 16px', fontSize: '14px',
-                        border: '1.5px solid #E9EEF2', borderRadius: '12px',
-                        outline: 'none', background: 'white', color: '#0D1837',
+                        border: '1.5px solid #E5E9F2', borderRadius: '12px',
+                        outline: 'none', background: 'white', color: '#07133B',
                         boxSizing: 'border-box',
                         transition: 'border-color .2s ease',
                       }}
-                      onFocus={e => (e.target.style.borderColor = '#08BD80')}
-                      onBlur={e => (e.target.style.borderColor = '#E9EEF2')}
+                      onFocus={e => (e.target.style.borderColor = '#0056D2')}
+                      onBlur={e => (e.target.style.borderColor = '#E5E9F2')}
                     />
                   </div>
 
@@ -684,13 +684,13 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
                       placeholder="your@email.com"
                       style={{
                         width: '100%', padding: '12px 16px', fontSize: '14px',
-                        border: '1.5px solid #E9EEF2', borderRadius: '12px',
-                        outline: 'none', background: 'white', color: '#0D1837',
+                        border: '1.5px solid #E5E9F2', borderRadius: '12px',
+                        outline: 'none', background: 'white', color: '#07133B',
                         boxSizing: 'border-box',
                         transition: 'border-color .2s ease',
                       }}
-                      onFocus={e => (e.target.style.borderColor = '#08BD80')}
-                      onBlur={e => (e.target.style.borderColor = '#E9EEF2')}
+                      onFocus={e => (e.target.style.borderColor = '#0056D2')}
+                      onBlur={e => (e.target.style.borderColor = '#E5E9F2')}
                     />
                   </div>
 
@@ -707,13 +707,13 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
                       placeholder="e.g. Patna, Bihar"
                       style={{
                         width: '100%', padding: '12px 16px', fontSize: '14px',
-                        border: '1.5px solid #E9EEF2', borderRadius: '12px',
-                        outline: 'none', background: 'white', color: '#0D1837',
+                        border: '1.5px solid #E5E9F2', borderRadius: '12px',
+                        outline: 'none', background: 'white', color: '#07133B',
                         boxSizing: 'border-box',
                         transition: 'border-color .2s ease',
                       }}
-                      onFocus={e => (e.target.style.borderColor = '#08BD80')}
-                      onBlur={e => (e.target.style.borderColor = '#E9EEF2')}
+                      onFocus={e => (e.target.style.borderColor = '#0056D2')}
+                      onBlur={e => (e.target.style.borderColor = '#E5E9F2')}
                     />
                   </div>
 
@@ -729,13 +729,13 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
                       required
                       style={{
                         width: '100%', padding: '12px 16px', fontSize: '14px',
-                        border: '1.5px solid #E9EEF2', borderRadius: '12px',
+                        border: '1.5px solid #E5E9F2', borderRadius: '12px',
                         outline: 'none', background: 'white', color: '#374151',
                         boxSizing: 'border-box',
                         transition: 'border-color .2s ease',
                       }}
-                      onFocus={e => (e.target.style.borderColor = '#08BD80')}
-                      onBlur={e => (e.target.style.borderColor = '#E9EEF2')}
+                      onFocus={e => (e.target.style.borderColor = '#0056D2')}
+                      onBlur={e => (e.target.style.borderColor = '#E5E9F2')}
                     >
                       <option value="">Select program</option>
                       {content.formSection.programOptions.map((option) => (
@@ -755,13 +755,13 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
                       onChange={handleChange}
                       style={{
                         width: '100%', padding: '12px 16px', fontSize: '14px',
-                        border: '1.5px solid #E9EEF2', borderRadius: '12px',
+                        border: '1.5px solid #E5E9F2', borderRadius: '12px',
                         outline: 'none', background: 'white', color: '#374151',
                         boxSizing: 'border-box',
                         transition: 'border-color .2s ease',
                       }}
-                      onFocus={e => (e.target.style.borderColor = '#08BD80')}
-                      onBlur={e => (e.target.style.borderColor = '#E9EEF2')}
+                      onFocus={e => (e.target.style.borderColor = '#0056D2')}
+                      onBlur={e => (e.target.style.borderColor = '#E5E9F2')}
                     >
                       <option value="">Select</option>
                       {content.formSection.classOptions.map((option) => (
@@ -783,14 +783,14 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
                       rows={3}
                       style={{
                         width: '100%', padding: '12px 16px', fontSize: '14px',
-                        border: '1.5px solid #E9EEF2', borderRadius: '12px',
-                        outline: 'none', background: 'white', color: '#0D1837',
+                        border: '1.5px solid #E5E9F2', borderRadius: '12px',
+                        outline: 'none', background: 'white', color: '#07133B',
                         resize: 'vertical', fontFamily: 'inherit',
                         boxSizing: 'border-box',
                         transition: 'border-color .2s ease',
                       }}
-                      onFocus={e => (e.target.style.borderColor = '#08BD80')}
-                      onBlur={e => (e.target.style.borderColor = '#E9EEF2')}
+                      onFocus={e => (e.target.style.borderColor = '#0056D2')}
+                      onBlur={e => (e.target.style.borderColor = '#E5E9F2')}
                     />
                   </div>
 
@@ -805,29 +805,29 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
                     disabled={submitting}
                     style={{
                       width: '100%', padding: '14px',
-                      background: 'linear-gradient(135deg, #08BD80, #06a865)',
-                      color: 'white', fontWeight: 800, fontSize: '15px',
+                      background: 'linear-gradient(135deg, #0056D2, #06a865)',
+                      color: 'white', fontWeight: 700, fontSize: '15px',
                       borderRadius: '12px', border: 'none',
                       cursor: submitting ? 'not-allowed' : 'pointer',
                       opacity: submitting ? 0.7 : 1,
-                      boxShadow: '0 4px 20px rgba(8,189,128,0.35)',
+                      boxShadow: '0 4px 20px rgba(0,86,210,0.35)',
                       transition: 'transform .2s ease, box-shadow .2s ease',
                     }}
                     onMouseEnter={e => {
                       if (submitting) return;
                       (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(-2px)';
-                      (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 8px 28px rgba(8,189,128,0.45)';
+                      (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 8px 28px rgba(0,86,210,0.45)';
                     }}
                     onMouseLeave={e => {
                       (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(0)';
-                      (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 4px 20px rgba(8,189,128,0.35)';
+                      (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 4px 20px rgba(0,86,210,0.35)';
                     }}
                   >
                     {submitting ? content.formSection.submittingLabel : content.formSection.submitLabel}
                   </button>
 
                   <p style={{ textAlign: 'center', fontSize: '12px', color: '#6B7280', marginTop: '4px' }}>
-                    {content.formSection.directCallText} <a href={content.trustSection.callHref} style={{ color: '#08BD80', fontWeight: 700, textDecoration: 'none' }}>{content.trustSection.callHref.replace('tel:', '')}</a>
+                    {content.formSection.directCallText} <a href={content.trustSection.callHref} style={{ color: '#0056D2', fontWeight: 700, textDecoration: 'none' }}>{content.trustSection.callHref.replace('tel:', '')}</a>
                     <span style={{ margin: '0 6px', color: '#D1D5DB' }}>·</span>
                     {content.formSection.responseText}
                   </p>
@@ -838,16 +838,16 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
             {/* Trust Sidebar */}
             <div style={{
               background: 'white', borderRadius: '20px',
-              border: '1.5px solid #E9EEF2',
+              border: '1.5px solid #E5E9F2',
               boxShadow: '0 2px 6px rgba(0,0,0,0.04)',
               overflow: 'hidden',
             }}>
               {/* Header */}
               <div style={{
-                background: 'linear-gradient(135deg, #0D1837, #0f3460)',
+                background: 'linear-gradient(135deg, #07133B, #0E3A8A)',
                 padding: '20px 24px',
               }}>
-                <h3 style={{ color: 'white', fontWeight: 800, fontSize: '17px', marginBottom: '4px' }}>
+                <h3 style={{ color: 'white', fontWeight: 700, fontSize: '17px', marginBottom: '4px' }}>
                   {content.trustSection.title}
                 </h3>
                 <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '12px' }}>
@@ -862,7 +862,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
                     <div key={tp.title} style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
                       <span style={{ fontSize: '20px', flexShrink: 0, lineHeight: 1.3 }}>{tp.icon}</span>
                       <div>
-                        <div style={{ fontWeight: 700, fontSize: '13px', color: '#0D1837', marginBottom: '2px' }}>{tp.title}</div>
+                        <div style={{ fontWeight: 700, fontSize: '13px', color: '#07133B', marginBottom: '2px' }}>{tp.title}</div>
                         <div style={{ fontSize: '11px', color: '#6B7280', lineHeight: 1.5 }}>{tp.desc}</div>
                       </div>
                     </div>
@@ -871,8 +871,8 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
 
                 {/* Toppers bar */}
                 <div style={{
-                  background: '#F8FAFC', borderRadius: '14px',
-                  border: '1.5px solid #E9EEF2', padding: '14px',
+                  background: '#F2F3F8', borderRadius: '14px',
+                  border: '1.5px solid #E5E9F2', padding: '14px',
                   marginBottom: '16px',
                 }}>
                   <div style={{ fontSize: '11px', fontWeight: 700, color: '#6B7280', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
@@ -887,12 +887,12 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
                           justifyContent: 'center', color: 'white', fontSize: '10px', fontWeight: 700, flexShrink: 0,
                         }}>{t.avatar}</div>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: '12px', fontWeight: 600, color: '#0D1837' }}>{t.name}</div>
+                          <div style={{ fontSize: '12px', fontWeight: 600, color: '#07133B' }}>{t.name}</div>
                           <div style={{ fontSize: '10px', color: '#6B7280' }}>{t.college}</div>
                         </div>
                         <span style={{
-                          background: '#E6FAF4', color: '#065f46',
-                          fontSize: '10px', fontWeight: 800, padding: '3px 8px', borderRadius: '99px', flexShrink: 0,
+                          background: '#E7EEFF', color: '#065f46',
+                          fontSize: '10px', fontWeight: 700, padding: '3px 8px', borderRadius: '99px', flexShrink: 0,
                         }}>
                           {t.air}
                         </span>
@@ -908,7 +908,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
                   border: '1px solid #FDE68A',
                 }}>
                   <div style={{ fontSize: '18px', marginBottom: '2px' }}>{content.trustSection.ratingStars}</div>
-                  <div style={{ fontWeight: 800, fontSize: '16px', color: '#92400e' }}>{content.trustSection.ratingScore}</div>
+                  <div style={{ fontWeight: 700, fontSize: '16px', color: '#92400e' }}>{content.trustSection.ratingScore}</div>
                   <div style={{ fontSize: '11px', color: '#78716c', marginTop: '2px' }}>{content.trustSection.ratingText}</div>
                 </div>
 
@@ -917,10 +917,10 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
                   href={content.trustSection.callHref}
                   style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-                    background: 'linear-gradient(135deg, #08BD80, #06a865)',
+                    background: 'linear-gradient(135deg, #0056D2, #06a865)',
                     color: 'white', fontWeight: 700, fontSize: '14px',
                     padding: '12px', borderRadius: '12px', textDecoration: 'none',
-                    boxShadow: '0 3px 12px rgba(8,189,128,0.3)',
+                    boxShadow: '0 3px 12px rgba(0,86,210,0.3)',
                   }}
                 >
                   {content.trustSection.callLabel}
@@ -958,7 +958,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
               }}>
                 {content.testimonialsSection.eyebrow}
               </span>
-              <h2 style={{ color: '#0D1837', fontWeight: 900, fontSize: 'clamp(24px, 3vw, 36px)', marginBottom: '10px' }}>
+              <h2 style={{ color: '#1043E9', fontWeight: 700, fontSize: 'clamp(24px, 3vw, 36px)', marginBottom: '10px' }}>
                 {content.testimonialsSection.title}
               </h2>
               <p style={{ color: '#6B7280', fontSize: '15px' }}>
@@ -979,7 +979,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
       <section
         ref={finalCtaReveal.ref}
         style={{
-          background: 'linear-gradient(135deg, #060d1f 0%, #0D1837 60%, #0f3460 100%)',
+          background: 'linear-gradient(135deg, #040B26 0%, #07133B 60%, #0E3A8A 100%)',
           padding: '72px 0',
           position: 'relative',
           overflow: 'hidden',
@@ -988,7 +988,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
           transition: 'opacity 0.6s ease, transform 0.6s ease',
         }}
       >
-        <div style={{ position: 'absolute', top: '-100px', right: '-100px', width: '400px', height: '400px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(8,189,128,0.1) 0%, transparent 70%)', pointerEvents: 'none' }} />
+        <div style={{ position: 'absolute', top: '-100px', right: '-100px', width: '400px', height: '400px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(0,86,210,0.1) 0%, transparent 70%)', pointerEvents: 'none' }} />
         <div style={{ position: 'absolute', bottom: '-60px', left: '-40px', width: '280px', height: '280px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(109,40,217,0.12) 0%, transparent 70%)', pointerEvents: 'none' }} />
 
         <div className="max-w-7xl mx-auto px-4 md:px-10" style={{ textAlign: 'center', position: 'relative', zIndex: 1 }}>
@@ -1002,7 +1002,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
             </span>
           </div>
 
-          <h2 style={{ color: 'white', fontWeight: 900, fontSize: 'clamp(26px, 4vw, 44px)', marginBottom: '14px' }}>
+          <h2 style={{ color: 'white', fontWeight: 700, fontSize: 'clamp(26px, 4vw, 44px)', marginBottom: '14px' }}>
             {content.finalCta.title}
           </h2>
           <p style={{ color: 'rgba(255,255,255,0.65)', fontSize: '16px', maxWidth: '500px', margin: '0 auto 36px', lineHeight: 1.6 }}>
@@ -1014,9 +1014,9 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
               href={content.finalCta.primaryHref}
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: '8px',
-                background: '#08BD80', color: 'white', fontWeight: 700, fontSize: '15px',
+                background: '#0056D2', color: 'white', fontWeight: 700, fontSize: '15px',
                 padding: '14px 32px', borderRadius: '12px', textDecoration: 'none',
-                boxShadow: '0 4px 20px rgba(8,189,128,0.4)',
+                boxShadow: '0 4px 20px rgba(0,86,210,0.4)',
               }}
             >
               {content.finalCta.primaryLabel}
@@ -1054,7 +1054,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
           href={content.stickyBar.callHref}
           style={{
             flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-            background: '#08BD80', color: 'white', fontWeight: 700, fontSize: '14px',
+            background: '#0056D2', color: 'white', fontWeight: 700, fontSize: '14px',
             padding: '14px', textDecoration: 'none',
           }}
         >
@@ -1093,7 +1093,7 @@ function TestimonialCard({ t }: { t: Testimonial }) {
       style={{
         background: 'white',
         borderRadius: '18px',
-        border: '1.5px solid #E9EEF2',
+        border: '1.5px solid #E5E9F2',
         boxShadow: hovered ? '0 10px 32px rgba(0,0,0,0.10)' : '0 2px 6px rgba(0,0,0,0.04)',
         padding: '22px',
         transform: hovered ? 'translateY(-4px)' : 'translateY(0)',
@@ -1113,7 +1113,7 @@ function TestimonialCard({ t }: { t: Testimonial }) {
       </div>
 
       {/* Quote mark */}
-      <div style={{ fontSize: '48px', fontWeight: 900, color: '#08BD80', lineHeight: 1, marginBottom: '4px', marginTop: '-6px' }}>
+      <div style={{ fontSize: '48px', fontWeight: 700, color: '#0056D2', lineHeight: 1, marginBottom: '4px', marginTop: '-6px' }}>
         &ldquo;
       </div>
 
@@ -1137,8 +1137,8 @@ function TestimonialCard({ t }: { t: Testimonial }) {
           {t.avatar}
         </div>
         <div>
-          <div style={{ fontWeight: 700, fontSize: '13px', color: '#0D1837' }}>{t.name}</div>
-          <div style={{ fontSize: '11px', color: '#08BD80', fontWeight: 600 }}>{t.air} · {t.year}</div>
+          <div style={{ fontWeight: 700, fontSize: '13px', color: '#07133B' }}>{t.name}</div>
+          <div style={{ fontSize: '11px', color: '#0056D2', fontWeight: 600 }}>{t.air} · {t.year}</div>
         </div>
       </div>
     </div>
@@ -1163,8 +1163,8 @@ function CsatSection({ scholarship }: { scholarship: AdmissionContent['scholarsh
   const { days, hours, mins, secs } = useCountdown(target);
 
   return (
-    <section style={{ background: 'linear-gradient(135deg, #0D1837 0%, #0f3460 100%)', padding: '60px 0', overflow: 'hidden', position: 'relative' }}>
-      <div style={{ position: 'absolute', top: '-100px', right: '-80px', width: '400px', height: '400px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(8,189,128,0.1) 0%, transparent 70%)', pointerEvents: 'none' }} />
+    <section style={{ background: 'linear-gradient(135deg, #07133B 0%, #0E3A8A 100%)', padding: '60px 0', overflow: 'hidden', position: 'relative' }}>
+      <div style={{ position: 'absolute', top: '-100px', right: '-80px', width: '400px', height: '400px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(0,86,210,0.1) 0%, transparent 70%)', pointerEvents: 'none' }} />
       <div style={{ position: 'absolute', bottom: '-60px', left: '-60px', width: '300px', height: '300px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(245,158,11,0.1) 0%, transparent 70%)', pointerEvents: 'none' }} />
 
       <div className="max-w-7xl mx-auto px-4 md:px-10" style={{ position: 'relative', zIndex: 1 }}>
@@ -1174,7 +1174,7 @@ function CsatSection({ scholarship }: { scholarship: AdmissionContent['scholarsh
             <span style={{ fontSize: '14px' }}>🎓</span>
             <span style={{ color: '#fbbf24', fontSize: '12px', fontWeight: 700, letterSpacing: '0.06em' }}>{scholarship.eyebrow}</span>
           </div>
-          <h2 style={{ color: 'white', fontWeight: 900, fontSize: 'clamp(24px, 3.5vw, 40px)', marginBottom: '10px', lineHeight: 1.2 }}>
+          <h2 style={{ color: 'white', fontWeight: 700, fontSize: 'clamp(24px, 3.5vw, 40px)', marginBottom: '10px', lineHeight: 1.2 }}>
             {scholarship.title}<br />
             <span style={{ background: 'linear-gradient(90deg,#f59e0b,#fbbf24)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{scholarship.highlight}</span>
           </h2>
@@ -1195,11 +1195,11 @@ function CsatSection({ scholarship }: { scholarship: AdmissionContent['scholarsh
             <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
               <div style={{ textAlign: 'center' }}>
                 <div style={{ background: 'rgba(255,255,255,0.08)', border: '1.5px solid rgba(255,255,255,0.15)', borderRadius: '16px', padding: '16px 22px', minWidth: '72px' }}>
-                  <div style={{ color: '#f59e0b', fontWeight: 900, fontSize: '36px', lineHeight: 1 }}>{val}</div>
+                  <div style={{ color: '#f59e0b', fontWeight: 700, fontSize: '36px', lineHeight: 1 }}>{val}</div>
                 </div>
                 <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: '11px', fontWeight: 600, marginTop: '6px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</div>
               </div>
-              {i < 3 && <span style={{ color: '#f59e0b', fontSize: '28px', fontWeight: 900, marginBottom: '20px' }}>:</span>}
+              {i < 3 && <span style={{ color: '#f59e0b', fontSize: '28px', fontWeight: 700, marginBottom: '20px' }}>:</span>}
             </div>
           ))}
         </div>
@@ -1208,7 +1208,7 @@ function CsatSection({ scholarship }: { scholarship: AdmissionContent['scholarsh
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '32px', alignItems: 'start' }}>
           {/* Scholarship Slabs */}
           <div>
-            <h3 style={{ color: 'white', fontWeight: 800, fontSize: '17px', marginBottom: '16px' }}>{scholarship.slabsTitle}</h3>
+            <h3 style={{ color: 'white', fontWeight: 700, fontSize: '17px', marginBottom: '16px' }}>{scholarship.slabsTitle}</h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {scholarship.slabs.map((slab) => (
                 <div key={slab.marks} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(255,255,255,0.06)', borderRadius: '12px', padding: '10px 16px', border: '1px solid rgba(255,255,255,0.08)' }}>
@@ -1216,7 +1216,7 @@ function CsatSection({ scholarship }: { scholarship: AdmissionContent['scholarsh
                     <span style={{ color: 'rgba(255,255,255,0.6)', fontSize: '12px', fontWeight: 600, minWidth: '70px' }}>{slab.marks} marks</span>
                     {slab.badge && <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '99px', background: slab.bg, color: slab.color }}>{slab.badge}</span>}
                   </div>
-                  <span style={{ color: '#fbbf24', fontWeight: 900, fontSize: '18px' }}>{slab.discount} <span style={{ fontSize: '11px', fontWeight: 600, color: 'rgba(255,255,255,0.5)' }}>off</span></span>
+                  <span style={{ color: '#fbbf24', fontWeight: 700, fontSize: '18px' }}>{slab.discount} <span style={{ fontSize: '11px', fontWeight: 600, color: 'rgba(255,255,255,0.5)' }}>off</span></span>
                 </div>
               ))}
             </div>
@@ -1225,14 +1225,14 @@ function CsatSection({ scholarship }: { scholarship: AdmissionContent['scholarsh
           {/* CTA Card */}
           <div style={{ background: 'rgba(255,255,255,0.06)', border: '1.5px solid rgba(255,255,255,0.12)', borderRadius: '20px', padding: '28px' }}>
             <div style={{ fontSize: '40px', marginBottom: '12px' }}>{scholarship.cardIcon}</div>
-            <h3 style={{ color: 'white', fontWeight: 800, fontSize: '20px', marginBottom: '8px' }}>{scholarship.cardTitle}</h3>
+            <h3 style={{ color: 'white', fontWeight: 700, fontSize: '20px', marginBottom: '8px' }}>{scholarship.cardTitle}</h3>
             <p style={{ color: 'rgba(255,255,255,0.55)', fontSize: '13px', lineHeight: 1.6, marginBottom: '20px' }}>
               {scholarship.cardText}
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '20px' }}>
               {scholarship.cardPoints.map(pt => (
                 <div key={pt} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ color: '#08BD80', fontWeight: 700 }}>✓</span>
+                  <span style={{ color: '#0056D2', fontWeight: 700 }}>✓</span>
                   <span style={{ color: 'rgba(255,255,255,0.75)', fontSize: '13px' }}>{pt}</span>
                 </div>
               ))}
@@ -1255,27 +1255,27 @@ function CsatSection({ scholarship }: { scholarship: AdmissionContent['scholarsh
 const freeResources = [
   { icon: '📚', title: 'Free CLAT Study Material', desc: 'Comprehensive notes covering all 5 sections of CLAT — English, GK, Legal, Logical & Quant. Updated for CLAT 2026.', cta: 'Download Free', href: 'https://wa.me/918507700177?text=I want free CLAT study material', color: '#6366f1', bg: '#eef2ff' },
   { icon: '📝', title: 'Free Mock Test', desc: 'Experience the real CLAT exam interface. Full 120-question mock with detailed solutions and rank predictor.', cta: 'Attempt Free Mock', href: 'https://wa.me/918507700177?text=I want to attempt a free mock test', color: '#0891b2', bg: '#e0f2fe' },
-  { icon: '🤝', title: 'Free Strategy Session', desc: '1-on-1 session with our expert mentors. Get a personalised study plan based on your current level and target NLU.', cta: 'Book Free Session', href: 'https://wa.me/918507700177?text=I want a free strategy session', color: '#08BD80', bg: '#E6FAF4' },
+  { icon: '🤝', title: 'Free Strategy Session', desc: '1-on-1 session with our expert mentors. Get a personalised study plan based on your current level and target NLU.', cta: 'Book Free Session', href: 'https://wa.me/918507700177?text=I want a free strategy session', color: '#0056D2', bg: '#E7EEFF' },
 ];
 
 function FreeResourcesSection({ resources }: { resources: AdmissionContent['freeResources'] }) {
   return (
-    <section style={{ background: '#F8FAFC', padding: '60px 0' }}>
+    <section style={{ background: '#F2F3F8', padding: '60px 0' }}>
       <div className="max-w-7xl mx-auto px-4 md:px-10">
         <div style={{ textAlign: 'center', marginBottom: '40px' }}>
-          <span style={{ background: '#e6faf4', color: '#08BD80', fontSize: '12px', fontWeight: 700, padding: '6px 14px', borderRadius: '99px', display: 'inline-block', marginBottom: '12px' }}>{resources.eyebrow}</span>
-          <h2 style={{ color: '#0D1837', fontWeight: 900, fontSize: 'clamp(22px, 3vw, 34px)', marginBottom: '8px' }}>{resources.title}</h2>
+          <span style={{ background: '#E7EEFF', color: '#0056D2', fontSize: '12px', fontWeight: 700, padding: '6px 14px', borderRadius: '99px', display: 'inline-block', marginBottom: '12px' }}>{resources.eyebrow}</span>
+          <h2 style={{ color: '#1043E9', fontWeight: 700, fontSize: 'clamp(22px, 3vw, 34px)', marginBottom: '8px' }}>{resources.title}</h2>
           <p style={{ color: '#6B7280', fontSize: '15px', maxWidth: '440px', margin: '0 auto' }}>{resources.subtitle}</p>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '24px' }}>
           {resources.items.map((r) => (
-            <div key={r.title} style={{ background: 'white', borderRadius: '20px', border: '1.5px solid #E9EEF2', overflow: 'hidden', boxShadow: '0 2px 8px rgba(0,0,0,0.04)', display: 'flex', flexDirection: 'column' }}>
+            <div key={r.title} style={{ background: 'white', borderRadius: '20px', border: '1.5px solid #E5E9F2', overflow: 'hidden', boxShadow: '0 2px 8px rgba(0,0,0,0.04)', display: 'flex', flexDirection: 'column' }}>
               <div style={{ background: r.bg, padding: '28px 24px 20px', textAlign: 'center' }}>
                 <div style={{ fontSize: '44px', marginBottom: '8px' }}>{r.icon}</div>
                 <span style={{ background: r.color, color: 'white', fontSize: '10px', fontWeight: 700, padding: '3px 12px', borderRadius: '99px' }}>FREE</span>
               </div>
               <div style={{ padding: '20px 24px', flex: 1, display: 'flex', flexDirection: 'column' }}>
-                <h3 style={{ color: '#0D1837', fontWeight: 800, fontSize: '16px', marginBottom: '8px' }}>{r.title}</h3>
+                <h3 style={{ color: '#07133B', fontWeight: 700, fontSize: '16px', marginBottom: '8px' }}>{r.title}</h3>
                 <p style={{ color: '#6B7280', fontSize: '13px', lineHeight: 1.6, flex: 1, marginBottom: '16px' }}>{r.desc}</p>
                 <a href={r.href} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '12px', borderRadius: '12px', background: r.color, color: 'white', fontWeight: 700, fontSize: '13px', textDecoration: 'none' }}>
                   {r.cta} →
@@ -1306,16 +1306,16 @@ function FaqSection({ faq }: { faq: AdmissionContent['faq'] }) {
       <div className="max-w-4xl mx-auto px-4 md:px-10">
         <div style={{ textAlign: 'center', marginBottom: '40px' }}>
           <span style={{ background: '#EFF6FF', color: '#3b82f6', fontSize: '12px', fontWeight: 700, padding: '6px 14px', borderRadius: '99px', display: 'inline-block', marginBottom: '12px' }}>{faq.eyebrow}</span>
-          <h2 style={{ color: '#0D1837', fontWeight: 900, fontSize: 'clamp(22px, 3vw, 34px)', marginBottom: '8px' }}>{faq.title}</h2>
+          <h2 style={{ color: '#1043E9', fontWeight: 700, fontSize: 'clamp(22px, 3vw, 34px)', marginBottom: '8px' }}>{faq.title}</h2>
           <p style={{ color: '#6B7280', fontSize: '15px' }}>{faq.subtitle}</p>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {faq.items.map((item, i) => (
-            <div key={item.q} style={{ background: open === i ? '#fff7ed' : 'white', border: `1.5px solid ${open === i ? '#08BD80' : '#E9EEF2'}`, borderRadius: '16px', overflow: 'hidden', transition: 'all .2s ease' }}>
+            <div key={item.q} style={{ background: open === i ? '#fff7ed' : 'white', border: `1.5px solid ${open === i ? '#0056D2' : '#E5E9F2'}`, borderRadius: '16px', overflow: 'hidden', transition: 'all .2s ease' }}>
               <button onClick={() => setOpen(open === i ? null : i)}
                 style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: '18px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
-                <span style={{ fontWeight: 700, fontSize: '14px', color: open === i ? '#08BD80' : '#0D1837', lineHeight: 1.4 }}>{item.q}</span>
-                <span style={{ color: open === i ? '#08BD80' : '#9CA3AF', fontSize: '20px', flexShrink: 0, transform: open === i ? 'rotate(45deg)' : 'none', transition: 'transform .2s ease', lineHeight: 1 }}>+</span>
+                <span style={{ fontWeight: 700, fontSize: '14px', color: open === i ? '#0056D2' : '#07133B', lineHeight: 1.4 }}>{item.q}</span>
+                <span style={{ color: open === i ? '#0056D2' : '#9CA3AF', fontSize: '20px', flexShrink: 0, transform: open === i ? 'rotate(45deg)' : 'none', transition: 'transform .2s ease', lineHeight: 1 }}>+</span>
               </button>
               {open === i && (
                 <div style={{ padding: '0 20px 18px', color: '#374151', fontSize: '13px', lineHeight: 1.7, borderTop: '1px solid #ffd4ba' }}>{item.a}</div>
@@ -1323,10 +1323,10 @@ function FaqSection({ faq }: { faq: AdmissionContent['faq'] }) {
             </div>
           ))}
         </div>
-        <div style={{ marginTop: '32px', textAlign: 'center', padding: '24px', background: '#F8FAFC', borderRadius: '16px', border: '1.5px solid #E9EEF2' }}>
+        <div style={{ marginTop: '32px', textAlign: 'center', padding: '24px', background: '#F2F3F8', borderRadius: '16px', border: '1.5px solid #E5E9F2' }}>
           <p style={{ color: '#374151', fontWeight: 600, fontSize: '14px', marginBottom: '12px' }}>{faq.bottomText}</p>
           <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <a href={faq.primaryHref} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#08BD80', color: 'white', fontWeight: 700, fontSize: '13px', padding: '10px 20px', borderRadius: '10px', textDecoration: 'none' }}>{faq.primaryLabel}</a>
+            <a href={faq.primaryHref} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#0056D2', color: 'white', fontWeight: 700, fontSize: '13px', padding: '10px 20px', borderRadius: '10px', textDecoration: 'none' }}>{faq.primaryLabel}</a>
             <a href={faq.secondaryHref} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#075E54', color: 'white', fontWeight: 700, fontSize: '13px', padding: '10px 20px', borderRadius: '10px', textDecoration: 'none' }}>{faq.secondaryLabel}</a>
           </div>
         </div>

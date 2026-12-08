@@ -30,7 +30,7 @@ function renderContent(content: string) {
     const line = lines[i];
     if (line.startsWith('## ')) {
       elements.push(
-        <h2 key={i} className="text-xl md:text-2xl font-black mt-8 mb-3" style={{ color: '#0D1837' }}>
+        <h2 key={i} className="text-xl md:text-2xl font-bold mt-8 mb-3" style={{ color: '#1043E9' }}>
           {line.replace('## ', '')}
         </h2>
       );
@@ -50,7 +50,7 @@ function renderContent(content: string) {
         <ul key={`ul-${i}`} className="space-y-1.5 my-3">
           {items.map((item, j) => (
             <li key={j} className="flex items-start gap-2 text-gray-600 text-sm">
-              <span className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{ background: '#08BD80' }} />
+              <span className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{ background: '#0056D2' }} />
               {item}
             </li>
           ))}
@@ -68,7 +68,7 @@ function renderContent(content: string) {
           {items.map((item, j) => (
             <li key={j} className="flex items-start gap-3 text-sm text-gray-600">
               <span className="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
-                style={{ background: '#08BD80' }}>
+                style={{ background: '#0056D2' }}>
                 {j + 1}
               </span>
               {item}
@@ -112,11 +112,11 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
 
         {/* Hero */}
         <div className="relative overflow-hidden py-14 md:py-20"
-          style={{ background: 'linear-gradient(135deg, #060d1f, #0D1837)' }}>
+          style={{ background: 'linear-gradient(180deg,#E7EEFF 0%,#F5F8FF 60%,#FFFFFF 100%)' }}>
           <div className="absolute -top-16 -right-16 w-64 h-64 rounded-full opacity-10"
             style={{ background: blog.categoryColor }} />
           <div className="max-w-4xl mx-auto px-4">
-            <a href="/blogs" className="inline-flex items-center gap-1 text-white/50 text-sm mb-5 hover:text-white transition-colors">
+            <a href="/blogs" className="inline-flex items-center gap-1 text-gray-500 text-sm mb-5 hover:text-[#0056D2] transition-colors">
               ← All Blogs
             </a>
             <div className="flex items-center gap-2 mb-4">
@@ -124,17 +124,17 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
                 style={{ background: blog.categoryColor }}>
                 {blog.category}
               </span>
-              <span className="text-white/40 text-sm">{blog.readTime}</span>
+              <span className="text-gray-500 text-sm">{blog.readTime}</span>
             </div>
-            <h1 className="text-2xl md:text-4xl font-black text-white leading-tight">{blog.title}</h1>
-            <p className="text-white/60 mt-3">{blog.excerpt}</p>
+            <h1 className="text-2xl md:text-4xl font-bold text-[#07133B] leading-tight">{blog.title}</h1>
+            <p className="text-gray-500 mt-3">{blog.excerpt}</p>
             <div className="flex items-center gap-3 mt-6">
-              <div className="w-10 h-10 rounded-full bg-white border border-white/20 flex items-center justify-center overflow-hidden flex-shrink-0">
+              <div className="w-10 h-10 rounded-full bg-white border border-[#DCE4F5] flex items-center justify-center overflow-hidden flex-shrink-0">
                 <img src="/logo.png" alt="CLATians" className="w-full h-full object-contain p-0.5" />
               </div>
               <div>
-                <div className="text-white font-semibold text-sm">{blog.author}</div>
-                <div className="text-white/50 text-xs">{blog.date}</div>
+                <div className="text-[#07133B] font-semibold text-sm">{blog.author}</div>
+                <div className="text-gray-500 text-xs">{blog.date}</div>
               </div>
             </div>
           </div>
@@ -158,7 +158,7 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
                 <div className="flex flex-wrap gap-2 mt-6">
                   {(blog.tags ?? []).map((t) => (
                     <span key={t} className="px-3 py-1.5 rounded-full text-xs font-semibold"
-                      style={{ background: (blog.categoryColor || '#08BD80') + '15', color: blog.categoryColor || '#08BD80' }}>
+                      style={{ background: (blog.categoryColor || '#0056D2') + '15', color: blog.categoryColor || '#0056D2' }}>
                       #{t}
                     </span>
                   ))}
@@ -170,13 +170,13 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
 
               {/* CTA */}
               <div className="mt-8 rounded-2xl p-6 md:p-8"
-                style={{ background: 'linear-gradient(135deg, #0D1837, #1f3160)' }}>
-                <h3 className="font-black text-white text-xl mb-2">Start Your CLAT Journey with CLATians</h3>
+                style={{ background: 'linear-gradient(135deg, #07133B, #163A8A)' }}>
+                <h3 className="font-bold text-white text-xl mb-2">Start Your CLAT Journey with CLATians</h3>
                 <p className="text-white/60 text-sm mb-5">
                   Expert coaching, 150+ mock tests, and personalized mentorship. Join 5000+ successful students.
                 </p>
                 <div className="flex gap-3 flex-wrap">
-                  <a href="/courses/online" style={{ background: '#08BD80' }}
+                  <a href="/courses/online" style={{ background: '#0056D2' }}
                     className="px-6 py-2.5 rounded-xl font-bold text-white text-sm">
                     Enroll Now →
                   </a>
@@ -194,21 +194,21 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
 
                 {/* Enroll card */}
                 <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
-                  <h3 className="font-black text-base mb-3" style={{ color: '#0D1837' }}>
+                  <h3 className="font-bold text-base mb-3" style={{ color: '#07133B' }}>
                     Start CLAT Prep Today
                   </h3>
                   <div className="space-y-2">
-                    <a href="/courses/offline" style={{ background: '#0D1837' }}
+                    <a href="/courses/offline" style={{ background: '#07133B' }}
                       className="block text-center py-3 rounded-xl font-bold text-white text-sm">
                       Offline Course
                     </a>
-                    <a href="/courses/online" style={{ background: '#08BD80' }}
+                    <a href="/courses/online" style={{ background: '#0056D2' }}
                       className="block text-center py-3 rounded-xl font-bold text-white text-sm">
                       Online Course
                     </a>
                     <a href="/courses/mock-tests"
                       className="block text-center py-3 rounded-xl font-bold text-sm border-2"
-                      style={{ borderColor: '#08BD80', color: '#08BD80' }}>
+                      style={{ borderColor: '#0056D2', color: '#0056D2' }}>
                       Mock Test Series
                     </a>
                   </div>
@@ -219,14 +219,14 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
 
                 {/* Related blogs */}
                 <div className="bg-white border border-gray-100 rounded-2xl p-5">
-                  <h3 className="font-bold text-sm mb-4" style={{ color: '#0D1837' }}>Related Articles</h3>
+                  <h3 className="font-bold text-sm mb-4" style={{ color: '#07133B' }}>Related Articles</h3>
                   <div className="space-y-4">
                     {relatedBlogs.map((rb) => (
                       <a key={rb.slug} href={`/blogs/${encodeURIComponent(rb.slug)}`}
                         className="block group">
                         <div className="flex items-center gap-2 mb-1">
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full text-white"
-                            style={{ background: rb.categoryColor || '#08BD80' }}>
+                            style={{ background: rb.categoryColor || '#0056D2' }}>
                             {rb.category}
                           </span>
                           <span className="text-[10px] text-gray-400">{rb.readTime}</span>
@@ -241,11 +241,11 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
 
                 {/* College Predictor */}
                 <div className="rounded-2xl p-5"
-                  style={{ background: 'linear-gradient(135deg, #0D1837, #1f3160)' }}>
+                  style={{ background: 'linear-gradient(135deg, #07133B, #163A8A)' }}>
                   <div className="text-2xl mb-2">🔮</div>
                   <h3 className="font-bold text-white text-sm mb-1">College Predictor</h3>
                   <p className="text-white/60 text-xs mb-3">Know your NLU chances based on expected rank.</p>
-                  <a href="/college-predictor" style={{ background: '#08BD80' }}
+                  <a href="/college-predictor" style={{ background: '#0056D2' }}
                     className="block text-center py-2.5 rounded-xl font-bold text-white text-xs">
                     Try Free Predictor
                   </a>

@@ -32,16 +32,16 @@ export default async function FacultyPage({ params }: { params: Promise<{ slug: 
 
         {/* ── Hero ──────────────────────────────────── */}
         <div className="relative overflow-hidden py-10 md:py-20"
-          style={{ background: 'linear-gradient(135deg, #060d1f, #0D1837)' }}>
+          style={{ background: 'linear-gradient(180deg,#E7EEFF 0%,#F5F8FF 60%,#FFFFFF 100%)' }}>
           <div className="absolute -top-16 -right-16 w-64 h-64 rounded-full opacity-10"
             style={{ background: f.color }} />
           <div className="max-w-7xl mx-auto px-4">
-            <Link href="/" className="inline-flex items-center gap-1 text-white/50 text-sm mb-6 hover:text-white transition-colors">
+            <Link href="/" className="inline-flex items-center gap-1 text-gray-500 text-sm mb-6 hover:text-[#0056D2] transition-colors">
               ← Back to Home
             </Link>
             <div className="flex flex-col md:flex-row items-start md:items-center gap-8">
               {/* Avatar */}
-              <div className="w-24 h-24 md:w-32 md:h-32 rounded-3xl flex items-center justify-center text-white font-black text-4xl md:text-5xl flex-shrink-0"
+              <div className="w-24 h-24 md:w-32 md:h-32 rounded-3xl flex items-center justify-center text-white font-bold text-4xl md:text-5xl flex-shrink-0"
                 style={{ background: `linear-gradient(135deg, ${f.color}, ${f.color}aa)`, overflow: 'hidden' }}>
                 {f.photo ? (
                   <img src={f.photo} alt={f.name} className="w-full h-full object-cover" />
@@ -52,28 +52,28 @@ export default async function FacultyPage({ params }: { params: Promise<{ slug: 
               <div className="flex-1">
                 <div className="flex flex-wrap items-center gap-2 mb-2">
                   {f.tags.map((t) => (
-                    <span key={t} className="text-xs font-bold px-3 py-1 rounded-full text-white"
-                      style={{ background: f.color + '33', border: `1px solid ${f.color}55` }}>
+                    <span key={t} className="text-xs font-semibold px-3 py-1 rounded-full"
+                      style={{ background: f.color + '1A', color: f.color, border: `1px solid ${f.color}40` }}>
                       {t}
                     </span>
                   ))}
                 </div>
-                <h1 className="text-3xl md:text-4xl font-black text-white">{f.name}</h1>
-                <p className="text-white/70 mt-1">{f.subject} · {f.specialization}</p>
+                <h1 className="text-3xl md:text-4xl font-bold text-[#07133B]">{f.name}</h1>
+                <p className="text-gray-500 mt-1">{f.subject} · {f.specialization}</p>
                 <div className="flex flex-wrap items-center gap-5 mt-4">
                   <div className="text-center">
-                    <div className="text-2xl font-black text-white">{'★'.repeat(Math.floor(f.rating))}</div>
-                    <div className="text-white/50 text-xs">{f.rating} Rating</div>
+                    <div className="text-2xl font-bold text-[#07133B]">{'★'.repeat(Math.floor(f.rating))}</div>
+                    <div className="text-gray-500 text-xs">{f.rating} Rating</div>
                   </div>
-                  <div className="w-px h-8 bg-white/20" />
+                  <div className="w-px h-8 bg-[#DCE4F5]" />
                   <div className="text-center">
-                    <div className="text-2xl font-black text-white">{f.students}</div>
-                    <div className="text-white/50 text-xs">Students Trained</div>
+                    <div className="text-2xl font-bold text-[#07133B]">{f.students}</div>
+                    <div className="text-gray-500 text-xs">Students Trained</div>
                   </div>
-                  <div className="w-px h-8 bg-white/20" />
+                  <div className="w-px h-8 bg-[#DCE4F5]" />
                   <div className="text-center">
-                    <div className="text-2xl font-black text-white">{f.experience}</div>
-                    <div className="text-white/50 text-xs">Experience</div>
+                    <div className="text-2xl font-bold text-[#07133B]">{f.experience}</div>
+                    <div className="text-gray-500 text-xs">Experience</div>
                   </div>
                 </div>
               </div>
@@ -87,14 +87,14 @@ export default async function FacultyPage({ params }: { params: Promise<{ slug: 
         </div>
 
         {/* Mobile: quick-action strip + other faculty scroll */}
-        <div className="md:hidden px-4 py-4" style={{ background: '#F8FAFC', borderBottom: '1px solid #E9EEF2' }}>
+        <div className="md:hidden px-4 py-4" style={{ background: '#F2F3F8', borderBottom: '1px solid #E5E9F2' }}>
           <div className="flex gap-3 mb-3">
             <a href="tel:8507700177"
-              style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '12px 0', borderRadius: '16px', fontWeight: 800, fontSize: '13px', color: 'white', textDecoration: 'none', background: f.color }}>
+              style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '12px 0', borderRadius: '16px', fontWeight: 700, fontSize: '13px', color: 'white', textDecoration: 'none', background: f.color }}>
               📞 Book Session
             </a>
             <Link href="/courses?cat=mentorship"
-              style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '12px 0', borderRadius: '16px', fontWeight: 800, fontSize: '13px', color: f.color, textDecoration: 'none', background: 'white', border: `1.5px solid ${f.color}` }}>
+              style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '12px 0', borderRadius: '16px', fontWeight: 700, fontSize: '13px', color: f.color, textDecoration: 'none', background: 'white', border: `1.5px solid ${f.color}` }}>
               Mentorship →
             </Link>
           </div>
@@ -102,11 +102,11 @@ export default async function FacultyPage({ params }: { params: Promise<{ slug: 
             <div style={{ overflowX: 'auto', display: 'flex', gap: '10px', paddingBottom: '2px' }} className="scrollbar-none">
               {otherFaculty.map((m) => (
                 <a key={m.slug} href={`/faculty/${m.slug}`}
-                  style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px', borderRadius: '99px', background: 'white', border: '1.5px solid #E9EEF2', textDecoration: 'none' }}>
-                  <div style={{ width: '24px', height: '24px', borderRadius: '8px', background: m.color, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '10px', fontWeight: 800, overflow: 'hidden' }}>
+                  style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px', borderRadius: '99px', background: 'white', border: '1.5px solid #E5E9F2', textDecoration: 'none' }}>
+                  <div style={{ width: '24px', height: '24px', borderRadius: '8px', background: m.color, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '10px', fontWeight: 700, overflow: 'hidden' }}>
                     {m.photo ? <img src={m.photo} alt={m.name} className="w-full h-full object-cover" /> : m.avatar}
                   </div>
-                  <span style={{ fontSize: '11px', fontWeight: 700, color: '#0D1837', whiteSpace: 'nowrap' }}>{m.name.split(' ').slice(-1)[0]}</span>
+                  <span style={{ fontSize: '11px', fontWeight: 700, color: '#07133B', whiteSpace: 'nowrap' }}>{m.name.split(' ').slice(-1)[0]}</span>
                 </a>
               ))}
             </div>
@@ -121,13 +121,13 @@ export default async function FacultyPage({ params }: { params: Promise<{ slug: 
 
               {/* Bio */}
               <section>
-                <h2 className="text-2xl font-black mb-4" style={{ color: '#0D1837' }}>About {f.name}</h2>
+                <h2 className="text-2xl font-bold mb-4" style={{ color: '#1043E9' }}>About {f.name}</h2>
                 <p className="text-gray-600 leading-relaxed">{f.bio}</p>
               </section>
 
               {/* Education */}
               <section>
-                <h2 className="text-2xl font-black mb-4" style={{ color: '#0D1837' }}>Education</h2>
+                <h2 className="text-2xl font-bold mb-4" style={{ color: '#1043E9' }}>Education</h2>
                 <div className="space-y-3">
                   {f.education.map((e, i) => (
                     <div key={i} className="flex items-start gap-3 p-4 bg-white border border-gray-100 rounded-xl">
@@ -140,13 +140,13 @@ export default async function FacultyPage({ params }: { params: Promise<{ slug: 
 
               {/* Expertise */}
               <section>
-                <h2 className="text-2xl font-black mb-4" style={{ color: '#0D1837' }}>Areas of Expertise</h2>
+                <h2 className="text-2xl font-bold mb-4" style={{ color: '#1043E9' }}>Areas of Expertise</h2>
                 <div className="space-y-4">
                   {f.expertise.map((e) => (
                     <div key={e.area} className="bg-white border border-gray-100 rounded-xl p-4">
                       <div className="flex items-center justify-between mb-2">
                         <span className="font-semibold text-sm text-gray-800">{e.area}</span>
-                        <span className="font-black text-sm" style={{ color: f.color }}>{e.level}%</span>
+                        <span className="font-bold text-sm" style={{ color: f.color }}>{e.level}%</span>
                       </div>
                       <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
                         <div className="h-full rounded-full transition-all"
@@ -159,11 +159,11 @@ export default async function FacultyPage({ params }: { params: Promise<{ slug: 
 
               {/* Achievements */}
               <section>
-                <h2 className="text-2xl font-black mb-4" style={{ color: '#0D1837' }}>Key Achievements</h2>
+                <h2 className="text-2xl font-bold mb-4" style={{ color: '#1043E9' }}>Key Achievements</h2>
                 <div className="space-y-3">
                   {f.achievements.map((a, i) => (
                     <div key={i} className="flex items-start gap-3 p-4 bg-white border border-gray-100 rounded-xl">
-                      <span className="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-black flex-shrink-0"
+                      <span className="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
                         style={{ background: f.color }}>
                         🏆
                       </span>
@@ -175,7 +175,7 @@ export default async function FacultyPage({ params }: { params: Promise<{ slug: 
 
               {/* Courses */}
               <section>
-                <h2 className="text-2xl font-black mb-4" style={{ color: '#0D1837' }}>Teaches In</h2>
+                <h2 className="text-2xl font-bold mb-4" style={{ color: '#1043E9' }}>Teaches In</h2>
                 <div className="flex flex-wrap gap-3">
                   {f.courses.map((c) => (
                     <a key={c} href={`/courses/${c.toLowerCase().replace(/\s+/g, '-').replace(/[()]/g, '')}`}
@@ -194,11 +194,11 @@ export default async function FacultyPage({ params }: { params: Promise<{ slug: 
 
                 {/* Book Session */}
                 <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
-                  <div className="w-12 h-12 rounded-xl flex items-center justify-center text-white font-black text-xl mb-4"
+                  <div className="w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold text-xl mb-4"
                     style={{ background: f.color, overflow: 'hidden' }}>
                     {f.photo ? <img src={f.photo} alt={f.name} className="w-full h-full object-cover" /> : f.avatar}
                   </div>
-                  <h3 className="font-black text-base" style={{ color: '#0D1837' }}>Book a Session</h3>
+                  <h3 className="font-bold text-base" style={{ color: '#07133B' }}>Book a Session</h3>
                   <p className="text-sm text-gray-500 mt-1 mb-4">
                     Get personalized guidance from {f.name}.
                   </p>
@@ -231,12 +231,12 @@ export default async function FacultyPage({ params }: { params: Promise<{ slug: 
 
                 {/* Other Faculty */}
                 <div className="bg-white border border-gray-100 rounded-2xl p-5">
-                  <h3 className="font-bold text-sm mb-3" style={{ color: '#0D1837' }}>Other Faculty</h3>
+                  <h3 className="font-bold text-sm mb-3" style={{ color: '#07133B' }}>Other Faculty</h3>
                   <div className="space-y-3">
                     {otherFaculty.map((m) => (
                       <a key={m.slug} href={`/faculty/${m.slug}`}
                         className="flex items-center gap-3 hover:bg-gray-50 rounded-xl p-2 transition-colors">
-                        <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white text-xs font-black flex-shrink-0"
+                        <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
                           style={{ background: m.color, overflow: 'hidden' }}>
                           {m.photo ? <img src={m.photo} alt={m.name} className="w-full h-full object-cover" /> : m.avatar}
                         </div>

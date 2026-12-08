@@ -7,7 +7,7 @@ const testimonials = [
   { name: 'Priya Sharma', rank: 'AIR 47', college: 'NALSAR Hyderabad', year: 'CLAT 2024', avatar: 'PS', color: '#ec4899', quote: 'The online program was incredibly flexible. I could study from home while still getting personalized mentorship. Mock test analytics helped me improve 40 ranks.', stars: 5 },
   { name: 'Rohan Gupta', rank: 'AIR 12', college: 'NLU Delhi', year: 'AILET 2024', avatar: 'RG', color: '#f59e0b', quote: 'AILET preparation at CLATians is top-notch. The specialized legal reasoning classes and focused GK sessions made all the difference.', stars: 5 },
   { name: 'Sneha Patel', rank: 'AIR 89', college: 'NLIU Bhopal', year: 'CLAT 2024', avatar: 'SP', color: '#14b8a6', quote: 'From a small town in Bihar to NLIU Bhopal — CLATians made my dream possible. The faculty is truly dedicated to every student.', stars: 5 },
-  { name: 'Vikram Mishra', rank: 'AIR 156', college: 'GNLU Gandhinagar', year: 'CLAT 2024', avatar: 'VM', color: '#08BD80', quote: "I was a dropper who had failed CLAT twice. CLATians' personalized approach completely changed my strategy. Third attempt — AIR 156.", stars: 5 },
+  { name: 'Vikram Mishra', rank: 'AIR 156', college: 'GNLU Gandhinagar', year: 'CLAT 2024', avatar: 'VM', color: '#0056D2', quote: "I was a dropper who had failed CLAT twice. CLATians' personalized approach completely changed my strategy. Third attempt — AIR 156.", stars: 5 },
   { name: 'Kavya Reddy', rank: 'AIR 34', college: 'NALSAR Hyderabad', year: 'CLAT 2025', avatar: 'KR', color: '#f97316', quote: 'The study material quality is exceptional. 8 volumes covering every topic in depth. Combined with daily GK sessions, I scored 98/120 in current affairs.', stars: 5 },
   { name: 'Arjun Tiwari', rank: 'AIR 67', college: 'RMLNLU Lucknow', year: 'CLAT 2024', avatar: 'AT', color: '#8b5cf6', quote: "Joined CLATians in Class 11. Two years of consistent preparation with A.K. Sir's guidance. Best decision of my life.", stars: 5 },
   { name: 'Riya Bose', rank: 'AIR 203', college: 'CNLU Patna', year: 'CLAT 2024', avatar: 'RB', color: '#ef4444', quote: 'As a girl from a small family, fees were a concern. CLATians offered scholarship which made it possible. Extremely grateful for the support.', stars: 5 },
@@ -56,7 +56,7 @@ function TestiCard({ t }: { t: HomeTestimonial }) {
 
       {/* Top row */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px', marginTop: '4px' }}>
-        <div style={{ color: t.color, fontSize: '36px', fontWeight: 900, lineHeight: 1, fontFamily: 'Georgia, serif' }}>"</div>
+        <div style={{ color: t.color, fontSize: '36px', fontWeight: 700, lineHeight: 1, fontFamily: 'Georgia, serif' }}>"</div>
         <span style={{ fontSize: '10px', fontWeight: 700, padding: '3px 10px', borderRadius: '99px', background: t.color + '18', color: t.color }}>{t.college}</span>
       </div>
 
@@ -68,9 +68,9 @@ function TestiCard({ t }: { t: HomeTestimonial }) {
 
       {/* Footer */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', borderTop: '1px solid #F3F4F6', paddingTop: '12px' }}>
-        <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: t.color, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 800, fontSize: '12px', flexShrink: 0 }}>{t.avatar}</div>
+        <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: t.color, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 700, fontSize: '12px', flexShrink: 0 }}>{t.avatar}</div>
         <div>
-          <div style={{ color: '#0D1837', fontWeight: 700, fontSize: '12px' }}>{t.name}</div>
+          <div style={{ color: '#07133B', fontWeight: 700, fontSize: '12px' }}>{t.name}</div>
           <div style={{ color: t.color, fontWeight: 700, fontSize: '10px' }}>{t.rank} · {t.year}</div>
         </div>
       </div>
@@ -108,20 +108,20 @@ export default function TestimonialsSection({ content = defaultHomeContent.testi
         @keyframes marqueeRev{from{transform:translateX(-50%)}to{transform:translateX(0)}}
       `}</style>
 
-      <section style={{ background: '#0D1837', padding: '52px 0 48px', overflow: 'hidden' }}>
+      <section style={{ background: 'linear-gradient(135deg,#07133B 0%,#0B2A80 100%)', padding: '52px 0 48px', overflow: 'hidden' }}>
         {/* Header */}
         <div ref={ref} className="max-w-7xl mx-auto px-4 md:px-10" style={{
           textAlign: 'center', marginBottom: '36px',
           opacity: visible ? 1 : 0, transform: visible ? 'none' : 'translateY(20px)',
           transition: 'opacity .6s ease, transform .6s ease',
         }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginBottom: '12px', padding: '5px 14px', borderRadius: '99px', background: 'rgba(8,189,128,0.1)', border: '1px solid rgba(8,189,128,0.25)' }}>
-            <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#08BD80', display: 'inline-block' }} />
-            <span style={{ color: '#08BD80', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{content.eyebrow}</span>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginBottom: '12px', padding: '5px 14px', borderRadius: '99px', background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.12)' }}>
+            <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#FFC531', display: 'inline-block' }} />
+            <span style={{ color: '#FFC531', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{content.eyebrow}</span>
           </div>
-          <h2 style={{ color: 'white', fontWeight: 900, fontSize: 'clamp(24px,3vw,40px)', lineHeight: 1.15, marginBottom: '8px' }}>
+          <h2 style={{ color: 'white', fontWeight: 700, fontSize: 'clamp(24px,3vw,40px)', lineHeight: 1.15, marginBottom: '8px' }}>
             {content.titleLine1}<br />
-            <span style={{ background: 'linear-gradient(90deg,#08BD80,#34d399)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{content.titleLine2}</span>
+            <span style={{ background: 'linear-gradient(90deg,#FFC531,#FFD966)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{content.titleLine2}</span>
           </h2>
           <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', marginBottom: '20px' }}>{content.subtitle}</p>
 
@@ -160,7 +160,7 @@ export default function TestimonialsSection({ content = defaultHomeContent.testi
 
         {/* Stats bar */}
         <div className="max-w-7xl mx-auto px-4 md:px-10 mt-10">
-          <div style={{ background: 'linear-gradient(90deg,#06a870,#08BD80)', borderRadius: '16px', padding: '16px 28px', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: '8px' }}>
+          <div style={{ background: 'linear-gradient(90deg,#0047B3,#0056D2)', borderRadius: '16px', padding: '16px 28px', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: '8px' }}>
             {statsBar.map((stat, i, arr) => (
               <div key={stat} style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
                 <span style={{ color: 'white', fontWeight: 700, fontSize: '14px' }}>{stat}</span>

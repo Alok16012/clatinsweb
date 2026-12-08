@@ -58,7 +58,7 @@ export default function BlogShare({ title, slug }: BlogShareProps) {
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all border"
           style={
             copied
-              ? { background: '#E6FAF4', color: '#08BD80', borderColor: '#08BD80' }
+              ? { background: '#E7EEFF', color: '#0056D2', borderColor: '#0056D2' }
               : { background: 'white', color: '#374151', borderColor: '#e5e7eb' }
           }
         >

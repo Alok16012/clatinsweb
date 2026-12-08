@@ -69,7 +69,7 @@ export default function StatsSection({ stats = defaultHomeContent.stats }: { sta
         @keyframes countGlow{0%,100%{text-shadow:none}50%{text-shadow:0 0 20px currentColor}}
       `}</style>
 
-      <section style={{ background: '#FCF8E7', padding: '28px 0 32px' }}>
+      <section style={{ background: '#F2F3F8', padding: '28px 0 32px' }}>
         <div ref={ref} className="max-w-7xl mx-auto px-4 md:px-10">
 
           {/* Desktop — 4 horizontal cards */}
@@ -107,7 +107,7 @@ export default function StatsSection({ stats = defaultHomeContent.stats }: { sta
 
                 {/* Number */}
                 <div style={{
-                  fontSize: '38px', fontWeight: 900, lineHeight: 1,
+                  fontSize: '38px', fontWeight: 700, lineHeight: 1,
                   color: s.color, marginBottom: '6px',
                   fontVariantNumeric: 'tabular-nums',
                 }}>
@@ -139,7 +139,7 @@ export default function StatsSection({ stats = defaultHomeContent.stats }: { sta
                 <div style={{ position: 'absolute', right: '-6px', bottom: '-6px', fontSize: '52px', opacity: 0.1, lineHeight: 1, pointerEvents: 'none' }}>{s.icon}</div>
                 {/* Icon badge */}
                 <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'rgba(255,255,255,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px', marginBottom: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.08)' }}>{s.icon}</div>
-                <div style={{ fontSize: '26px', fontWeight: 900, lineHeight: 1, color: s.color, marginBottom: '5px', fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ fontSize: '26px', fontWeight: 700, lineHeight: 1, color: s.color, marginBottom: '5px', fontVariantNumeric: 'tabular-nums' }}>
                   <AnimNum target={s.num} suffix={s.suffix} active={visible} isDecimal={s.isDecimal} />
                 </div>
                 <div style={{ color: '#374151', fontWeight: 700, fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{s.label}</div>
