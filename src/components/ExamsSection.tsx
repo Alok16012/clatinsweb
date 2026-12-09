@@ -33,7 +33,7 @@ export default function ExamsSection({ exams }: { exams: Exam[] }) {
   const list = cat?.codes ? exams.filter((e) => cat.codes!.includes(e.code.toUpperCase())) : exams;
 
   return (
-    <section id="exams" className="pt-4 pb-8 md:pt-6 md:pb-14" style={{ background: '#FFFFFF' }}>
+    <section id="exams" className="py-8 md:py-12" style={{ background: '#FFFFFF' }}>
       <div className="max-w-7xl mx-auto px-4 md:px-10">
         <div className="flex items-end justify-between gap-4 mb-5 md:mb-7">
           <div>

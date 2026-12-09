@@ -3,7 +3,7 @@ import Footer from '@/components/Footer';
 import AdmissionPage from '@/components/AdmissionPage';
 import ManagedPageBanner from '@/components/ManagedPageBanner';
 import type { Metadata } from 'next';
-import { getHomeContent } from '@/lib/getData';
+import { getBatches, getHomeContent } from '@/lib/getData';
 
 export const metadata: Metadata = {
   title: 'Admission 2026 – Enroll in CLATians CLAT Coaching',
@@ -13,13 +13,13 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 export default async function Admission() {
-  const homeContent = await getHomeContent();
+  const [homeContent, batches] = await Promise.all([getHomeContent(), getBatches()]);
 
   return (
     <>
       <Navbar />
       <ManagedPageBanner pageKey="admission" />
-      <AdmissionPage content={homeContent.admission} />
+      <AdmissionPage content={homeContent.admission} batches={batches} />
       <Footer />
     </>
   );

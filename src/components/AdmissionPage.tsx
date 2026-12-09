@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, useCallback } from 'react';
-import CourseTabsSection from '@/components/CourseTabsSection';
+import AdmissionPlans from '@/components/AdmissionPlans';
+import type { Batch } from '@/data/batches';
 import { defaultHomeContent, type AdmissionContent, type AdmissionTestimonial } from '@/data/homeContent';
 
 /* ─── useReveal hook ────────────────────────────────── */
@@ -234,7 +235,7 @@ function EnrollmentToast({ enrollments }: { enrollments: AdmissionContent['enrol
       <div style={{ position: 'relative', flexShrink: 0 }}>
         <div style={{
           width: '36px', height: '36px', borderRadius: '50%',
-          background: 'linear-gradient(135deg, #0056D2, #06a865)',
+          background: 'linear-gradient(135deg, #0056D2, #2F7BEA)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           color: 'white', fontWeight: 700, fontSize: '13px',
         }}>
@@ -266,7 +267,7 @@ function EnrollmentToast({ enrollments }: { enrollments: AdmissionContent['enrol
 }
 
 /* ─── Main Component ─────────────────────────────────── */
-export default function AdmissionPage({ content = defaultHomeContent.admission }: { content?: AdmissionContent }) {
+export default function AdmissionPage({ content = defaultHomeContent.admission, batches = [] }: { content?: AdmissionContent; batches?: Batch[] }) {
   const heroReveal = useReveal(0.1);
   const urgencyReveal = useReveal(0.1);
   const programsReveal = useReveal(0.1);
@@ -286,6 +287,12 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
   function handleChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
     if (error) setError('');
+  }
+
+  function choosePlan(program: string) {
+    const known = content.formSection.programOptions.some((o) => o.value === program);
+    if (known) setFormData(prev => ({ ...prev, program }));
+    document.getElementById('form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   const PROGRAM_LABELS = Object.fromEntries(content.formSection.programOptions.map((item) => [item.value, item.label]));
@@ -345,7 +352,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
       >
         {/* Animated orbs */}
         <div style={{ position: 'absolute', top: '-80px', right: '-80px', width: '400px', height: '400px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(0,86,210,0.12) 0%, transparent 70%)', pointerEvents: 'none' }} />
-        <div style={{ position: 'absolute', bottom: '-60px', left: '-60px', width: '300px', height: '300px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(109,40,217,0.15) 0%, transparent 70%)', pointerEvents: 'none' }} />
+        <div style={{ position: 'absolute', bottom: '-60px', left: '-60px', width: '300px', height: '300px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(63,169,245,0.15) 0%, transparent 70%)', pointerEvents: 'none' }} />
         <div style={{ position: 'absolute', top: '30%', left: '30%', width: '200px', height: '200px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(6,182,212,0.08) 0%, transparent 70%)', pointerEvents: 'none' }} />
 
         <div
@@ -379,7 +386,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
             </h1>
 
             <p style={{ color: '#4B5563', fontSize: '16px', marginBottom: '28px', lineHeight: 1.6 }}>
-              <span style={{ color: '#f59e0b', fontWeight: 700 }}>{content.hero.descriptionPrefix}</span>{' '}
+              <span style={{ color: '#C2410C', fontWeight: 700 }}>{content.hero.descriptionPrefix}</span>{' '}
               {content.hero.descriptionSuffix}
             </p>
 
@@ -409,56 +416,41 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
             </div>
           </div>
 
-          {/* Right 2 cols — Recent Enrollments card (desktop only) */}
-          <div
-            className="hidden md:block md:col-span-2"
-            style={{
-              background: 'white', boxShadow: '0 2px 8px rgba(99,99,99,0.15)',
-              backdropFilter: 'blur(20px)',
-              border: '1.5px solid #DCE4F5',
-              borderRadius: '20px',
-              padding: '20px',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-              <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#0056D2' }} />
-              <span style={{ color: '#07133B', fontWeight: 700, fontSize: '13px' }}>{content.hero.cardTitle}</span>
-              <span style={{ marginLeft: 'auto', background: 'rgba(0,86,210,0.2)', color: '#0056D2', fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '99px' }}>
-                {content.hero.cardBadge}
-              </span>
+          {/* Right 2 cols — Quick apply card */}
+          <div id="quick-apply" className="md:col-span-2 bg-white rounded-[16px] overflow-hidden" style={{ boxShadow: '0 12px 28px rgba(36,88,206,0.18)', border: '1px solid #DCE6FF' }}>
+            <div className="px-5 py-3.5 text-white" style={{ background: 'linear-gradient(90deg,#0047B3,#0056D2,#3FA9F5)' }}>
+              <div className="text-[15px] font-bold">Book your seat — free counselling</div>
+              <div className="text-xs" style={{ color: 'rgba(255,255,255,0.85)' }}>Our counsellor calls you within 2 hours</div>
             </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {content.recentStudents.map((s) => (
-                <div key={s.name} style={{
-                  display: 'flex', alignItems: 'center', gap: '10px',
-                  background: 'white', boxShadow: '0 2px 8px rgba(99,99,99,0.15)', borderRadius: '12px', padding: '10px 12px',
-                }}>
-                  <div style={{
-                    width: '36px', height: '36px', borderRadius: '50%',
-                    background: s.color, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    color: '#07133B', fontWeight: 700, fontSize: '12px', flexShrink: 0,
-                  }}>
-                    {s.avatar}
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ color: '#07133B', fontWeight: 600, fontSize: '12px' }}>{s.name}</div>
-                    <div style={{ color: '#4B5563', fontSize: '10px' }}>{s.program} · {s.city}</div>
-                  </div>
-                  <span style={{ color: '#6B7280', fontSize: '10px', flexShrink: 0 }}>{s.time}</span>
+            {submitted ? (
+              <div className="px-5 py-8 text-center">
+                <div className="text-4xl mb-2">🎉</div>
+                <div className="font-bold text-base" style={{ color: '#111827' }}>Request received!</div>
+                <p className="mt-1 text-sm" style={{ color: '#4B5563' }}>We&apos;ll call you on {formData.mobile || 'your number'} shortly.</p>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="px-5 py-5 space-y-3">
+                <input name="name" value={formData.name} onChange={handleChange} required placeholder="Full name"
+                  className="w-full rounded-lg px-3.5 py-3 text-sm outline-none focus:ring-2 focus:ring-[#B8D0FF]" style={{ border: '1px solid #DCE4F5', color: '#111827' }} />
+                <input name="mobile" value={formData.mobile} onChange={handleChange} required type="tel" inputMode="numeric" pattern="[0-9]{10}" maxLength={10} placeholder="10-digit mobile number"
+                  className="w-full rounded-lg px-3.5 py-3 text-sm outline-none focus:ring-2 focus:ring-[#B8D0FF]" style={{ border: '1px solid #DCE4F5', color: '#111827' }} />
+                <select name="program" value={formData.program} onChange={handleChange} required
+                  className="w-full rounded-lg px-3.5 py-3 text-sm outline-none bg-white focus:ring-2 focus:ring-[#B8D0FF]" style={{ border: '1px solid #DCE4F5', color: formData.program ? '#111827' : '#6B7280' }}>
+                  <option value="">Program interested in</option>
+                  {content.formSection.programOptions.map((o) => <option key={o.value} value={o.value}>{o.label.split(' — ')[0]}</option>)}
+                </select>
+                {error && <p className="text-xs" style={{ color: '#DC2626' }}>{error}</p>}
+                <button type="submit" disabled={submitting}
+                  className="w-full py-3.5 rounded-lg text-sm font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-60"
+                  style={{ background: '#0056D2', boxShadow: '0 7px 16px rgba(36,88,206,0.3)' }}>
+                  {submitting ? 'Sending…' : 'Get a callback →'}
+                </button>
+                <div className="flex items-center justify-between text-[11px] pt-1" style={{ color: '#6B7280' }}>
+                  <span>🔒 No spam. 100% free.</span>
+                  <a href="#plans" className="font-semibold" style={{ color: '#0056D2' }}>See fees &amp; plans ↓</a>
                 </div>
-              ))}
-            </div>
-
-            <div style={{ marginTop: '14px', textAlign: 'center' }}>
-              <a href={content.hero.cardButtonHref} style={{
-                display: 'block', background: '#0056D2', color: 'white',
-                fontWeight: 700, fontSize: '13px', padding: '10px',
-                borderRadius: '10px', textDecoration: 'none',
-              }}>
-                {content.hero.cardButton}
-              </a>
-            </div>
+              </form>
+            )}
           </div>
         </div>
       </section>
@@ -467,7 +459,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
       <div
         ref={urgencyReveal.ref}
         style={{
-          background: 'linear-gradient(90deg, #065f46, #0056D2, #065f46)',
+          background: 'linear-gradient(90deg, #0047B3, #0056D2, #0047B3)',
           padding: '12px 0',
           overflow: 'hidden',
           opacity: urgencyReveal.visible ? 1 : 0,
@@ -484,24 +476,44 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
         </div>
       </div>
 
+      {/* ── PLANS & FEES ── */}
+      <AdmissionPlans batches={batches} onChoose={choosePlan} showScholarship={content.scholarship.enabled} />
+
       {/* ── CSAT 2026 SCHOLARSHIP TEST ── */}
       {content.scholarship.enabled && <CsatSection scholarship={content.scholarship} />}
 
-      {/* ── REAL BATCHES ── */}
-      <section style={{ background: '#F2F3F8', padding: '60px 0' }}>
+      {/* ── TESTIMONIALS ── */}
+      <section style={{ background: 'white', padding: '72px 0' }}>
         <div className="max-w-7xl mx-auto px-4 md:px-10">
-          <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-            <span style={{ background: '#E7EEFF', color: '#0056D2', fontSize: '12px', fontWeight: 700, padding: '6px 14px', borderRadius: '99px', display: 'inline-block', marginBottom: '10px' }}>
-              {content.batchSection.eyebrow}
-            </span>
-            <h2 style={{ color: '#1043E9', fontWeight: 700, fontSize: 'clamp(22px, 3vw, 34px)', marginBottom: '8px' }}>
-              {content.batchSection.title}
-            </h2>
-            <p style={{ color: '#6B7280', fontSize: '15px', maxWidth: '500px', margin: '0 auto' }}>
-              {content.batchSection.subtitle}
-            </p>
+          <div
+            ref={testimonialsReveal.ref}
+            style={{
+              opacity: testimonialsReveal.visible ? 1 : 0,
+              transform: testimonialsReveal.visible ? 'translateY(0)' : 'translateY(30px)',
+              transition: 'opacity 0.6s ease, transform 0.6s ease',
+            }}
+          >
+            <div style={{ textAlign: 'center', marginBottom: '48px' }}>
+              <span style={{
+                background: '#E7EEFF', color: '#0056D2', fontSize: '12px', fontWeight: 700,
+                padding: '6px 14px', borderRadius: '99px', display: 'inline-block', marginBottom: '12px',
+              }}>
+                {content.testimonialsSection.eyebrow}
+              </span>
+              <h2 style={{ color: '#1043E9', fontWeight: 700, fontSize: 'clamp(24px, 3vw, 36px)', marginBottom: '10px' }}>
+                {content.testimonialsSection.title}
+              </h2>
+              <p style={{ color: '#6B7280', fontSize: '15px' }}>
+                {content.testimonialsSection.subtitle}
+              </p>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
+              {content.testimonialsSection.testimonials.map((t) => (
+                <TestimonialCard key={t.name} t={t} />
+              ))}
+            </div>
           </div>
-          <CourseTabsSection />
         </div>
       </section>
 
@@ -547,7 +559,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
                   {/* Number circle */}
                   <div style={{
                     width: '56px', height: '56px', borderRadius: '50%',
-                    background: 'linear-gradient(135deg, #07133B, #0E3A8A)',
+                    background: 'linear-gradient(135deg, #0047B3, #0056D2 60%, #3FA9F5)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     margin: '0 auto 16px',
                     boxShadow: '0 4px 16px rgba(7,19,59,0.25)',
@@ -578,7 +590,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
       </section>
 
       {/* ── FORM + TRUST SIDEBAR ── */}
-      <section style={{ background: '#F2F3F8' }} className="py-10 md:py-[72px]" id="form">
+      <section style={{ background: '#F2F3F8' }} className="py-10 md:py-[72px] scroll-mt-16" id="form">
         <div className="max-w-7xl mx-auto px-4 md:px-10">
           <div
             ref={formReveal.ref}
@@ -739,7 +751,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
                     >
                       <option value="">Select program</option>
                       {content.formSection.programOptions.map((option) => (
-                        <option key={option.value} value={option.value}>{option.label}</option>
+                        <option key={option.value} value={option.value}>{option.label.split(' — ')[0]}</option>
                       ))}
                     </select>
                   </div>
@@ -805,7 +817,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
                     disabled={submitting}
                     style={{
                       width: '100%', padding: '14px',
-                      background: 'linear-gradient(135deg, #0056D2, #06a865)',
+                      background: 'linear-gradient(135deg, #0056D2, #2F7BEA)',
                       color: 'white', fontWeight: 700, fontSize: '15px',
                       borderRadius: '12px', border: 'none',
                       cursor: submitting ? 'not-allowed' : 'pointer',
@@ -891,7 +903,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
                           <div style={{ fontSize: '10px', color: '#6B7280' }}>{t.college}</div>
                         </div>
                         <span style={{
-                          background: '#E7EEFF', color: '#065f46',
+                          background: '#E7EEFF', color: '#0056D2',
                           fontSize: '10px', fontWeight: 700, padding: '3px 8px', borderRadius: '99px', flexShrink: 0,
                         }}>
                           {t.air}
@@ -917,7 +929,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
                   href={content.trustSection.callHref}
                   style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-                    background: 'linear-gradient(135deg, #0056D2, #06a865)',
+                    background: 'linear-gradient(135deg, #0056D2, #2F7BEA)',
                     color: 'white', fontWeight: 700, fontSize: '14px',
                     padding: '12px', borderRadius: '12px', textDecoration: 'none',
                     boxShadow: '0 3px 12px rgba(0,86,210,0.3)',
@@ -934,119 +946,47 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
         </div>
       </section>
 
-      {/* ── FREE RESOURCES ── */}
-      <FreeResourcesSection resources={content.freeResources} />
-
       {/* ── FAQ ── */}
       <FaqSection faq={content.faq} />
 
-      {/* ── TESTIMONIALS ── */}
-      <section style={{ background: 'white', padding: '72px 0' }}>
-        <div className="max-w-7xl mx-auto px-4 md:px-10">
-          <div
-            ref={testimonialsReveal.ref}
-            style={{
-              opacity: testimonialsReveal.visible ? 1 : 0,
-              transform: testimonialsReveal.visible ? 'translateY(0)' : 'translateY(30px)',
-              transition: 'opacity 0.6s ease, transform 0.6s ease',
-            }}
-          >
-            <div style={{ textAlign: 'center', marginBottom: '48px' }}>
-              <span style={{
-                background: '#FEF3C7', color: '#92400e', fontSize: '12px', fontWeight: 700,
-                padding: '6px 14px', borderRadius: '99px', display: 'inline-block', marginBottom: '12px',
-              }}>
-                {content.testimonialsSection.eyebrow}
-              </span>
-              <h2 style={{ color: '#1043E9', fontWeight: 700, fontSize: 'clamp(24px, 3vw, 36px)', marginBottom: '10px' }}>
-                {content.testimonialsSection.title}
-              </h2>
-              <p style={{ color: '#6B7280', fontSize: '15px' }}>
-                {content.testimonialsSection.subtitle}
-              </p>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
-              {content.testimonialsSection.testimonials.map((t) => (
-                <TestimonialCard key={t.name} t={t} />
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* ── FINAL CTA BANNER ── */}
-      <section
-        ref={finalCtaReveal.ref}
-        style={{
-          background: 'linear-gradient(135deg, #040B26 0%, #07133B 60%, #0E3A8A 100%)',
-          padding: '72px 0',
-          position: 'relative',
-          overflow: 'hidden',
-          opacity: finalCtaReveal.visible ? 1 : 0,
-          transform: finalCtaReveal.visible ? 'translateY(0)' : 'translateY(30px)',
-          transition: 'opacity 0.6s ease, transform 0.6s ease',
-        }}
-      >
-        <div style={{ position: 'absolute', top: '-100px', right: '-100px', width: '400px', height: '400px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(0,86,210,0.1) 0%, transparent 70%)', pointerEvents: 'none' }} />
-        <div style={{ position: 'absolute', bottom: '-60px', left: '-40px', width: '280px', height: '280px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(109,40,217,0.12) 0%, transparent 70%)', pointerEvents: 'none' }} />
-
-        <div className="max-w-7xl mx-auto px-4 md:px-10" style={{ textAlign: 'center', position: 'relative', zIndex: 1 }}>
-          <div style={{
-            display: 'inline-flex', alignItems: 'center', gap: '8px',
-            background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.3)',
-            borderRadius: '99px', padding: '6px 14px', marginBottom: '20px',
-          }}>
-            <span style={{ fontSize: '12px', color: '#fca5a5', fontWeight: 700 }}>
-              {content.finalCta.eyebrow}
-            </span>
+      <section ref={finalCtaReveal.ref} className="bg-white py-10 md:py-14"
+        style={{ opacity: finalCtaReveal.visible ? 1 : 0, transform: finalCtaReveal.visible ? 'none' : 'translateY(30px)', transition: 'opacity 0.6s ease, transform 0.6s ease' }}>
+        <div className="max-w-7xl mx-auto px-4 md:px-10">
+          <div className="relative overflow-hidden rounded-[16px] px-6 md:px-12 py-10 md:py-14 text-center"
+            style={{ background: 'linear-gradient(120deg,#0047B3 0%,#0056D2 55%,#3FA9F5 100%)', boxShadow: '0 7px 16px rgba(36,88,206,0.25)' }}>
+            <span className="absolute -right-16 -bottom-24 w-80 h-80 rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }} />
+            <span className="absolute -left-10 -top-16 w-48 h-48 rounded-full" style={{ background: 'rgba(255,255,255,0.06)' }} />
+            <div className="relative">
+              <span className="inline-block text-xs font-semibold px-3 py-1 rounded-full mb-4" style={{ background: '#FFC531', color: '#3A2A00' }}>
+                {content.finalCta.eyebrow}
+              </span>
+              <h2 className="font-bold text-white leading-tight" style={{ fontSize: 'clamp(26px, 4vw, 42px)' }}>
+                {content.finalCta.title}
+              </h2>
+              <p className="mt-3 mx-auto max-w-xl text-[15px] leading-relaxed" style={{ color: 'rgba(255,255,255,0.85)' }}>
+                {content.finalCta.subtitle}
+              </p>
+              <div className="mt-7 flex gap-3 flex-wrap justify-center">
+                <a href={content.finalCta.primaryHref} className="inline-flex items-center gap-2 px-7 py-3.5 rounded-lg bg-white text-sm font-semibold transition hover:-translate-y-0.5" style={{ color: '#0056D2' }}>
+                  {content.finalCta.primaryLabel}
+                </a>
+                <a href={content.finalCta.secondaryHref} className="inline-flex items-center gap-2 px-7 py-3.5 rounded-lg text-sm font-semibold text-white transition hover:bg-white/20" style={{ background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.35)' }}>
+                  {content.finalCta.secondaryLabel}
+                </a>
+              </div>
+              <p className="mt-4 text-xs" style={{ color: 'rgba(255,255,255,0.7)' }}>{content.finalCta.note}</p>
+            </div>
           </div>
-
-          <h2 style={{ color: 'white', fontWeight: 700, fontSize: 'clamp(26px, 4vw, 44px)', marginBottom: '14px' }}>
-            {content.finalCta.title}
-          </h2>
-          <p style={{ color: 'rgba(255,255,255,0.65)', fontSize: '16px', maxWidth: '500px', margin: '0 auto 36px', lineHeight: 1.6 }}>
-            {content.finalCta.subtitle}
-          </p>
-
-          <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', justifyContent: 'center' }}>
-            <a
-              href={content.finalCta.primaryHref}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: '8px',
-                background: '#0056D2', color: 'white', fontWeight: 700, fontSize: '15px',
-                padding: '14px 32px', borderRadius: '12px', textDecoration: 'none',
-                boxShadow: '0 4px 20px rgba(0,86,210,0.4)',
-              }}
-            >
-              {content.finalCta.primaryLabel}
-            </a>
-            <a
-              href={content.finalCta.secondaryHref}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: '8px',
-                background: 'rgba(255,255,255,0.1)', color: 'white', fontWeight: 700, fontSize: '15px',
-                padding: '14px 32px', borderRadius: '12px', textDecoration: 'none',
-                border: '1px solid rgba(255,255,255,0.2)',
-              }}
-            >
-              {content.finalCta.secondaryLabel}
-            </a>
-          </div>
-
-          <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '12px', marginTop: '20px' }}>
-            {content.finalCta.note}
-          </p>
         </div>
       </section>
 
       {/* ── MOBILE STICKY BAR ── */}
       <div
-        className="md:hidden"
+        className="flex md:hidden"
         style={{
           position: 'fixed', bottom: 0, left: 0, right: 0,
           zIndex: 9998,
-          display: 'flex',
           boxShadow: '0 -4px 20px rgba(0,0,0,0.15)',
         }}
       >
@@ -1066,7 +1006,7 @@ export default function AdmissionPage({ content = defaultHomeContent.admission }
           rel="noopener noreferrer"
           style={{
             flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-            background: '#075E54', color: 'white', fontWeight: 700, fontSize: '14px',
+            background: '#25D366', color: 'white', fontWeight: 700, fontSize: '14px',
             padding: '14px', textDecoration: 'none',
           }}
         >
@@ -1163,87 +1103,86 @@ function CsatSection({ scholarship }: { scholarship: AdmissionContent['scholarsh
   const { days, hours, mins, secs } = useCountdown(target);
 
   return (
-    <section style={{ background: 'linear-gradient(135deg, #07133B 0%, #0E3A8A 100%)', padding: '60px 0', overflow: 'hidden', position: 'relative' }}>
-      <div style={{ position: 'absolute', top: '-100px', right: '-80px', width: '400px', height: '400px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(0,86,210,0.1) 0%, transparent 70%)', pointerEvents: 'none' }} />
-      <div style={{ position: 'absolute', bottom: '-60px', left: '-60px', width: '300px', height: '300px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(245,158,11,0.1) 0%, transparent 70%)', pointerEvents: 'none' }} />
-
-      <div className="max-w-7xl mx-auto px-4 md:px-10" style={{ position: 'relative', zIndex: 1 }}>
+    <section className="py-10 md:py-16" style={{ background: 'linear-gradient(180deg,#F5F8FF 0%,#E7EEFF 100%)' }}>
+      <div className="max-w-7xl mx-auto px-4 md:px-10">
         {/* Header */}
-        <div style={{ textAlign: 'center', marginBottom: '40px' }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: '99px', padding: '6px 16px', marginBottom: '16px' }}>
-            <span style={{ fontSize: '14px' }}>🎓</span>
-            <span style={{ color: '#fbbf24', fontSize: '12px', fontWeight: 700, letterSpacing: '0.06em' }}>{scholarship.eyebrow}</span>
-          </div>
-          <h2 style={{ color: 'white', fontWeight: 700, fontSize: 'clamp(24px, 3.5vw, 40px)', marginBottom: '10px', lineHeight: 1.2 }}>
+        <div className="text-center mb-8 md:mb-10">
+          <span className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 mb-4 text-xs font-semibold" style={{ background: '#FDF0DC', border: '1px solid #F6DDB4', color: '#A1450F' }}>
+            🎓 {scholarship.eyebrow}
+          </span>
+          <h2 className="font-bold leading-tight" style={{ color: '#111827', fontSize: 'clamp(24px, 3.5vw, 40px)' }}>
             {scholarship.title}<br />
-            <span style={{ background: 'linear-gradient(90deg,#f59e0b,#fbbf24)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{scholarship.highlight}</span>
+            <span style={{ color: '#1043E9' }}>{scholarship.highlight}</span>
           </h2>
-          <p style={{ color: 'rgba(255,255,255,0.55)', fontSize: '15px', maxWidth: '480px', margin: '0 auto' }}>
+          <p className="mt-3 mx-auto max-w-lg text-[15px]" style={{ color: '#4B5563' }}>
             {scholarship.subtitle}
-            <br /><span style={{ color: '#fbbf24', fontWeight: 700 }}>{scholarship.note}</span>
+            <br /><span className="font-semibold" style={{ color: '#A1450F' }}>{scholarship.note}</span>
           </p>
         </div>
 
         {/* Countdown */}
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '16px', marginBottom: '48px', flexWrap: 'wrap' }}>
+        <div className="flex justify-center gap-2 md:gap-4 mb-10 md:mb-12">
           {[
             { val: String(days).padStart(2,'0'),  label: 'Days' },
             { val: String(hours).padStart(2,'0'), label: 'Hours' },
             { val: String(mins).padStart(2,'0'),  label: 'Mins' },
             { val: String(secs).padStart(2,'0'),  label: 'Secs' },
           ].map(({ val, label }, i) => (
-            <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ background: 'rgba(255,255,255,0.08)', border: '1.5px solid rgba(255,255,255,0.15)', borderRadius: '16px', padding: '16px 22px', minWidth: '72px' }}>
-                  <div style={{ color: '#f59e0b', fontWeight: 700, fontSize: '36px', lineHeight: 1 }}>{val}</div>
+            <div key={label} className="flex items-center gap-2 md:gap-4">
+              <div className="text-center">
+                <div className="bg-white rounded-[12px] px-4 md:px-6 py-3 md:py-4 min-w-[64px] md:min-w-[84px]" style={{ boxShadow: '0 2px 8px rgba(99,99,99,0.2)' }}>
+                  <div className="font-bold leading-none text-[28px] md:text-[38px]" style={{ color: '#0056D2', fontVariantNumeric: 'tabular-nums' }}>{val}</div>
                 </div>
-                <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: '11px', fontWeight: 600, marginTop: '6px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</div>
+                <div className="mt-1.5 text-[11px] font-semibold uppercase tracking-wider" style={{ color: '#6B7280' }}>{label}</div>
               </div>
-              {i < 3 && <span style={{ color: '#f59e0b', fontSize: '28px', fontWeight: 700, marginBottom: '20px' }}>:</span>}
+              {i < 3 && <span className="font-bold text-2xl mb-5" style={{ color: '#B8D0FF' }}>:</span>}
             </div>
           ))}
         </div>
 
         {/* Slabs + CTA */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '32px', alignItems: 'start' }}>
+        <div className="grid lg:grid-cols-[1.2fr_1fr] gap-6 lg:gap-8 items-start">
           {/* Scholarship Slabs */}
-          <div>
-            <h3 style={{ color: 'white', fontWeight: 700, fontSize: '17px', marginBottom: '16px' }}>{scholarship.slabsTitle}</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {scholarship.slabs.map((slab) => (
-                <div key={slab.marks} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(255,255,255,0.06)', borderRadius: '12px', padding: '10px 16px', border: '1px solid rgba(255,255,255,0.08)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span style={{ color: 'rgba(255,255,255,0.6)', fontSize: '12px', fontWeight: 600, minWidth: '70px' }}>{slab.marks} marks</span>
-                    {slab.badge && <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '99px', background: slab.bg, color: slab.color }}>{slab.badge}</span>}
+          <div className="bg-white rounded-[14px] p-5 md:p-6" style={{ boxShadow: '0 2px 8px rgba(99,99,99,0.2)' }}>
+            <h3 className="font-bold text-[17px] mb-4" style={{ color: '#111827' }}>{scholarship.slabsTitle}</h3>
+            <div className="flex flex-col">
+              {scholarship.slabs.map((slab, i) => (
+                <div key={slab.marks} className="flex items-center justify-between py-2.5" style={{ borderBottom: i < scholarship.slabs.length - 1 ? '1px solid #EEF1F6' : 'none' }}>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="text-[13px] font-medium min-w-[86px]" style={{ color: '#374151' }}>{slab.marks} marks</span>
+                    {slab.badge && <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap" style={{ background: slab.bg, color: slab.color }}>{slab.badge}</span>}
                   </div>
-                  <span style={{ color: '#fbbf24', fontWeight: 700, fontSize: '18px' }}>{slab.discount} <span style={{ fontSize: '11px', fontWeight: 600, color: 'rgba(255,255,255,0.5)' }}>off</span></span>
+                  <span className="font-bold text-lg flex-shrink-0" style={{ color: '#0056D2' }}>
+                    {slab.discount} <span className="text-[11px] font-medium" style={{ color: '#6B7280' }}>off</span>
+                  </span>
                 </div>
               ))}
             </div>
           </div>
 
           {/* CTA Card */}
-          <div style={{ background: 'rgba(255,255,255,0.06)', border: '1.5px solid rgba(255,255,255,0.12)', borderRadius: '20px', padding: '28px' }}>
-            <div style={{ fontSize: '40px', marginBottom: '12px' }}>{scholarship.cardIcon}</div>
-            <h3 style={{ color: 'white', fontWeight: 700, fontSize: '20px', marginBottom: '8px' }}>{scholarship.cardTitle}</h3>
-            <p style={{ color: 'rgba(255,255,255,0.55)', fontSize: '13px', lineHeight: 1.6, marginBottom: '20px' }}>
-              {scholarship.cardText}
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '20px' }}>
-              {scholarship.cardPoints.map(pt => (
-                <div key={pt} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ color: '#0056D2', fontWeight: 700 }}>✓</span>
-                  <span style={{ color: 'rgba(255,255,255,0.75)', fontSize: '13px' }}>{pt}</span>
-                </div>
-              ))}
+          <div className="relative overflow-hidden rounded-[14px] p-6 md:p-7 text-white lg:sticky lg:top-24"
+            style={{ background: 'linear-gradient(140deg,#0047B3 0%,#0056D2 55%,#3FA9F5 100%)', boxShadow: '0 7px 16px rgba(36,88,206,0.25)' }}>
+            <span className="absolute -right-12 -bottom-16 w-56 h-56 rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }} />
+            <div className="relative">
+              <div className="text-4xl mb-3">{scholarship.cardIcon}</div>
+              <h3 className="font-bold text-xl mb-2">{scholarship.cardTitle}</h3>
+              <p className="text-[13px] leading-relaxed mb-5" style={{ color: 'rgba(255,255,255,0.85)' }}>{scholarship.cardText}</p>
+              <div className="flex flex-col gap-2.5 mb-6">
+                {scholarship.cardPoints.map(pt => (
+                  <div key={pt} className="flex items-start gap-2 text-[13px]" style={{ color: 'rgba(255,255,255,0.92)' }}>
+                    <span className="font-bold" style={{ color: '#FFC531' }}>✓</span> {pt}
+                  </div>
+                ))}
+              </div>
+              <a href={scholarship.primaryHref} className="flex items-center justify-center gap-2 py-3.5 rounded-lg bg-white text-sm font-semibold mb-2.5 transition hover:-translate-y-0.5" style={{ color: '#0056D2' }}>
+                {scholarship.primaryLabel}
+              </a>
+              <a href={scholarship.secondaryHref} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 py-3 rounded-lg text-[13px] font-semibold text-white" style={{ background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.3)' }}>
+                {scholarship.secondaryLabel}
+              </a>
+              <p className="text-center text-[11px] mt-3" style={{ color: 'rgba(255,255,255,0.7)' }}>{scholarship.footnote}</p>
             </div>
-            <a href={scholarship.primaryHref} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: 'linear-gradient(135deg,#f59e0b,#d97706)', color: 'white', fontWeight: 700, fontSize: '14px', padding: '14px', borderRadius: '12px', textDecoration: 'none', marginBottom: '10px' }}>
-              {scholarship.primaryLabel}
-            </a>
-            <a href={scholarship.secondaryHref} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: 'rgba(255,255,255,0.08)', color: 'white', fontWeight: 600, fontSize: '13px', padding: '12px', borderRadius: '12px', textDecoration: 'none', border: '1px solid rgba(255,255,255,0.15)' }}>
-              {scholarship.secondaryLabel}
-            </a>
-            <p style={{ textAlign: 'center', color: 'rgba(255,255,255,0.35)', fontSize: '11px', marginTop: '12px' }}>{scholarship.footnote}</p>
           </div>
         </div>
       </div>
@@ -1260,24 +1199,24 @@ const freeResources = [
 
 function FreeResourcesSection({ resources }: { resources: AdmissionContent['freeResources'] }) {
   return (
-    <section style={{ background: '#F2F3F8', padding: '60px 0' }}>
+    <section className="py-10 md:py-16" style={{ background: '#F2F3F8' }}>
       <div className="max-w-7xl mx-auto px-4 md:px-10">
-        <div style={{ textAlign: 'center', marginBottom: '40px' }}>
-          <span style={{ background: '#E7EEFF', color: '#0056D2', fontSize: '12px', fontWeight: 700, padding: '6px 14px', borderRadius: '99px', display: 'inline-block', marginBottom: '12px' }}>{resources.eyebrow}</span>
-          <h2 style={{ color: '#1043E9', fontWeight: 700, fontSize: 'clamp(22px, 3vw, 34px)', marginBottom: '8px' }}>{resources.title}</h2>
-          <p style={{ color: '#6B7280', fontSize: '15px', maxWidth: '440px', margin: '0 auto' }}>{resources.subtitle}</p>
+        <div className="text-center mb-8 md:mb-10">
+          <span className="inline-block text-xs font-semibold px-3.5 py-1.5 rounded-full mb-3" style={{ background: '#E7EEFF', color: '#0056D2' }}>{resources.eyebrow}</span>
+          <h2 className="font-bold" style={{ color: '#1043E9', fontSize: 'clamp(22px, 3vw, 34px)' }}>{resources.title}</h2>
+          <p className="mt-2 mx-auto max-w-md text-[15px]" style={{ color: '#6B7280' }}>{resources.subtitle}</p>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '24px' }}>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {resources.items.map((r) => (
-            <div key={r.title} style={{ background: 'white', borderRadius: '20px', border: '1.5px solid #E5E9F2', overflow: 'hidden', boxShadow: '0 2px 8px rgba(0,0,0,0.04)', display: 'flex', flexDirection: 'column' }}>
-              <div style={{ background: r.bg, padding: '28px 24px 20px', textAlign: 'center' }}>
-                <div style={{ fontSize: '44px', marginBottom: '8px' }}>{r.icon}</div>
-                <span style={{ background: r.color, color: 'white', fontSize: '10px', fontWeight: 700, padding: '3px 12px', borderRadius: '99px' }}>FREE</span>
+            <div key={r.title} className="group bg-white rounded-[12px] overflow-hidden flex flex-col transition hover:-translate-y-1" style={{ boxShadow: '0 2px 8px rgba(99,99,99,0.2)' }}>
+              <div className="relative px-6 pt-6 pb-5 flex items-center gap-4" style={{ background: 'linear-gradient(135deg,#E7EEFF,#F5F8FF)' }}>
+                <span className="w-14 h-14 rounded-full bg-white flex items-center justify-center text-3xl" style={{ boxShadow: '0 2px 8px rgba(99,99,99,0.15)' }}>{r.icon}</span>
+                <span className="absolute top-3 right-3 text-[10px] font-bold px-2.5 py-0.5 rounded-full" style={{ background: '#CAF4DE', color: '#0F7A4E' }}>FREE</span>
+                <h3 className="font-semibold text-base leading-snug pr-10" style={{ color: '#111827' }}>{r.title}</h3>
               </div>
-              <div style={{ padding: '20px 24px', flex: 1, display: 'flex', flexDirection: 'column' }}>
-                <h3 style={{ color: '#07133B', fontWeight: 700, fontSize: '16px', marginBottom: '8px' }}>{r.title}</h3>
-                <p style={{ color: '#6B7280', fontSize: '13px', lineHeight: 1.6, flex: 1, marginBottom: '16px' }}>{r.desc}</p>
-                <a href={r.href} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '12px', borderRadius: '12px', background: r.color, color: 'white', fontWeight: 700, fontSize: '13px', textDecoration: 'none' }}>
+              <div className="px-6 py-5 flex-1 flex flex-col">
+                <p className="text-[13px] leading-relaxed flex-1 mb-5" style={{ color: '#4B5563' }}>{r.desc}</p>
+                <a href={r.href} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1.5 py-3 rounded-lg text-[13px] font-semibold text-white transition group-hover:brightness-110" style={{ background: '#0056D2' }}>
                   {r.cta} →
                 </a>
               </div>
@@ -1300,36 +1239,64 @@ const faqs = [
 ];
 
 function FaqSection({ faq }: { faq: AdmissionContent['faq'] }) {
-  const [open, setOpen] = useState<number | null>(null);
+  const [open, setOpen] = useState<number | null>(0);
   return (
-    <section style={{ background: 'white', padding: '60px 0' }}>
-      <div className="max-w-4xl mx-auto px-4 md:px-10">
-        <div style={{ textAlign: 'center', marginBottom: '40px' }}>
-          <span style={{ background: '#EFF6FF', color: '#3b82f6', fontSize: '12px', fontWeight: 700, padding: '6px 14px', borderRadius: '99px', display: 'inline-block', marginBottom: '12px' }}>{faq.eyebrow}</span>
-          <h2 style={{ color: '#1043E9', fontWeight: 700, fontSize: 'clamp(22px, 3vw, 34px)', marginBottom: '8px' }}>{faq.title}</h2>
-          <p style={{ color: '#6B7280', fontSize: '15px' }}>{faq.subtitle}</p>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {faq.items.map((item, i) => (
-            <div key={item.q} style={{ background: open === i ? '#fff7ed' : 'white', border: `1.5px solid ${open === i ? '#0056D2' : '#E5E9F2'}`, borderRadius: '16px', overflow: 'hidden', transition: 'all .2s ease' }}>
-              <button onClick={() => setOpen(open === i ? null : i)}
-                style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: '18px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
-                <span style={{ fontWeight: 700, fontSize: '14px', color: open === i ? '#0056D2' : '#07133B', lineHeight: 1.4 }}>{item.q}</span>
-                <span style={{ color: open === i ? '#0056D2' : '#9CA3AF', fontSize: '20px', flexShrink: 0, transform: open === i ? 'rotate(45deg)' : 'none', transition: 'transform .2s ease', lineHeight: 1 }}>+</span>
-              </button>
-              {open === i && (
-                <div style={{ padding: '0 20px 18px', color: '#374151', fontSize: '13px', lineHeight: 1.7, borderTop: '1px solid #ffd4ba' }}>{item.a}</div>
-              )}
-            </div>
-          ))}
-        </div>
-        <div style={{ marginTop: '32px', textAlign: 'center', padding: '24px', background: '#F2F3F8', borderRadius: '16px', border: '1.5px solid #E5E9F2' }}>
-          <p style={{ color: '#374151', fontWeight: 600, fontSize: '14px', marginBottom: '12px' }}>{faq.bottomText}</p>
-          <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <a href={faq.primaryHref} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#0056D2', color: 'white', fontWeight: 700, fontSize: '13px', padding: '10px 20px', borderRadius: '10px', textDecoration: 'none' }}>{faq.primaryLabel}</a>
-            <a href={faq.secondaryHref} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#075E54', color: 'white', fontWeight: 700, fontSize: '13px', padding: '10px 20px', borderRadius: '10px', textDecoration: 'none' }}>{faq.secondaryLabel}</a>
+    <section className="bg-white py-10 md:py-16">
+      <div className="max-w-7xl mx-auto px-4 md:px-10 grid lg:grid-cols-[1fr_360px] gap-6 lg:gap-10 items-start">
+        <div>
+          <div className="mb-6">
+            <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#0056D2' }}>{faq.eyebrow}</p>
+            <h2 className="font-bold leading-tight" style={{ color: '#1043E9', fontSize: 'clamp(22px, 3vw, 34px)' }}>{faq.title}</h2>
+            <p className="mt-1 text-sm" style={{ color: '#6B7280' }}>{faq.subtitle}</p>
+          </div>
+          <div className="space-y-3">
+            {faq.items.map((item, i) => {
+              const isOpen = open === i;
+              return (
+                <div key={item.q} className="rounded-[10px] bg-white overflow-hidden transition"
+                  style={{ border: `1px solid ${isOpen ? '#B8D0FF' : '#E5E9F2'}`, boxShadow: isOpen ? '0 7px 16px rgba(36,88,206,0.12)' : '0 1px 3px rgba(0,0,0,0.05)' }}>
+                  <button onClick={() => setOpen(isOpen ? null : i)} aria-expanded={isOpen}
+                    className="w-full flex items-center gap-3 px-4 md:px-5 py-4 text-left">
+                    <span className="flex-shrink-0 text-xs font-bold w-7 h-7 rounded-full flex items-center justify-center"
+                      style={{ background: isOpen ? '#0056D2' : '#E7EEFF', color: isOpen ? 'white' : '#0056D2' }}>
+                      {String(i + 1).padStart(2, '0')}
+                    </span>
+                    <span className="flex-1 font-semibold text-sm md:text-[15px] leading-snug" style={{ color: '#111' }}>{item.q}</span>
+                    <span className="flex-shrink-0 text-xl leading-none transition-transform" style={{ color: '#0056D2', transform: isOpen ? 'rotate(45deg)' : 'none' }}>+</span>
+                  </button>
+                  {isOpen && (
+                    <div className="px-4 md:px-5 pb-4 pl-14 md:pl-[60px] text-sm leading-relaxed" style={{ color: '#4B5563' }}>{item.a}</div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
+
+        {/* Help card */}
+        <aside className="lg:sticky lg:top-24 space-y-4">
+          <div className="relative overflow-hidden rounded-[14px] p-6 text-white"
+            style={{ background: 'linear-gradient(140deg,#0047B3 0%,#0056D2 55%,#3FA9F5 100%)', boxShadow: '0 7px 16px rgba(36,88,206,0.25)' }}>
+            <span className="absolute -right-10 -bottom-14 w-48 h-48 rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }} />
+            <div className="relative">
+              <div className="text-3xl mb-2">💬</div>
+              <h3 className="font-bold text-lg leading-snug">{faq.bottomText}</h3>
+              <p className="mt-1 text-[13px]" style={{ color: 'rgba(255,255,255,0.85)' }}>Our admission counsellors reply within minutes during office hours.</p>
+              <div className="mt-5 flex flex-col gap-2.5">
+                <a href={faq.primaryHref} className="flex items-center justify-center py-3 rounded-lg bg-white text-sm font-semibold" style={{ color: '#0056D2' }}>{faq.primaryLabel}</a>
+                <a href={faq.secondaryHref} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center py-3 rounded-lg text-sm font-semibold text-white" style={{ background: '#25D366' }}>{faq.secondaryLabel}</a>
+              </div>
+            </div>
+          </div>
+          <a href="#form" className="group flex items-center gap-3 rounded-[14px] p-4 transition hover:-translate-y-0.5" style={{ background: '#FDF0DC', border: '1px solid #F6DDB4' }}>
+            <span className="text-2xl">📝</span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm font-semibold" style={{ color: '#111' }}>Prefer a callback?</span>
+              <span className="block text-xs" style={{ color: '#A1450F' }}>Fill the free counselling form</span>
+            </span>
+            <span className="text-sm font-semibold" style={{ color: '#A1450F' }}>→</span>
+          </a>
+        </aside>
       </div>
     </section>
   );

@@ -1,15 +1,14 @@
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import HeroSection from '@/components/HeroSection';
-import StatsSection from '@/components/StatsSection';
 import MentorsStrip from '@/components/MentorsStrip';
+import StatsSection from '@/components/StatsSection';
 import CourseTabsSection from '@/components/CourseTabsSection';
 import ExamsSection from '@/components/ExamsSection';
 import BlogsScrollSection from '@/components/BlogsScrollSection';
 import TestimonialsSection from '@/components/TestimonialsSection';
-import FacultySection from '@/components/FacultySection';
 import FAQSection from '@/components/FAQSection';
-import CollegePredictorSection from '@/components/CollegePredictorSection';
+import CollegePredictorSection, { StartPreparationCta } from '@/components/CollegePredictorSection';
 import Footer from '@/components/Footer';
 import { getExams, getFaculty, getHomeContent } from '@/lib/getData';
 
@@ -21,13 +20,14 @@ export default async function Home() {
   return (
     <main>
       <Navbar />
+      {/* 1. Attention */}
       <HeroSection content={homeContent.hero} />
-      <MentorsStrip faculty={faculty} stats={homeContent.hero.stats} />
-      <ExamsSection exams={exams} />
+      {/* 2. Trust — headline numbers */}
       <StatsSection stats={homeContent.stats} />
-
-      {/* Courses section */}
-      <section style={{ background: '#F2F3F8' }} className="py-6 md:py-12">
+      {/* 3. Intent — which exam am I preparing for */}
+      <ExamsSection exams={exams} />
+      {/* 4. Courses — which program fits me */}
+      <section id="courses" style={{ background: '#F2F3F8' }} className="py-6 md:py-12 scroll-mt-16">
         <div className="max-w-7xl mx-auto">
 
           {/* Desktop header */}
@@ -61,14 +61,18 @@ export default async function Home() {
         </div>
       </section>
 
-      <BlogsScrollSection />
+      {/* 5. Faculty — who will teach me */}
+      <MentorsStrip faculty={faculty} />
+      {/* 6. Proof — results from real students */}
       <TestimonialsSection content={homeContent.testimonials} />
-
-      {/* Faculty section */}
-      <FacultySection faculty={faculty} />
-
-      <FAQSection content={homeContent.faq} />
+      {/* 7. Free tool — engagement & lead capture */}
       <CollegePredictorSection content={homeContent.predictor} />
+      {/* 8. Content — trust & SEO */}
+      <BlogsScrollSection />
+      {/* 9. Last doubts */}
+      <FAQSection content={homeContent.faq} />
+      {/* 10. Closing call to action */}
+      <StartPreparationCta content={homeContent.predictor} />
       <Footer />
     </main>
   );

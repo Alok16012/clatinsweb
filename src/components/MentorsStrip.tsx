@@ -1,97 +1,94 @@
 'use client';
 import type { FacultyMember } from '@/data/faculty';
-import type { HomeHeroStat } from '@/data/homeContent';
 
 /**
- * CollegeVidya-style "trained by them" block under the hero banners:
- * a light-blue panel with the pitch + key numbers on the left and
- * the faculty as profile cards on the right.
+ * Faculty showcase (sits after the Courses section).
+ * Profile cards with a coloured cover, overlapping avatar, quick stats
+ * and a profile link. Horizontal swipe on mobile, 4-up grid on desktop.
  */
-export default function MentorsStrip({ faculty, stats = [] }: { faculty: FacultyMember[]; stats?: HomeHeroStat[] }) {
+export default function MentorsStrip({ faculty }: { faculty: FacultyMember[] }) {
   const people = faculty.slice(0, 4);
   if (!people.length) return null;
 
   return (
-    <section className="bg-white py-6 md:py-10">
+    <section className="bg-white py-8 md:py-14">
       <div className="max-w-7xl mx-auto px-4 md:px-10">
-        <div
-          className="rounded-[14px] p-5 md:p-8 lg:p-10 grid lg:grid-cols-[1fr_1.35fr] gap-6 lg:gap-10 items-center"
-          style={{ background: 'linear-gradient(135deg,#EEF3FF 0%,#F7F9FF 100%)', border: '1px solid #DCE6FF' }}
-        >
-          {/* Left — pitch */}
+        <div className="flex items-end justify-between gap-4 mb-5 md:mb-8">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider px-3 py-1 rounded-full bg-white" style={{ color: '#0056D2', border: '1px solid #B8D0FF' }}>
-              <span className="w-1.5 h-1.5 rounded-full" style={{ background: '#0056D2' }} /> Our Mentors
-            </span>
-            <h2 className="mt-3 font-bold leading-tight" style={{ color: '#1043E9', fontSize: 'clamp(22px, 2.6vw, 32px)' }}>
-              Your CLAT preparation is guided by them.
+            <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#0056D2' }}>Our Faculty</p>
+            <h2 className="font-bold leading-tight" style={{ color: '#1043E9', fontSize: 'clamp(20px, 2.6vw, 32px)' }}>
+              Learn from mentors who know CLAT inside out
             </h2>
-            <p className="mt-2 text-sm md:text-[15px] leading-relaxed" style={{ color: '#374151' }}>
-              Led by A.K. Singh with 15+ years in law-entrance coaching — every CLATians batch is taught and mentored by subject specialists, with personal doubt sessions and weekly progress reviews.
+            <p className="mt-1.5 text-sm md:text-[15px] max-w-2xl" style={{ color: '#4B5563' }}>
+              Led by A.K. Singh with 15+ years in law-entrance coaching — every batch is taught by subject specialists.
             </p>
-
-            {stats.length > 0 && (
-              <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5">
-                {stats.slice(0, 4).map((s) => (
-                  <div key={s.label} className="bg-white rounded-[10px] px-3.5 py-2.5" style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
-                    <div className="text-lg md:text-xl font-bold leading-tight" style={{ color: '#0056D2' }}>{s.val}</div>
-                    <div className="text-[11px] md:text-xs" style={{ color: '#6B7280' }}>{s.label}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <a
-              href="/faculty"
-              className="hidden lg:inline-flex mt-6 items-center justify-center px-7 py-3 rounded-lg text-white text-sm font-semibold transition hover:-translate-y-0.5"
-              style={{ background: '#2458CE', boxShadow: '0 7px 16px rgba(36,88,206,0.25)' }}
-            >
-              Meet the Faculty →
-            </a>
           </div>
+          <a href="/faculty" className="hidden md:inline-flex flex-shrink-0 items-center px-5 py-2.5 rounded-lg text-sm font-semibold transition hover:bg-[#E7EEFF]" style={{ color: '#0056D2', border: '2px solid #B8D0FF' }}>
+            Meet all faculty →
+          </a>
+        </div>
 
-          {/* Right — faculty cards */}
-          <div className="grid grid-cols-2 gap-3 md:gap-4">
-            {people.map((f) => (
+        <div className="flex md:grid md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5 overflow-x-auto md:overflow-visible -mx-4 px-4 md:mx-0 md:px-0 pb-2 md:pb-0 snap-x snap-mandatory scrollbar-none">
+          {people.map((f) => {
+            const color = f.color || '#0056D2';
+            return (
               <a
                 key={f.slug}
                 href={`/faculty/${f.slug}`}
-                className="group bg-white rounded-[10px] p-3.5 md:p-4 flex flex-col sm:flex-row gap-2.5 sm:gap-3.5 items-center sm:items-start text-center sm:text-left transition hover:-translate-y-0.5"
-                style={{ boxShadow: '0 2px 8px rgba(99,99,99,0.15)' }}
+                className="group snap-start flex-shrink-0 w-[240px] md:w-auto bg-white rounded-[12px] overflow-hidden flex flex-col transition hover:-translate-y-1"
+                style={{ boxShadow: '0 2px 8px rgba(99,99,99,0.2)' }}
               >
-                <span
-                  className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex-shrink-0 overflow-hidden flex items-center justify-center text-base font-semibold text-white"
-                  style={{ background: f.color || '#0056D2', border: '2px solid #B8D0FF' }}
-                >
-                  {f.avatar}
-                  {f.photo && (
-                    <img src={f.photo} alt={f.name} className="absolute inset-0 w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                {/* Cover */}
+                <div className="relative h-20" style={{ background: `linear-gradient(120deg, ${color} 0%, ${color}cc 60%, #3FA9F5 100%)` }}>
+                  <span className="absolute -right-6 -top-8 w-24 h-24 rounded-full" style={{ background: 'rgba(255,255,255,0.12)' }} />
+                  {f.rating > 0 && (
+                    <span className="absolute top-2.5 right-2.5 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white" style={{ color: '#A1450F' }}>★ {f.rating}</span>
                   )}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm sm:text-[15px] font-semibold leading-snug group-hover:text-[#0056D2] transition-colors" style={{ color: '#111' }}>{f.name}</span>
-                  <span className="block text-[11px] sm:text-xs mt-0.5 leading-snug line-clamp-2" style={{ color: '#6B7280' }}>{f.subject}</span>
-                  <span className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 mt-2">
-                    {f.experience && (
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded" style={{ background: '#E7EEFF', color: '#0056D2' }}>{f.experience}</span>
-                    )}
-                    {f.rating > 0 && (
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded" style={{ background: '#FDF0DC', color: '#A1450F' }}>★ {f.rating}</span>
+                </div>
+
+                {/* Avatar */}
+                <div className="-mt-10 flex justify-center">
+                  <span
+                    className="relative w-20 h-20 rounded-full overflow-hidden flex items-center justify-center text-xl font-semibold text-white"
+                    style={{ background: color, border: '4px solid white', boxShadow: '0 2px 8px rgba(0,0,0,0.12)' }}
+                  >
+                    {f.avatar}
+                    {f.photo && (
+                      <img src={f.photo} alt={f.name} className="absolute inset-0 w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                     )}
                   </span>
-                </span>
-              </a>
-            ))}
-          </div>
+                </div>
 
-          <a
-            href="/faculty"
-            className="lg:hidden flex items-center justify-center py-3 rounded-lg text-white text-sm font-semibold"
-            style={{ background: '#2458CE', boxShadow: '0 7px 16px rgba(36,88,206,0.25)' }}
-          >
-            Meet the Faculty →
-          </a>
+                {/* Body */}
+                <div className="flex-1 flex flex-col text-center px-4 pt-3 pb-4">
+                  <span className="text-base font-semibold leading-snug group-hover:text-[#0056D2] transition-colors" style={{ color: '#111' }}>{f.name}</span>
+                  <span className="text-xs mt-0.5" style={{ color: '#0056D2' }}>{f.designation}</span>
+                  <span className="text-xs mt-1.5 leading-snug line-clamp-2 min-h-[2.6em]" style={{ color: '#6B7280' }}>{f.subject}</span>
+
+                  {/* Quick stats */}
+                  <div className="mt-4 mb-4 grid grid-cols-2 rounded-lg overflow-hidden" style={{ background: '#F2F3F8' }}>
+                    <div className="py-2">
+                      <div className="text-sm font-bold" style={{ color: '#111' }}>{f.experience || '—'}</div>
+                      <div className="text-[10px]" style={{ color: '#6B7280' }}>Experience</div>
+                    </div>
+                    <div className="py-2" style={{ borderLeft: '1px solid #E0E5EF' }}>
+                      <div className="text-sm font-bold" style={{ color: '#111' }}>{f.students || '—'}</div>
+                      <div className="text-[10px]" style={{ color: '#6B7280' }}>Students</div>
+                    </div>
+                  </div>
+
+                  <span className="mt-auto pt-0 block py-2 rounded-lg text-xs font-semibold text-white transition group-hover:brightness-110" style={{ background: '#0056D2' }}>
+                    View profile →
+                  </span>
+                </div>
+              </a>
+            );
+          })}
         </div>
+
+        <a href="/faculty" className="md:hidden mt-4 flex items-center justify-center py-3 rounded-lg text-sm font-semibold" style={{ color: '#0056D2', border: '2px solid #B8D0FF' }}>
+          Meet all faculty →
+        </a>
       </div>
     </section>
   );
