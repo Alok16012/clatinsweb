@@ -33,15 +33,18 @@ const faqs = [
 export default function FAQSection({ content = defaultHomeContent.faq }: { content?: HomeFaqContent }) {
   const faqs = content.items?.length ? content.items : defaultHomeContent.faq.items;
   const [open, setOpen] = useState<number | null>(0);
+  const [showAll, setShowAll] = useState(false);
   const settings = useSiteSettings();
+  const INITIAL = 5;
+  const visible = showAll ? faqs : faqs.slice(0, INITIAL);
 
   return (
     <section className="py-8 md:py-10 bg-white">
-      <div className="max-w-7xl mx-auto px-4 md:px-10 grid lg:grid-cols-[320px_1fr] gap-6 lg:gap-10 items-start">
+      <div className="max-w-7xl mx-auto px-4 md:px-10 grid lg:grid-cols-[340px_1fr] gap-6 lg:gap-10 items-stretch">
 
         {/* Left — single compact promo card */}
         <aside className="order-2 lg:order-1">
-          <div className="relative overflow-hidden rounded-[14px] p-5 text-white"
+          <div className="relative overflow-hidden rounded-[14px] p-6 text-white lg:sticky lg:top-24"
             style={{ background: 'linear-gradient(140deg,#0047B3 0%,#0056D2 55%,#3FA9F5 100%)', boxShadow: '0 7px 16px rgba(36,88,206,0.25)' }}>
             <span className="absolute -right-10 -bottom-14 w-44 h-44 rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }} />
             <div className="relative">
@@ -49,8 +52,24 @@ export default function FAQSection({ content = defaultHomeContent.faq }: { conte
                 Admissions Open
               </span>
               <h3 className="text-lg font-bold leading-snug">CLAT 2026 &amp; 2027 batches are filling up</h3>
-              <p className="mt-1.5 text-[13px]" style={{ color: 'rgba(255,255,255,0.88)' }}>Offline (Patna) &amp; Online · mock tests · personal mentorship</p>
-              <a href="/admission" className="mt-4 flex items-center justify-center py-2.5 rounded-lg bg-white text-sm font-semibold transition hover:-translate-y-0.5" style={{ color: '#0056D2' }}>
+              <p className="mt-1.5 text-[13px]" style={{ color: 'rgba(255,255,255,0.88)' }}>Everything you need to crack CLAT, under one roof.</p>
+              <ul className="mt-5 space-y-3">
+                {[
+                  ['🏫', 'Offline classes', 'Daily sessions at our Patna centre'],
+                  ['💻', 'Online live batches', 'Live + recorded, learn from anywhere'],
+                  ['📝', 'Full-length mock tests', 'Detailed analysis after every test'],
+                  ['🎯', 'Personal mentorship', 'Guidance from A.K. Singh & team'],
+                ].map(([icon, title, sub]) => (
+                  <li key={title} className="flex items-start gap-3">
+                    <span className="w-9 h-9 rounded-lg flex-shrink-0 flex items-center justify-center text-lg" style={{ background: 'rgba(255,255,255,0.16)' }}>{icon}</span>
+                    <span>
+                      <span className="block text-sm font-semibold leading-tight">{title}</span>
+                      <span className="block text-xs mt-0.5" style={{ color: 'rgba(255,255,255,0.8)' }}>{sub}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <a href="/admission" className="mt-6 flex items-center justify-center py-2.5 rounded-lg bg-white text-sm font-semibold transition hover:-translate-y-0.5" style={{ color: '#0056D2' }}>
                 Apply for admission →
               </a>
               <div className="mt-2.5 grid grid-cols-2 gap-2">
@@ -81,7 +100,7 @@ export default function FAQSection({ content = defaultHomeContent.faq }: { conte
           </div>
 
           <div className="space-y-2">
-            {faqs.map((faq, i) => {
+            {visible.map((faq, i) => {
               const isOpen = open === i;
               return (
                 <div key={i} className="rounded-[10px] bg-white overflow-hidden transition"
@@ -107,6 +126,16 @@ export default function FAQSection({ content = defaultHomeContent.faq }: { conte
               );
             })}
           </div>
+
+          {faqs.length > INITIAL && (
+            <button
+              onClick={() => { setShowAll((v) => !v); if (showAll && open !== null && open >= INITIAL) setOpen(null); }}
+              className="mt-3 w-full py-2.5 rounded-[10px] text-sm font-semibold transition hover:bg-[#E7EEFF]"
+              style={{ color: '#0056D2', border: '1px dashed #B8D0FF' }}
+            >
+              {showAll ? 'Show fewer questions ↑' : `View all ${faqs.length} questions ↓`}
+            </button>
+          )}
         </div>
       </div>
     </section>
