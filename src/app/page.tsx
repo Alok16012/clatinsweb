@@ -25,7 +25,11 @@ export default async function Home() {
       {/* 2. Trust — Faculty mentors strip */}
       <FacultyStrip faculty={faculty} />
       {/* 3. Courses — which program fits me */}
-      <section id="courses" style={{ background: '#F2F3F8' }} className="py-6 md:py-12 scroll-mt-16">
+      <section
+        id="courses"
+        style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #F4F7FF 18%, #F2F6FF 50%, #F4F7FF 82%, #FFFFFF 100%)' }}
+        className="py-8 md:py-14 scroll-mt-16"
+      >
         <div className="max-w-7xl mx-auto">
 
           {/* Desktop header */}
