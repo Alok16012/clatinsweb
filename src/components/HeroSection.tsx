@@ -315,7 +315,7 @@ export default function HeroSection({ content = defaultHomeContent.hero }: { con
       </p>
 
       {/* Slide markers + pause/play control */}
-      <div className="flex items-center justify-center gap-3 mt-3 md:mt-4">
+      <div className="flex items-center justify-center gap-3 mt-2.5 md:mt-3">
         <nav className="flex items-center gap-1" aria-label="Choose a slide">
           {banners.map((_, i) => {
             const isActive = i === current;
@@ -381,7 +381,22 @@ export default function HeroSection({ content = defaultHomeContent.hero }: { con
           flex: 0 0 100%;
           scroll-snap-align: center;
           scroll-snap-stop: always;
-          aspect-ratio: 1024 / 416;
+          height: clamp(185px, 42vw, 240px);
+        }
+        @media (min-width: 768px) {
+          .hero-slide {
+            height: 290px;
+          }
+        }
+        @media (min-width: 1024px) {
+          .hero-slide {
+            height: 330px;
+          }
+        }
+        @media (min-width: 1280px) {
+          .hero-slide {
+            height: 350px;
+          }
         }
         .hero-ctrl {
           touch-action: manipulation;
