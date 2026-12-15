@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import HeroSection from '@/components/HeroSection';
-import MentorsStrip from '@/components/MentorsStrip';
 import FacultyStrip from '@/components/FacultyStrip';
 import CourseTabsSection from '@/components/CourseTabsSection';
 import ExamsSection from '@/components/ExamsSection';
@@ -64,10 +63,7 @@ export default async function Home() {
       </section>
       {/* 4. Intent — which exam am I preparing for */}
       <ExamsSection exams={exams} />
-
-      {/* 5. Faculty — who will teach me */}
-      <MentorsStrip faculty={faculty} />
-      {/* 6. Proof — results from real students */}
+      {/* 5. Proof — results from real students */}
       <TestimonialsSection content={homeContent.testimonials} />
       {/* 7. Free tool — engagement & lead capture */}
       <CollegePredictorSection content={homeContent.predictor} />
