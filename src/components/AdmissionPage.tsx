@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import AdmissionPlans from '@/components/AdmissionPlans';
 import type { Batch } from '@/data/batches';
+import type { Course } from '@/data/courses';
+import type { CourseCategory } from '@/data/courseCategories';
 import { defaultHomeContent, type AdmissionContent, type AdmissionTestimonial } from '@/data/homeContent';
 
 /* ─── useReveal hook ────────────────────────────────── */
@@ -267,7 +269,17 @@ function EnrollmentToast({ enrollments }: { enrollments: AdmissionContent['enrol
 }
 
 /* ─── Main Component ─────────────────────────────────── */
-export default function AdmissionPage({ content = defaultHomeContent.admission, batches = [] }: { content?: AdmissionContent; batches?: Batch[] }) {
+export default function AdmissionPage({
+  content = defaultHomeContent.admission,
+  batches = [],
+  courses = [],
+  categories = [],
+}: {
+  content?: AdmissionContent;
+  batches?: Batch[];
+  courses?: Course[];
+  categories?: CourseCategory[];
+}) {
   const heroReveal = useReveal(0.1);
   const urgencyReveal = useReveal(0.1);
   const programsReveal = useReveal(0.1);
@@ -477,7 +489,13 @@ export default function AdmissionPage({ content = defaultHomeContent.admission, 
       </div>
 
       {/* ── PLANS & FEES ── */}
-      <AdmissionPlans batches={batches} onChoose={choosePlan} showScholarship={content.scholarship.enabled} />
+      <AdmissionPlans
+        courses={courses}
+        categories={categories}
+        batches={batches}
+        onChoose={choosePlan}
+        showScholarship={content.scholarship.enabled}
+      />
 
       {/* ── CSAT 2026 SCHOLARSHIP TEST ── */}
       {content.scholarship.enabled && <CsatSection scholarship={content.scholarship} />}
@@ -590,270 +608,284 @@ export default function AdmissionPage({ content = defaultHomeContent.admission, 
       </section>
 
       {/* ── FORM + TRUST SIDEBAR ── */}
-      <section style={{ background: '#F2F3F8' }} className="py-10 md:py-[72px] scroll-mt-16" id="form">
+      <section style={{ background: '#F2F3F8' }} className="py-10 md:py-14 scroll-mt-16" id="form">
         <div className="max-w-7xl mx-auto px-4 md:px-10">
           <div
             ref={formReveal.ref}
+            className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-6 lg:gap-8 items-stretch"
             style={{
               opacity: formReveal.visible ? 1 : 0,
-              transform: formReveal.visible ? 'translateY(0)' : 'translateY(30px)',
+              transform: formReveal.visible ? 'translateY(0)' : 'translateY(24px)',
               transition: 'opacity 0.6s ease, transform 0.6s ease',
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-              gap: '40px',
-              alignItems: 'start',
             }}
           >
-            {/* Form */}
-            <div>
-              <span style={{
-                background: '#E7EEFF', color: '#0056D2', fontSize: '12px', fontWeight: 700,
-                padding: '6px 14px', borderRadius: '99px', display: 'inline-block', marginBottom: '16px',
-              }}>
-                {content.formSection.eyebrow}
-              </span>
-              <h2 style={{ color: '#1043E9', fontWeight: 700, fontSize: 'clamp(22px, 2.5vw, 30px)', marginBottom: '8px' }}>
-                {content.formSection.title}
-              </h2>
-              <p style={{ color: '#6B7280', fontSize: '14px', marginBottom: '28px' }}>
-                {content.formSection.subtitle}
-              </p>
-
-              {submitted ? (
-                <div style={{
-                  background: '#E7EEFF', border: '2px solid #0056D2',
-                  borderRadius: '16px', padding: '32px', textAlign: 'center',
+            {/* Form Card */}
+            <div
+              className="bg-white rounded-[20px] p-6 md:p-8 flex flex-col justify-between"
+              style={{
+                border: '1.5px solid #E5E9F2',
+                boxShadow: '0 4px 20px rgba(15, 23, 42, 0.06)',
+              }}
+            >
+              <div>
+                <span style={{
+                  background: '#E7EEFF', color: '#0056D2', fontSize: '12px', fontWeight: 700,
+                  padding: '6px 14px', borderRadius: '99px', display: 'inline-block', marginBottom: '12px',
                 }}>
-                  <div style={{ fontSize: '40px', marginBottom: '12px' }}>🎉</div>
-                  <h3 style={{ color: '#7a3412', fontWeight: 700, fontSize: '18px', marginBottom: '6px' }}>
-                    {content.formSection.successTitle}
-                  </h3>
-                  <p style={{ color: '#374151', fontSize: '13px' }}>
-                    {content.formSection.successText} {formData.mobile ? `(${formData.mobile})` : ''}
-                  </p>
-                </div>
-              ) : (
-                <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                  {/* Full Name */}
-                  <div>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
-                      Full Name *
-                    </label>
-                    <input
-                      type="text"
-                      name="name"
-                      value={formData.name}
-                      onChange={handleChange}
-                      placeholder="Your full name"
-                      required
-                      style={{
-                        width: '100%', padding: '12px 16px', fontSize: '14px',
-                        border: '1.5px solid #E5E9F2', borderRadius: '12px',
-                        outline: 'none', background: 'white', color: '#07133B',
-                        boxSizing: 'border-box',
-                        transition: 'border-color .2s ease',
-                      }}
-                      onFocus={e => (e.target.style.borderColor = '#0056D2')}
-                      onBlur={e => (e.target.style.borderColor = '#E5E9F2')}
-                    />
-                  </div>
+                  {content.formSection.eyebrow}
+                </span>
+                <h2 style={{ color: '#1043E9', fontWeight: 700, fontSize: 'clamp(22px, 2.5vw, 30px)', marginBottom: '6px' }}>
+                  {content.formSection.title}
+                </h2>
+                <p style={{ color: '#6B7280', fontSize: '14px', marginBottom: '22px' }}>
+                  {content.formSection.subtitle}
+                </p>
 
-                  {/* Mobile */}
-                  <div>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
-                      Mobile Number *
-                    </label>
-                    <input
-                      type="tel"
-                      name="mobile"
-                      value={formData.mobile}
-                      onChange={handleChange}
-                      placeholder="10-digit mobile number"
-                      required
-                      pattern="[0-9]{10}"
-                      style={{
-                        width: '100%', padding: '12px 16px', fontSize: '14px',
-                        border: '1.5px solid #E5E9F2', borderRadius: '12px',
-                        outline: 'none', background: 'white', color: '#07133B',
-                        boxSizing: 'border-box',
-                        transition: 'border-color .2s ease',
-                      }}
-                      onFocus={e => (e.target.style.borderColor = '#0056D2')}
-                      onBlur={e => (e.target.style.borderColor = '#E5E9F2')}
-                    />
-                  </div>
-
-                  {/* Email */}
-                  <div>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
-                      Email Address
-                    </label>
-                    <input
-                      type="email"
-                      name="email"
-                      value={formData.email}
-                      onChange={handleChange}
-                      placeholder="your@email.com"
-                      style={{
-                        width: '100%', padding: '12px 16px', fontSize: '14px',
-                        border: '1.5px solid #E5E9F2', borderRadius: '12px',
-                        outline: 'none', background: 'white', color: '#07133B',
-                        boxSizing: 'border-box',
-                        transition: 'border-color .2s ease',
-                      }}
-                      onFocus={e => (e.target.style.borderColor = '#0056D2')}
-                      onBlur={e => (e.target.style.borderColor = '#E5E9F2')}
-                    />
-                  </div>
-
-                  {/* City */}
-                  <div>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
-                      City / State
-                    </label>
-                    <input
-                      type="text"
-                      name="city"
-                      value={formData.city}
-                      onChange={handleChange}
-                      placeholder="e.g. Patna, Bihar"
-                      style={{
-                        width: '100%', padding: '12px 16px', fontSize: '14px',
-                        border: '1.5px solid #E5E9F2', borderRadius: '12px',
-                        outline: 'none', background: 'white', color: '#07133B',
-                        boxSizing: 'border-box',
-                        transition: 'border-color .2s ease',
-                      }}
-                      onFocus={e => (e.target.style.borderColor = '#0056D2')}
-                      onBlur={e => (e.target.style.borderColor = '#E5E9F2')}
-                    />
-                  </div>
-
-                  {/* Program */}
-                  <div>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
-                      Program Interested In *
-                    </label>
-                    <select
-                      name="program"
-                      value={formData.program}
-                      onChange={handleChange}
-                      required
-                      style={{
-                        width: '100%', padding: '12px 16px', fontSize: '14px',
-                        border: '1.5px solid #E5E9F2', borderRadius: '12px',
-                        outline: 'none', background: 'white', color: '#374151',
-                        boxSizing: 'border-box',
-                        transition: 'border-color .2s ease',
-                      }}
-                      onFocus={e => (e.target.style.borderColor = '#0056D2')}
-                      onBlur={e => (e.target.style.borderColor = '#E5E9F2')}
-                    >
-                      <option value="">Select program</option>
-                      {content.formSection.programOptions.map((option) => (
-                        <option key={option.value} value={option.value}>{option.label.split(' — ')[0]}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Current Class */}
-                  <div>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
-                      Current Class / Year
-                    </label>
-                    <select
-                      name="currentClass"
-                      value={formData.currentClass}
-                      onChange={handleChange}
-                      style={{
-                        width: '100%', padding: '12px 16px', fontSize: '14px',
-                        border: '1.5px solid #E5E9F2', borderRadius: '12px',
-                        outline: 'none', background: 'white', color: '#374151',
-                        boxSizing: 'border-box',
-                        transition: 'border-color .2s ease',
-                      }}
-                      onFocus={e => (e.target.style.borderColor = '#0056D2')}
-                      onBlur={e => (e.target.style.borderColor = '#E5E9F2')}
-                    >
-                      <option value="">Select</option>
-                      {content.formSection.classOptions.map((option) => (
-                        <option key={option.value} value={option.value}>{option.label}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Requirements */}
-                  <div>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
-                      Any specific requirements? <span style={{ color: '#9CA3AF', fontWeight: 400 }}>(optional)</span>
-                    </label>
-                    <textarea
-                      name="requirements"
-                      value={formData.requirements}
-                      onChange={handleChange}
-                      placeholder="Scholarship need, preferred batch timing, etc."
-                      rows={3}
-                      style={{
-                        width: '100%', padding: '12px 16px', fontSize: '14px',
-                        border: '1.5px solid #E5E9F2', borderRadius: '12px',
-                        outline: 'none', background: 'white', color: '#07133B',
-                        resize: 'vertical', fontFamily: 'inherit',
-                        boxSizing: 'border-box',
-                        transition: 'border-color .2s ease',
-                      }}
-                      onFocus={e => (e.target.style.borderColor = '#0056D2')}
-                      onBlur={e => (e.target.style.borderColor = '#E5E9F2')}
-                    />
-                  </div>
-
-                  {error && (
-                    <p style={{ color: '#dc2626', fontSize: '13px', fontWeight: 600, margin: 0 }}>
-                      {error}
+                {submitted ? (
+                  <div style={{
+                    background: '#E7EEFF', border: '2px solid #0056D2',
+                    borderRadius: '16px', padding: '32px', textAlign: 'center',
+                  }}>
+                    <div style={{ fontSize: '40px', marginBottom: '12px' }}>🎉</div>
+                    <h3 style={{ color: '#07133B', fontWeight: 700, fontSize: '18px', marginBottom: '6px' }}>
+                      {content.formSection.successTitle}
+                    </h3>
+                    <p style={{ color: '#374151', fontSize: '13px' }}>
+                      {content.formSection.successText} {formData.mobile ? `(${formData.mobile})` : ''}
                     </p>
-                  )}
+                  </div>
+                ) : (
+                  <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {/* Full Name */}
+                      <div>
+                        <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
+                          Full Name *
+                        </label>
+                        <input
+                          type="text"
+                          name="name"
+                          value={formData.name}
+                          onChange={handleChange}
+                          placeholder="Your full name"
+                          required
+                          style={{
+                            width: '100%', padding: '11px 14px', fontSize: '14px',
+                            border: '1.5px solid #E5E9F2', borderRadius: '11px',
+                            outline: 'none', background: '#F9FAFC', color: '#07133B',
+                            boxSizing: 'border-box',
+                            transition: 'border-color .2s ease, background-color .2s ease',
+                          }}
+                          onFocus={e => { e.target.style.borderColor = '#0056D2'; e.target.style.background = 'white'; }}
+                          onBlur={e => { e.target.style.borderColor = '#E5E9F2'; e.target.style.background = '#F9FAFC'; }}
+                        />
+                      </div>
 
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    style={{
-                      width: '100%', padding: '14px',
-                      background: 'linear-gradient(135deg, #0056D2, #2F7BEA)',
-                      color: 'white', fontWeight: 700, fontSize: '15px',
-                      borderRadius: '12px', border: 'none',
-                      cursor: submitting ? 'not-allowed' : 'pointer',
-                      opacity: submitting ? 0.7 : 1,
-                      boxShadow: '0 4px 20px rgba(0,86,210,0.35)',
-                      transition: 'transform .2s ease, box-shadow .2s ease',
-                    }}
-                    onMouseEnter={e => {
-                      if (submitting) return;
-                      (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(-2px)';
-                      (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 8px 28px rgba(0,86,210,0.45)';
-                    }}
-                    onMouseLeave={e => {
-                      (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(0)';
-                      (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 4px 20px rgba(0,86,210,0.35)';
-                    }}
-                  >
-                    {submitting ? content.formSection.submittingLabel : content.formSection.submitLabel}
-                  </button>
+                      {/* Mobile */}
+                      <div>
+                        <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
+                          Mobile Number *
+                        </label>
+                        <input
+                          type="tel"
+                          name="mobile"
+                          value={formData.mobile}
+                          onChange={handleChange}
+                          placeholder="10-digit mobile number"
+                          required
+                          pattern="[0-9]{10}"
+                          style={{
+                            width: '100%', padding: '11px 14px', fontSize: '14px',
+                            border: '1.5px solid #E5E9F2', borderRadius: '11px',
+                            outline: 'none', background: '#F9FAFC', color: '#07133B',
+                            boxSizing: 'border-box',
+                            transition: 'border-color .2s ease, background-color .2s ease',
+                          }}
+                          onFocus={e => { e.target.style.borderColor = '#0056D2'; e.target.style.background = 'white'; }}
+                          onBlur={e => { e.target.style.borderColor = '#E5E9F2'; e.target.style.background = '#F9FAFC'; }}
+                        />
+                      </div>
+                    </div>
 
-                  <p style={{ textAlign: 'center', fontSize: '12px', color: '#6B7280', marginTop: '4px' }}>
-                    {content.formSection.directCallText} <a href={content.trustSection.callHref} style={{ color: '#0056D2', fontWeight: 700, textDecoration: 'none' }}>{content.trustSection.callHref.replace('tel:', '')}</a>
-                    <span style={{ margin: '0 6px', color: '#D1D5DB' }}>·</span>
-                    {content.formSection.responseText}
-                  </p>
-                </form>
-              )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {/* Email */}
+                      <div>
+                        <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
+                          Email Address
+                        </label>
+                        <input
+                          type="email"
+                          name="email"
+                          value={formData.email}
+                          onChange={handleChange}
+                          placeholder="your@email.com"
+                          style={{
+                            width: '100%', padding: '11px 14px', fontSize: '14px',
+                            border: '1.5px solid #E5E9F2', borderRadius: '11px',
+                            outline: 'none', background: '#F9FAFC', color: '#07133B',
+                            boxSizing: 'border-box',
+                            transition: 'border-color .2s ease, background-color .2s ease',
+                          }}
+                          onFocus={e => { e.target.style.borderColor = '#0056D2'; e.target.style.background = 'white'; }}
+                          onBlur={e => { e.target.style.borderColor = '#E5E9F2'; e.target.style.background = '#F9FAFC'; }}
+                        />
+                      </div>
+
+                      {/* City */}
+                      <div>
+                        <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
+                          City / State
+                        </label>
+                        <input
+                          type="text"
+                          name="city"
+                          value={formData.city}
+                          onChange={handleChange}
+                          placeholder="e.g. Patna, Bihar"
+                          style={{
+                            width: '100%', padding: '11px 14px', fontSize: '14px',
+                            border: '1.5px solid #E5E9F2', borderRadius: '11px',
+                            outline: 'none', background: '#F9FAFC', color: '#07133B',
+                            boxSizing: 'border-box',
+                            transition: 'border-color .2s ease, background-color .2s ease',
+                          }}
+                          onFocus={e => { e.target.style.borderColor = '#0056D2'; e.target.style.background = 'white'; }}
+                          onBlur={e => { e.target.style.borderColor = '#E5E9F2'; e.target.style.background = '#F9FAFC'; }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {/* Program */}
+                      <div>
+                        <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
+                          Program Interested In *
+                        </label>
+                        <select
+                          name="program"
+                          value={formData.program}
+                          onChange={handleChange}
+                          required
+                          style={{
+                            width: '100%', padding: '11px 14px', fontSize: '14px',
+                            border: '1.5px solid #E5E9F2', borderRadius: '11px',
+                            outline: 'none', background: '#F9FAFC', color: '#374151',
+                            boxSizing: 'border-box',
+                            transition: 'border-color .2s ease, background-color .2s ease',
+                          }}
+                          onFocus={e => { e.target.style.borderColor = '#0056D2'; e.target.style.background = 'white'; }}
+                          onBlur={e => { e.target.style.borderColor = '#E5E9F2'; e.target.style.background = '#F9FAFC'; }}
+                        >
+                          <option value="">Select program</option>
+                          {content.formSection.programOptions.map((option) => (
+                            <option key={option.value} value={option.value}>{option.label.split(' — ')[0]}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Current Class */}
+                      <div>
+                        <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
+                          Current Class / Year
+                        </label>
+                        <select
+                          name="currentClass"
+                          value={formData.currentClass}
+                          onChange={handleChange}
+                          style={{
+                            width: '100%', padding: '11px 14px', fontSize: '14px',
+                            border: '1.5px solid #E5E9F2', borderRadius: '11px',
+                            outline: 'none', background: '#F9FAFC', color: '#374151',
+                            boxSizing: 'border-box',
+                            transition: 'border-color .2s ease, background-color .2s ease',
+                          }}
+                          onFocus={e => { e.target.style.borderColor = '#0056D2'; e.target.style.background = 'white'; }}
+                          onBlur={e => { e.target.style.borderColor = '#E5E9F2'; e.target.style.background = '#F9FAFC'; }}
+                        >
+                          <option value="">Select</option>
+                          {content.formSection.classOptions.map((option) => (
+                            <option key={option.value} value={option.value}>{option.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Requirements */}
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
+                        Any specific requirements? <span style={{ color: '#9CA3AF', fontWeight: 400 }}>(optional)</span>
+                      </label>
+                      <textarea
+                        name="requirements"
+                        value={formData.requirements}
+                        onChange={handleChange}
+                        placeholder="Scholarship need, preferred batch timing, etc."
+                        rows={3}
+                        style={{
+                          width: '100%', padding: '11px 14px', fontSize: '14px',
+                          border: '1.5px solid #E5E9F2', borderRadius: '11px',
+                          outline: 'none', background: '#F9FAFC', color: '#07133B',
+                          resize: 'vertical', fontFamily: 'inherit',
+                          boxSizing: 'border-box',
+                          transition: 'border-color .2s ease, background-color .2s ease',
+                        }}
+                        onFocus={e => { e.target.style.borderColor = '#0056D2'; e.target.style.background = 'white'; }}
+                        onBlur={e => { e.target.style.borderColor = '#E5E9F2'; e.target.style.background = '#F9FAFC'; }}
+                      />
+                    </div>
+
+                    {error && (
+                      <p style={{ color: '#dc2626', fontSize: '13px', fontWeight: 600, margin: 0 }}>
+                        {error}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      style={{
+                        width: '100%', padding: '14px',
+                        background: 'linear-gradient(135deg, #0056D2, #2F7BEA)',
+                        color: 'white', fontWeight: 700, fontSize: '15px',
+                        borderRadius: '12px', border: 'none',
+                        cursor: submitting ? 'not-allowed' : 'pointer',
+                        opacity: submitting ? 0.7 : 1,
+                        boxShadow: '0 4px 20px rgba(0,86,210,0.35)',
+                        transition: 'transform .2s ease, box-shadow .2s ease',
+                      }}
+                      onMouseEnter={e => {
+                        if (submitting) return;
+                        (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(-2px)';
+                        (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 8px 28px rgba(0,86,210,0.45)';
+                      }}
+                      onMouseLeave={e => {
+                        (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(0)';
+                        (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 4px 20px rgba(0,86,210,0.35)';
+                      }}
+                    >
+                      {submitting ? content.formSection.submittingLabel : content.formSection.submitLabel}
+                    </button>
+
+                    <p style={{ textAlign: 'center', fontSize: '12px', color: '#6B7280', marginTop: '2px' }}>
+                      {content.formSection.directCallText} <a href={content.trustSection.callHref} style={{ color: '#0056D2', fontWeight: 700, textDecoration: 'none' }}>{content.trustSection.callHref.replace('tel:', '')}</a>
+                      <span style={{ margin: '0 6px', color: '#D1D5DB' }}>·</span>
+                      {content.formSection.responseText}
+                    </p>
+                  </form>
+                )}
+              </div>
             </div>
 
             {/* Trust Sidebar */}
-            <div style={{
-              background: 'white', borderRadius: '20px',
-              border: '1.5px solid #E5E9F2',
-              boxShadow: '0 2px 6px rgba(0,0,0,0.04)',
-              overflow: 'hidden',
-            }}>
+            <div
+              className="flex flex-col justify-between"
+              style={{
+                background: 'white', borderRadius: '20px',
+                border: '1.5px solid #E5E9F2',
+                boxShadow: '0 4px 20px rgba(15, 23, 42, 0.06)',
+                overflow: 'hidden',
+              }}
+            >
               {/* Header */}
               <div style={{
                 background: 'linear-gradient(135deg, #07133B, #0E3A8A)',
@@ -1101,87 +1133,119 @@ const scholarshipSlabs = [
 function CsatSection({ scholarship }: { scholarship: AdmissionContent['scholarship'] }) {
   const target = new Date(scholarship.date);
   const { days, hours, mins, secs } = useCountdown(target);
+  const hasActiveCountdown = days + hours + mins + secs > 0;
 
   return (
-    <section className="py-10 md:py-16" style={{ background: 'linear-gradient(180deg,#F5F8FF 0%,#E7EEFF 100%)' }}>
-      <div className="max-w-7xl mx-auto px-4 md:px-10">
+    <section className="py-8 md:py-12" style={{ background: 'linear-gradient(180deg,#F5F8FF 0%,#E7EEFF 100%)' }}>
+      <div className="max-w-6xl mx-auto px-4 md:px-8">
         {/* Header */}
-        <div className="text-center mb-8 md:mb-10">
-          <span className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 mb-4 text-xs font-semibold" style={{ background: '#FDF0DC', border: '1px solid #F6DDB4', color: '#A1450F' }}>
+        <div className="text-center mb-6 md:mb-8">
+          <span className="inline-flex items-center gap-2 rounded-full px-3.5 py-1 mb-3 text-xs font-semibold" style={{ background: '#FDF0DC', border: '1px solid #F6DDB4', color: '#A1450F' }}>
             🎓 {scholarship.eyebrow}
           </span>
-          <h2 className="font-bold leading-tight" style={{ color: '#111827', fontSize: 'clamp(24px, 3.5vw, 40px)' }}>
-            {scholarship.title}<br />
+          <h2 className="font-bold leading-tight" style={{ color: '#111827', fontSize: 'clamp(24px, 3.2vw, 38px)' }}>
+            {scholarship.title}{' '}
             <span style={{ color: '#1043E9' }}>{scholarship.highlight}</span>
           </h2>
-          <p className="mt-3 mx-auto max-w-lg text-[15px]" style={{ color: '#4B5563' }}>
-            {scholarship.subtitle}
-            <br /><span className="font-semibold" style={{ color: '#A1450F' }}>{scholarship.note}</span>
+          <p className="mt-2 mx-auto max-w-xl text-[14px] md:text-[15px]" style={{ color: '#4B5563' }}>
+            {scholarship.subtitle}{' '}
+            <span className="font-semibold" style={{ color: '#A1450F' }}>{scholarship.note}</span>
           </p>
-        </div>
 
-        {/* Countdown */}
-        <div className="flex justify-center gap-2 md:gap-4 mb-10 md:mb-12">
-          {[
-            { val: String(days).padStart(2,'0'),  label: 'Days' },
-            { val: String(hours).padStart(2,'0'), label: 'Hours' },
-            { val: String(mins).padStart(2,'0'),  label: 'Mins' },
-            { val: String(secs).padStart(2,'0'),  label: 'Secs' },
-          ].map(({ val, label }, i) => (
-            <div key={label} className="flex items-center gap-2 md:gap-4">
-              <div className="text-center">
-                <div className="bg-white rounded-[12px] px-4 md:px-6 py-3 md:py-4 min-w-[64px] md:min-w-[84px]" style={{ boxShadow: '0 2px 8px rgba(99,99,99,0.2)' }}>
-                  <div className="font-bold leading-none text-[28px] md:text-[38px]" style={{ color: '#0056D2', fontVariantNumeric: 'tabular-nums' }}>{val}</div>
-                </div>
-                <div className="mt-1.5 text-[11px] font-semibold uppercase tracking-wider" style={{ color: '#6B7280' }}>{label}</div>
-              </div>
-              {i < 3 && <span className="font-bold text-2xl mb-5" style={{ color: '#B8D0FF' }}>:</span>}
-            </div>
-          ))}
-        </div>
-
-        {/* Slabs + CTA */}
-        <div className="grid lg:grid-cols-[1.2fr_1fr] gap-6 lg:gap-8 items-start">
-          {/* Scholarship Slabs */}
-          <div className="bg-white rounded-[14px] p-5 md:p-6" style={{ boxShadow: '0 2px 8px rgba(99,99,99,0.2)' }}>
-            <h3 className="font-bold text-[17px] mb-4" style={{ color: '#111827' }}>{scholarship.slabsTitle}</h3>
-            <div className="flex flex-col">
-              {scholarship.slabs.map((slab, i) => (
-                <div key={slab.marks} className="flex items-center justify-between py-2.5" style={{ borderBottom: i < scholarship.slabs.length - 1 ? '1px solid #EEF1F6' : 'none' }}>
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="text-[13px] font-medium min-w-[86px]" style={{ color: '#374151' }}>{slab.marks} marks</span>
-                    {slab.badge && <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap" style={{ background: slab.bg, color: slab.color }}>{slab.badge}</span>}
+          {/* Countdown or Active Registration Pill */}
+          {hasActiveCountdown ? (
+            <div className="flex justify-center gap-2 md:gap-3.5 mt-5">
+              {[
+                { val: String(days).padStart(2, '0'), label: 'Days' },
+                { val: String(hours).padStart(2, '0'), label: 'Hours' },
+                { val: String(mins).padStart(2, '0'), label: 'Mins' },
+                { val: String(secs).padStart(2, '0'), label: 'Secs' },
+              ].map(({ val, label }, i) => (
+                <div key={label} className="flex items-center gap-2 md:gap-3.5">
+                  <div className="text-center">
+                    <div className="bg-white rounded-[12px] px-3.5 md:px-5 py-2.5 md:py-3 min-w-[60px] md:min-w-[78px]" style={{ boxShadow: '0 2px 8px rgba(15,23,42,0.08)', border: '1px solid #E5E9F2' }}>
+                      <div className="font-bold leading-none text-[24px] md:text-[32px]" style={{ color: '#0056D2', fontVariantNumeric: 'tabular-nums' }}>{val}</div>
+                    </div>
+                    <div className="mt-1 text-[10px] font-semibold uppercase tracking-wider" style={{ color: '#6B7280' }}>{label}</div>
                   </div>
-                  <span className="font-bold text-lg flex-shrink-0" style={{ color: '#0056D2' }}>
-                    {slab.discount} <span className="text-[11px] font-medium" style={{ color: '#6B7280' }}>off</span>
-                  </span>
+                  {i < 3 && <span className="font-bold text-xl mb-4" style={{ color: '#B8D0FF' }}>:</span>}
                 </div>
               ))}
             </div>
-          </div>
+          ) : (
+            <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-xs font-semibold" style={{ color: '#0F7A4E', border: '1px solid #BBF7D0', boxShadow: '0 2px 6px rgba(15,23,42,0.06)' }}>
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              Registrations Open Now — Apply Today
+            </div>
+          )}
+        </div>
 
-          {/* CTA Card */}
-          <div className="relative overflow-hidden rounded-[14px] p-6 md:p-7 text-white lg:sticky lg:top-24"
-            style={{ background: 'linear-gradient(140deg,#0047B3 0%,#0056D2 55%,#3FA9F5 100%)', boxShadow: '0 7px 16px rgba(36,88,206,0.25)' }}>
-            <span className="absolute -right-12 -bottom-16 w-56 h-56 rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }} />
-            <div className="relative">
-              <div className="text-4xl mb-3">{scholarship.cardIcon}</div>
-              <h3 className="font-bold text-xl mb-2">{scholarship.cardTitle}</h3>
-              <p className="text-[13px] leading-relaxed mb-5" style={{ color: 'rgba(255,255,255,0.85)' }}>{scholarship.cardText}</p>
-              <div className="flex flex-col gap-2.5 mb-6">
-                {scholarship.cardPoints.map(pt => (
-                  <div key={pt} className="flex items-start gap-2 text-[13px]" style={{ color: 'rgba(255,255,255,0.92)' }}>
-                    <span className="font-bold" style={{ color: '#FFC531' }}>✓</span> {pt}
+        {/* Slabs + CTA (equal height, aligned columns) */}
+        <div className="grid lg:grid-cols-[1.15fr_1fr] gap-5 lg:gap-6 items-stretch">
+          {/* Scholarship Slabs */}
+          <div className="bg-white rounded-[16px] p-5 md:p-6 flex flex-col justify-between h-full" style={{ boxShadow: '0 4px 16px rgba(15,23,42,0.08)', border: '1px solid #E5E9F2' }}>
+            <div>
+              <div className="flex items-center justify-between gap-2 pb-3 mb-2 border-b border-slate-100">
+                <h3 className="font-bold text-[17px]" style={{ color: '#111827' }}>{scholarship.slabsTitle}</h3>
+                <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full" style={{ background: '#E7EEFF', color: '#0056D2' }}>
+                  Merit-Based Waiver
+                </span>
+              </div>
+              <div className="flex flex-col divide-y divide-slate-100">
+                {scholarship.slabs.map((slab) => (
+                  <div key={slab.marks} className="flex items-center justify-between py-3 gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
+                      <span className="text-[13px] font-semibold min-w-[88px]" style={{ color: '#1F2937' }}>{slab.marks} marks</span>
+                      {slab.badge && (
+                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap" style={{ background: slab.bg, color: slab.color }}>
+                          {slab.badge}
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-bold text-base md:text-lg flex-shrink-0" style={{ color: '#0056D2' }}>
+                      {slab.discount} <span className="text-[11px] font-medium" style={{ color: '#6B7280' }}>off</span>
+                    </span>
                   </div>
                 ))}
               </div>
-              <a href={scholarship.primaryHref} className="flex items-center justify-center gap-2 py-3.5 rounded-lg bg-white text-sm font-semibold mb-2.5 transition hover:-translate-y-0.5" style={{ color: '#0056D2' }}>
+            </div>
+            <p className="mt-4 pt-3 border-t border-slate-100 text-xs" style={{ color: '#6B7280' }}>
+              Scholarship applies directly to your chosen CLATians batch tuition fee.
+            </p>
+          </div>
+
+          {/* CTA Card */}
+          <div
+            className="relative overflow-hidden rounded-[16px] p-6 md:p-7 text-white flex flex-col justify-between h-full"
+            style={{ background: 'linear-gradient(140deg,#0047B3 0%,#0056D2 55%,#3FA9F5 100%)', boxShadow: '0 10px 24px rgba(36,88,206,0.25)' }}
+          >
+            <span className="absolute -right-12 -bottom-16 w-56 h-56 rounded-full pointer-events-none" style={{ background: 'rgba(255,255,255,0.08)' }} />
+            <div className="relative">
+              <div className="flex items-center gap-3 mb-3">
+                <span className="w-11 h-11 rounded-xl flex items-center justify-center text-2xl flex-shrink-0" style={{ background: 'rgba(255,255,255,0.16)' }}>
+                  {scholarship.cardIcon}
+                </span>
+                <h3 className="font-bold text-xl leading-snug">{scholarship.cardTitle}</h3>
+              </div>
+              <p className="text-[13px] leading-relaxed mb-5" style={{ color: 'rgba(255,255,255,0.88)' }}>{scholarship.cardText}</p>
+              <div className="flex flex-col gap-2.5 mb-6">
+                {scholarship.cardPoints.map((pt) => (
+                  <div key={pt} className="flex items-start gap-2.5 text-[13px]" style={{ color: 'rgba(255,255,255,0.95)' }}>
+                    <span className="font-bold flex-shrink-0" style={{ color: '#FFC531' }}>✓</span>
+                    <span>{pt}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="relative">
+              <a href={scholarship.primaryHref} className="flex items-center justify-center gap-2 py-3 rounded-lg bg-white text-sm font-semibold mb-2.5 transition hover:-translate-y-0.5 shadow-sm" style={{ color: '#0056D2' }}>
                 {scholarship.primaryLabel}
               </a>
-              <a href={scholarship.secondaryHref} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 py-3 rounded-lg text-[13px] font-semibold text-white" style={{ background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.3)' }}>
+              <a href={scholarship.secondaryHref} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 py-2.5 rounded-lg text-[13px] font-semibold text-white transition hover:bg-white/20" style={{ background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.3)' }}>
                 {scholarship.secondaryLabel}
               </a>
-              <p className="text-center text-[11px] mt-3" style={{ color: 'rgba(255,255,255,0.7)' }}>{scholarship.footnote}</p>
+              <p className="text-center text-[11px] mt-3" style={{ color: 'rgba(255,255,255,0.75)' }}>{scholarship.footnote}</p>
             </div>
           </div>
         </div>

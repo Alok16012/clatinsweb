@@ -24,9 +24,7 @@ export default async function Home() {
       <HeroSection content={homeContent.hero} />
       {/* 2. Trust — headline numbers */}
       <StatsSection stats={homeContent.stats} />
-      {/* 3. Intent — which exam am I preparing for */}
-      <ExamsSection exams={exams} />
-      {/* 4. Courses — which program fits me */}
+      {/* 3. Courses — which program fits me */}
       <section id="courses" style={{ background: '#F2F3F8' }} className="py-6 md:py-12 scroll-mt-16">
         <div className="max-w-7xl mx-auto">
 
@@ -60,6 +58,8 @@ export default async function Home() {
           </div>
         </div>
       </section>
+      {/* 4. Intent — which exam am I preparing for */}
+      <ExamsSection exams={exams} />
 
       {/* 5. Faculty — who will teach me */}
       <MentorsStrip faculty={faculty} />
