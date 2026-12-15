@@ -23,6 +23,16 @@ const badgeStyles: Record<string, { bg: string; color: string }> = {
   'Ultimate Pack': { bg: '#FEF3C7', color: '#B45309' },
 };
 
+const iconByBatchType: Record<string, string> = {
+  'Target Batch': '🎯',
+  'Foundation Batch': '🏛️',
+  'Dream Batch': '⚖️',
+  'Crash Course': '⚡',
+  'Starter Pack': '📝',
+  'Pro Pack': '🚀',
+  'Ultimate Pack': '🏆',
+};
+
 const iconBgByCategory: Record<string, string> = {
   offline: '#E7EEFF',
   online: '#ECFDF5',
@@ -41,6 +51,7 @@ interface SliderCardItem {
   title: string;
   meta: string;
   fee: string;
+  originalFee?: string;
   ctaLabel: string;
 }
 
@@ -61,11 +72,12 @@ function mapBatchesToCards(batchList: Batch[], courseList: Course[]): SliderCard
       badgeText,
       badgeBg: style.bg,
       badgeColor: style.color,
-      icon: course?.icon ?? '📚',
+      icon: iconByBatchType[batch.batchType] ?? course?.icon ?? '📚',
       iconBg: course?.bg ?? iconBgByCategory[batch.category] ?? '#E7EEFF',
       title: batch.name,
       meta: `${batch.startDate} · ${batch.language}`,
       fee: batch.fee,
+      originalFee: batch.originalFee,
       ctaLabel: 'Enroll Now →',
     };
   });
@@ -87,19 +99,23 @@ function mapCoursesToCards(courseList: Course[]): SliderCardItem[] {
   }));
 }
 
-function CourseSliderCard({ item }: { item: SliderCardItem }) {
+function CourseSliderCard({ item, stretch }: { item: SliderCardItem; stretch: boolean }) {
   return (
     <a
       href={item.href}
       role="group"
       aria-roledescription="slide"
       aria-label={item.title}
-      className="group flex-shrink-0 w-[210px] sm:w-[222px] snap-start bg-white rounded-2xl border border-slate-200/90 p-3.5 pt-0 flex flex-col items-center text-center transition-all duration-200 hover:-translate-y-1 hover:border-[#0056D2] hover:shadow-lg"
-      style={{ boxShadow: '0 2px 10px rgba(15, 23, 42, 0.04)' }}
+      className={`group snap-start bg-white rounded-2xl border border-slate-200/80 px-4 pb-4 pt-0 flex flex-col items-center text-center transition-all duration-300 hover:-translate-y-1 hover:border-[#0056D2]/60 hover:shadow-xl ${
+        stretch
+          ? 'flex-shrink-0 w-[215px] md:w-auto md:flex-1 md:min-w-[205px]'
+          : 'flex-shrink-0 w-[215px] sm:w-[224px]'
+      }`}
+      style={{ boxShadow: '0 4px 16px rgba(15, 23, 42, 0.04)' }}
     >
       {/* Top Centered Badge */}
       <span
-        className="inline-block text-[10px] font-bold px-3 py-1 rounded-b-xl mb-3 max-w-full truncate"
+        className="inline-block text-[10px] font-bold px-3 py-1 rounded-b-xl mb-3.5 max-w-full truncate"
         style={{ background: item.badgeBg, color: item.badgeColor }}
       >
         {item.badgeText}
@@ -107,7 +123,7 @@ function CourseSliderCard({ item }: { item: SliderCardItem }) {
 
       {/* Center Icon Box */}
       <div
-        className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mb-3 transition-transform duration-200 group-hover:scale-105"
+        className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mb-3 transition-transform duration-300 group-hover:scale-105"
         style={{ background: item.iconBg }}
       >
         {item.icon}
@@ -115,7 +131,7 @@ function CourseSliderCard({ item }: { item: SliderCardItem }) {
 
       {/* Title */}
       <h3
-        className="font-bold text-[13px] leading-snug line-clamp-2 min-h-[2.4rem] mb-1 group-hover:text-[#0056D2] transition-colors"
+        className="font-bold text-[13.5px] leading-snug line-clamp-2 min-h-[2.4rem] mb-1.5 group-hover:text-[#0056D2] transition-colors"
         style={{ color: '#07133B' }}
       >
         {item.title}
@@ -123,13 +139,18 @@ function CourseSliderCard({ item }: { item: SliderCardItem }) {
 
       {/* Meta + Fee */}
       <p className="text-[11px] text-slate-500 truncate w-full mb-1">{item.meta}</p>
-      <p className="text-xs font-bold mb-3" style={{ color: '#07133B' }}>
-        {item.fee}
-      </p>
+      <div className="flex items-baseline justify-center gap-1.5 mb-3.5">
+        <span className="text-sm font-bold" style={{ color: '#07133B' }}>
+          {item.fee}
+        </span>
+        {item.originalFee && (
+          <span className="text-[11px] line-through text-slate-400">{item.originalFee}</span>
+        )}
+      </div>
 
       {/* Bottom Pill Button */}
       <span
-        className="mt-auto w-full py-2 px-3 rounded-lg text-xs font-semibold text-white transition group-hover:brightness-110"
+        className="mt-auto w-full py-2 px-3 rounded-xl text-xs font-semibold text-white transition-all group-hover:brightness-110"
         style={{ background: '#0056D2' }}
       >
         {item.ctaLabel}
@@ -140,7 +161,6 @@ function CourseSliderCard({ item }: { item: SliderCardItem }) {
 
 export default function CourseTabsSection() {
   const [activeTab, setActiveTab] = useState<CatKey>('offline');
-  const [selectedCourseSlug, setSelectedCourseSlug] = useState<string>('all');
   const [courses, setCourses] = useState<Course[]>(staticCourses);
   const [batches, setBatches] = useState<Batch[]>(staticBatches);
 
@@ -166,22 +186,22 @@ export default function CourseTabsSection() {
 
   const handleSelectTab = (key: CatKey) => {
     setActiveTab(key);
-    setSelectedCourseSlug('all');
     if (trackRef.current) {
       trackRef.current.scrollTo({ left: 0, behavior: 'auto' });
     }
   };
 
   const categoryCourses = courses.filter((c) => c.category === activeTab);
-  const categoryBatches = batches.filter((b) => {
-    if (selectedCourseSlug !== 'all') return b.courseSlug === selectedCourseSlug;
-    return b.category === activeTab || categoryCourses.some((c) => c.slug === b.courseSlug);
-  });
+  const categoryBatches = batches.filter(
+    (b) => b.category === activeTab || categoryCourses.some((c) => c.slug === b.courseSlug)
+  );
 
   const cards: SliderCardItem[] =
     categoryBatches.length > 0
       ? mapBatchesToCards(categoryBatches, courses)
       : mapCoursesToCards(categoryCourses);
+
+  const stretchCards = cards.length > 0 && cards.length <= 4;
 
   const updateScrollButtons = useCallback(() => {
     const track = trackRef.current;
@@ -195,7 +215,7 @@ export default function CourseTabsSection() {
     updateScrollButtons();
     window.addEventListener('resize', updateScrollButtons);
     return () => window.removeEventListener('resize', updateScrollButtons);
-  }, [updateScrollButtons, cards.length, activeTab, selectedCourseSlug]);
+  }, [updateScrollButtons, cards.length, activeTab]);
 
   const slideBy = (direction: -1 | 1) => {
     const track = trackRef.current;
@@ -237,10 +257,10 @@ export default function CourseTabsSection() {
             })}
           </div>
 
-          {/* Desktop vertical category sidebar (CollegeVidya style) */}
+          {/* Desktop vertical category sidebar */}
           <div
             className="hidden md:flex flex-col gap-1.5 bg-white rounded-2xl p-2.5 border border-slate-200/80"
-            style={{ boxShadow: '0 2px 12px rgba(15, 23, 42, 0.05)' }}
+            style={{ boxShadow: '0 4px 16px rgba(15, 23, 42, 0.04)' }}
           >
             {tabs.map((tab) => {
               const isActive = activeTab === tab.key;
@@ -249,8 +269,8 @@ export default function CourseTabsSection() {
                   key={tab.key}
                   type="button"
                   onClick={() => handleSelectTab(tab.key)}
-                  className={`w-full text-left px-4 py-3 rounded-xl transition-all cursor-pointer flex items-center justify-between gap-2 ${
-                    isActive ? '' : 'hover:bg-slate-50'
+                  className={`w-full text-left px-4 py-3 rounded-xl transition-all duration-200 cursor-pointer flex items-center justify-between gap-2 ${
+                    isActive ? 'shadow-sm' : 'hover:bg-slate-50'
                   }`}
                   style={
                     isActive
@@ -278,45 +298,8 @@ export default function CourseTabsSection() {
           </div>
         </div>
 
-        {/* ── Right Panel: Sub-filter pills + Horizontal Card Slider ── */}
+        {/* ── Right Panel: Horizontal Card Slider ── */}
         <div className="flex-1 min-w-0 px-4 md:px-0">
-          {/* Course filter chips when a category has multiple courses */}
-          {categoryCourses.length > 1 && (
-            <div className="flex items-center gap-2 overflow-x-auto scrollbar-none mb-3.5 pb-0.5">
-              <button
-                type="button"
-                onClick={() => setSelectedCourseSlug('all')}
-                className="flex-shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer"
-                style={
-                  selectedCourseSlug === 'all'
-                    ? { background: '#E7EEFF', color: '#0056D2', border: '1px solid #B8D0FF' }
-                    : { background: '#FFFFFF', color: '#4B5563', border: '1px solid #E5E9F2' }
-                }
-              >
-                All {tabs.find((t) => t.key === activeTab)?.label}s
-              </button>
-              {categoryCourses.map((c) => {
-                const isSelected = selectedCourseSlug === c.slug;
-                return (
-                  <button
-                    key={c.slug}
-                    type="button"
-                    onClick={() => setSelectedCourseSlug(c.slug)}
-                    className="flex-shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer"
-                    style={
-                      isSelected
-                        ? { background: '#E7EEFF', color: '#0056D2', border: '1px solid #B8D0FF' }
-                        : { background: '#FFFFFF', color: '#4B5563', border: '1px solid #E5E9F2' }
-                    }
-                  >
-                    {c.icon} {c.title}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Horizontal Slider */}
           {cards.length === 0 ? (
             <div
               className="text-center py-14 rounded-2xl bg-white"
@@ -349,10 +332,10 @@ export default function CourseTabsSection() {
                 role="group"
                 aria-label="Courses slider"
                 tabIndex={0}
-                className="courses-slider-track flex items-stretch gap-4 overflow-x-auto pb-2 pt-1 px-0.5 scrollbar-none"
+                className="courses-slider-track flex items-stretch gap-4 overflow-x-auto pb-3 pt-1 px-0.5 scrollbar-none"
               >
                 {cards.map((item) => (
-                  <CourseSliderCard key={item.id} item={item} />
+                  <CourseSliderCard key={item.id} item={item} stretch={stretchCards} />
                 ))}
               </div>
 
@@ -374,10 +357,10 @@ export default function CourseTabsSection() {
           )}
 
           {/* View All CTA */}
-          <div className="mt-4 flex justify-center md:justify-start">
+          <div className="mt-4 flex justify-center">
             <a
               href={`/courses?cat=${activeTab}`}
-              className="inline-flex items-center gap-1.5 text-xs md:text-sm font-bold px-4 py-2 rounded-xl border transition-colors hover:bg-[#E7EEFF]"
+              className="inline-flex items-center gap-1.5 text-xs md:text-sm font-bold px-5 py-2.5 rounded-xl border transition-colors hover:bg-[#E7EEFF]"
               style={{ color: '#0056D2', borderColor: '#B8D0FF', background: '#FFFFFF' }}
             >
               View All {tabs.find((t) => t.key === activeTab)?.label}s →
