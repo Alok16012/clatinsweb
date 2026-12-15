@@ -1,385 +1,425 @@
 'use client';
-
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { batches as staticBatches, type Batch } from '@/data/batches';
 import { courses as staticCourses, type Course } from '@/data/courses';
 
 type CatKey = 'offline' | 'online' | 'mentorship' | 'mock';
 
-const tabs: { key: CatKey; label: string; subtitle: string; icon: string }[] = [
-  { key: 'offline', label: 'Offline Course', subtitle: 'Classroom Coaching', icon: '🏫' },
-  { key: 'online', label: 'Online Course', subtitle: 'Live Interactive', icon: '💻' },
-  { key: 'mentorship', label: 'Mentorship', subtitle: '1-on-1 Guidance', icon: '🎯' },
-  { key: 'mock', label: 'Mock Tests', subtitle: 'CLAT & AILET Mocks', icon: '📝' },
+const tabs: { key: CatKey; label: string; icon: string }[] = [
+  { key: 'offline',    label: 'Offline Course', icon: '🏫' },
+  { key: 'online',     label: 'Online Course',  icon: '💻' },
+  { key: 'mentorship', label: 'Mentorship',     icon: '🎯' },
+  { key: 'mock',       label: 'Mock Tests',     icon: '📝' },
 ];
 
-const badgeStyles: Record<string, { bg: string; color: string }> = {
-  'Target Batch': { bg: '#DCFCE7', color: '#15803D' },
-  'Foundation Batch': { bg: '#DBEAFE', color: '#1D4ED8' },
-  'Dream Batch': { bg: '#EDE9FE', color: '#6D28D9' },
-  'Crash Course': { bg: '#FFEDD5', color: '#C2410C' },
-  'Starter Pack': { bg: '#DCFCE7', color: '#15803D' },
-  'Pro Pack': { bg: '#DBEAFE', color: '#1D4ED8' },
-  'Ultimate Pack': { bg: '#FEF3C7', color: '#B45309' },
+const cardPalettes: Record<string, { from: string; to: string; avatarBg: string }> = {
+  'Target Batch':     { from: '#0E3A8A', to: '#1a6b5c', avatarBg: '#0056D2' },
+  'Foundation Batch': { from: '#1e3a5f', to: '#2563eb', avatarBg: '#3b82f6' },
+  'Dream Batch':      { from: '#3b1f6b', to: '#7c3aed', avatarBg: '#8b5cf6' },
+  'Crash Course':     { from: '#7c1d1d', to: '#c2410c', avatarBg: '#f97316' },
+  'Starter Pack':     { from: '#134e2c', to: '#15803d', avatarBg: '#22c55e' },
+  'Pro Pack':         { from: '#1e3a8a', to: '#1d4ed8', avatarBg: '#3b82f6' },
+  'Ultimate Pack':    { from: '#78350f', to: '#b45309', avatarBg: '#f59e0b' },
 };
 
-const iconByBatchType: Record<string, string> = {
-  'Target Batch': '🎯',
-  'Foundation Batch': '🏛️',
-  'Dream Batch': '⚖️',
-  'Crash Course': '⚡',
-  'Starter Pack': '📝',
-  'Pro Pack': '🚀',
-  'Ultimate Pack': '🏆',
+const batchTypeColors: Record<string, { bg: string; color: string }> = {
+  'Target Batch':     { bg: '#ccfbf1', color: '#0f766e' },
+  'Foundation Batch': { bg: '#dbeafe', color: '#1d4ed8' },
+  'Dream Batch':      { bg: '#ede9fe', color: '#6d28d9' },
+  'Crash Course':     { bg: '#ffedd5', color: '#c2410c' },
+  'Starter Pack':     { bg: '#dcfce7', color: '#15803d' },
+  'Pro Pack':         { bg: '#dbeafe', color: '#1d4ed8' },
+  'Ultimate Pack':    { bg: '#fef3c7', color: '#b45309' },
 };
 
-const iconBgByCategory: Record<string, string> = {
-  offline: '#E7EEFF',
-  online: '#ECFDF5',
-  mentorship: '#F3E8FF',
-  mock: '#FFF7ED',
-};
-
-interface SliderCardItem {
-  id: string;
-  href: string;
-  badgeText: string;
-  badgeBg: string;
-  badgeColor: string;
-  icon: string;
-  iconBg: string;
-  title: string;
-  meta: string;
-  fee: string;
-  originalFee?: string;
-  ctaLabel: string;
+function getInitials(name: string) {
+  return name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 }
 
-function mapBatchesToCards(batchList: Batch[], courseList: Course[]): SliderCardItem[] {
-  return batchList.map((batch) => {
-    const course = courseList.find((c) => c.slug === batch.courseSlug);
-    const style = badgeStyles[batch.batchType] ?? { bg: '#E7EEFF', color: '#0056D2' };
-    const badgeText =
-      batch.status === 'filling-fast'
-        ? `🔥 ${batch.batchType}`
-        : batch.status === 'upcoming'
-        ? `⚡ ${batch.batchType}`
-        : batch.batchType;
-
-    return {
-      id: batch.slug,
-      href: `/courses/${batch.courseSlug}/${batch.slug}`,
-      badgeText,
-      badgeBg: style.bg,
-      badgeColor: style.color,
-      icon: iconByBatchType[batch.batchType] ?? course?.icon ?? '📚',
-      iconBg: course?.bg ?? iconBgByCategory[batch.category] ?? '#E7EEFF',
-      title: batch.name,
-      meta: `${batch.startDate} · ${batch.language}`,
-      fee: batch.fee,
-      originalFee: batch.originalFee,
-      ctaLabel: 'Enroll Now →',
-    };
-  });
+function getSeatsInfo(batch: Batch): { text: string; urgent: boolean } {
+  const left = batch.seats - batch.filled;
+  if (batch.seats >= 999) return { text: 'Open Enrollment', urgent: false };
+  if (left <= 3)          return { text: `Only ${left} Seat${left === 1 ? '' : 's'} Left!`, urgent: true };
+  if (batch.seats <= 20)  return { text: `Only ${batch.seats} Students`, urgent: false };
+  return { text: `${left} Seats Left`, urgent: false };
 }
 
-function mapCoursesToCards(courseList: Course[]): SliderCardItem[] {
-  return courseList.map((course) => ({
-    id: course.slug,
-    href: `/courses/${course.slug}`,
-    badgeText: `✦ ${course.mode}`,
-    badgeBg: '#E7EEFF',
-    badgeColor: '#0056D2',
-    icon: course.icon || '📚',
-    iconBg: course.bg || '#E7EEFF',
-    title: course.title,
-    meta: course.duration,
-    fee: course.fee,
-    ctaLabel: 'Explore Course →',
-  }));
+function getBatchesForCourse(slug: string, batchList: Batch[]): Batch[] {
+  return batchList.filter((b) => b.courseSlug === slug);
 }
 
-function CourseSliderCard({ item, stretch }: { item: SliderCardItem; stretch: boolean }) {
+// ─── Desktop Batch Card (same as courses page) ─────────────────────────────
+function BatchCard({ batch }: { batch: Batch }) {
+  const palette   = cardPalettes[batch.batchType] || { from: '#07133B', to: '#374151', avatarBg: '#6B7280' };
+  const typeStyle = batchTypeColors[batch.batchType] || { bg: '#f3f4f6', color: '#374151' };
+  const { text: seatsText, urgent } = getSeatsInfo(batch);
+  const primaryFaculty = batch.faculty[0] || 'CLATians Faculty';
+  const isSingle       = !primaryFaculty.includes('Team') && !primaryFaculty.includes('Faculty');
+
   return (
-    <a
-      href={item.href}
-      role="group"
-      aria-roledescription="slide"
-      aria-label={item.title}
-      className={`group snap-start bg-white rounded-2xl border border-slate-200/80 px-4 pb-4 pt-0 flex flex-col items-center text-center transition-all duration-300 hover:-translate-y-1 hover:border-[#0056D2]/60 hover:shadow-xl ${
-        stretch
-          ? 'flex-shrink-0 w-[215px] md:w-auto md:flex-1 md:min-w-[205px]'
-          : 'flex-shrink-0 w-[215px] sm:w-[224px]'
-      }`}
-      style={{ boxShadow: '0 4px 16px rgba(15, 23, 42, 0.04)' }}
+    <div
+      className="rounded-2xl overflow-hidden flex flex-col transition-all duration-200"
+      style={{ background: 'white', border: '1.5px solid #E5E9F2', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}
+      onMouseEnter={(e) => {
+        const el = e.currentTarget as HTMLElement;
+        el.style.boxShadow  = '0 12px 40px rgba(0,0,0,0.12)';
+        el.style.transform  = 'translateY(-4px)';
+        el.style.borderColor = '#0056D2';
+      }}
+      onMouseLeave={(e) => {
+        const el = e.currentTarget as HTMLElement;
+        el.style.boxShadow  = '0 2px 8px rgba(0,0,0,0.05)';
+        el.style.transform  = 'translateY(0)';
+        el.style.borderColor = '#E5E9F2';
+      }}
     >
-      {/* Top Centered Badge */}
-      <span
-        className="inline-block text-[10px] font-bold px-3 py-1 rounded-b-xl mb-3.5 max-w-full truncate"
-        style={{ background: item.badgeBg, color: item.badgeColor }}
-      >
-        {item.badgeText}
-      </span>
-
-      {/* Center Icon Box */}
-      <div
-        className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mb-3 transition-transform duration-300 group-hover:scale-105"
-        style={{ background: item.iconBg }}
-      >
-        {item.icon}
-      </div>
-
-      {/* Title */}
-      <h3
-        className="font-bold text-[13.5px] leading-snug line-clamp-2 min-h-[2.4rem] mb-1.5 group-hover:text-[#0056D2] transition-colors"
-        style={{ color: '#07133B' }}
-      >
-        {item.title}
-      </h3>
-
-      {/* Meta + Fee */}
-      <p className="text-[11px] text-slate-500 truncate w-full mb-1">{item.meta}</p>
-      <div className="flex items-baseline justify-center gap-1.5 mb-3.5">
-        <span className="text-sm font-bold" style={{ color: '#07133B' }}>
-          {item.fee}
-        </span>
-        {item.originalFee && (
-          <span className="text-[11px] line-through text-slate-400">{item.originalFee}</span>
-        )}
-      </div>
-
-      {/* Bottom Pill Button */}
-      <span
-        className="mt-auto w-full py-2 px-3 rounded-xl text-xs font-semibold text-white transition-all group-hover:brightness-110"
-        style={{ background: '#0056D2' }}
-      >
-        {item.ctaLabel}
-      </span>
-    </a>
-  );
-}
-
-export default function CourseTabsSection() {
-  const [activeTab, setActiveTab] = useState<CatKey>('offline');
-  const [courses, setCourses] = useState<Course[]>(staticCourses);
-  const [batches, setBatches] = useState<Batch[]>(staticBatches);
-
-  const trackRef = useRef<HTMLDivElement | null>(null);
-  const [canPrev, setCanPrev] = useState(false);
-  const [canNext, setCanNext] = useState(true);
-  const [announcement, setAnnouncement] = useState('');
-
-  useEffect(() => {
-    fetch('/api/courses')
-      .then((r) => r.json())
-      .then((data) => {
-        if (Array.isArray(data) && data.length > 0) setCourses(data);
-      })
-      .catch(() => {});
-    fetch('/api/batches')
-      .then((r) => r.json())
-      .then((data) => {
-        if (Array.isArray(data) && data.length > 0) setBatches(data);
-      })
-      .catch(() => {});
-  }, []);
-
-  const handleSelectTab = (key: CatKey) => {
-    setActiveTab(key);
-    if (trackRef.current) {
-      trackRef.current.scrollTo({ left: 0, behavior: 'auto' });
-    }
-  };
-
-  const categoryCourses = courses.filter((c) => c.category === activeTab);
-  const categoryBatches = batches.filter(
-    (b) => b.category === activeTab || categoryCourses.some((c) => c.slug === b.courseSlug)
-  );
-
-  const cards: SliderCardItem[] =
-    categoryBatches.length > 0
-      ? mapBatchesToCards(categoryBatches, courses)
-      : mapCoursesToCards(categoryCourses);
-
-  const stretchCards = cards.length > 0 && cards.length <= 4;
-
-  const updateScrollButtons = useCallback(() => {
-    const track = trackRef.current;
-    if (!track) return;
-    const { scrollLeft, scrollWidth, clientWidth } = track;
-    setCanPrev(scrollLeft > 4);
-    setCanNext(scrollLeft + clientWidth < scrollWidth - 4);
-  }, []);
-
-  useEffect(() => {
-    updateScrollButtons();
-    window.addEventListener('resize', updateScrollButtons);
-    return () => window.removeEventListener('resize', updateScrollButtons);
-  }, [updateScrollButtons, cards.length, activeTab]);
-
-  const slideBy = (direction: -1 | 1) => {
-    const track = trackRef.current;
-    if (!track) return;
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const step = Math.max(230, Math.round(track.clientWidth * 0.7));
-    track.scrollBy({
-      left: direction * step,
-      behavior: prefersReduced ? 'auto' : 'smooth',
-    });
-    setAnnouncement(direction === 1 ? 'Showing next courses' : 'Showing previous courses');
-  };
-
-  return (
-    <div aria-roledescription="carousel" aria-label="Courses and batches slider">
-      <div className="flex flex-col md:flex-row gap-5 md:gap-6 items-stretch md:items-start">
-        {/* ── Left Sidebar (Desktop) / Horizontal Pills (Mobile) ── */}
-        <div className="md:w-64 lg:w-72 flex-shrink-0">
-          {/* Mobile horizontal category pills */}
-          <div className="flex md:hidden items-center gap-2 overflow-x-auto scrollbar-none px-4 pb-2">
-            {tabs.map((tab) => {
-              const isActive = activeTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => handleSelectTab(tab.key)}
-                  className="flex-shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold transition-all cursor-pointer"
-                  style={
-                    isActive
-                      ? { background: '#0056D2', color: '#FFFFFF', boxShadow: '0 2px 8px rgba(0,86,210,0.25)' }
-                      : { background: '#FFFFFF', color: '#111827', border: '1px solid #E5E9F2' }
-                  }
-                >
-                  <span>{tab.icon}</span>
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
+      {/* Header */}
+      <div className="relative h-32 flex items-end justify-between px-4 pb-3 overflow-hidden"
+        style={{ background: `linear-gradient(135deg, ${palette.from} 0%, ${palette.to} 100%)` }}>
+        <div className="absolute -top-6 -right-6 w-32 h-32 rounded-full opacity-10" style={{ background: 'white' }} />
+        <div className="flex items-end gap-2.5">
+          <div className="w-14 h-14 rounded-xl flex items-center justify-center shadow-lg border-2 border-white/20 flex-shrink-0"
+            style={{ background: palette.avatarBg }}>
+            {isSingle
+              ? <span className="text-lg font-bold text-white">{getInitials(primaryFaculty)}</span>
+              : <svg className="w-7 h-7 text-white/80" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z" /></svg>
+            }
           </div>
-
-          {/* Desktop vertical category sidebar */}
-          <div
-            className="hidden md:flex flex-col gap-1.5 bg-white rounded-2xl p-2.5 border border-slate-200/80"
-            style={{ boxShadow: '0 4px 16px rgba(15, 23, 42, 0.04)' }}
-          >
-            {tabs.map((tab) => {
-              const isActive = activeTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => handleSelectTab(tab.key)}
-                  className={`w-full text-left px-4 py-3 rounded-xl transition-all duration-200 cursor-pointer flex items-center justify-between gap-2 ${
-                    isActive ? 'shadow-sm' : 'hover:bg-slate-50'
-                  }`}
-                  style={
-                    isActive
-                      ? { background: '#0056D2', color: '#FFFFFF' }
-                      : { background: 'transparent', color: '#111827' }
-                  }
-                >
-                  <div className="min-w-0">
-                    <div className="font-bold text-sm leading-tight truncate">{tab.label}</div>
-                    <span
-                      className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full mt-1"
-                      style={
-                        isActive
-                          ? { background: '#FFFFFF', color: '#0056D2' }
-                          : { background: '#F1F5F9', color: '#64748B' }
-                      }
-                    >
-                      {tab.subtitle}
-                    </span>
-                  </div>
-                  <span className="text-lg flex-shrink-0">{tab.icon}</span>
-                </button>
-              );
-            })}
+          <div className="pb-0.5">
+            <p className="text-white/50 text-[9px] font-semibold uppercase tracking-wider">Instructor</p>
+            <p className="text-white font-bold text-xs leading-tight">{primaryFaculty}</p>
           </div>
         </div>
+        <div className="flex flex-col items-end gap-1 pb-1">
+          {batch.status === 'upcoming'     && <span className="text-[9px] font-bold px-2 py-0.5 rounded-full text-white" style={{ background: 'rgba(0,86,210,0.9)' }}>NEW</span>}
+          {batch.status === 'filling-fast' && <span className="text-[9px] font-bold px-2 py-0.5 rounded-full text-white" style={{ background: 'rgba(249,115,22,0.9)' }}>🔥 HOT</span>}
+        </div>
+      </div>
 
-        {/* ── Right Panel: Horizontal Card Slider ── */}
-        <div className="flex-1 min-w-0 px-4 md:px-0">
-          {cards.length === 0 ? (
-            <div
-              className="text-center py-14 rounded-2xl bg-white"
-              style={{ border: '1.5px dashed #E5E9F2' }}
-            >
-              <div className="text-4xl mb-2">📚</div>
-              <p className="font-semibold text-sm text-slate-500">Courses coming soon</p>
-            </div>
-          ) : (
-            <div className="relative">
-              {/* Left Arrow */}
-              <button
-                type="button"
-                onClick={() => slideBy(-1)}
-                disabled={!canPrev}
-                aria-label="Previous courses"
-                className={`hidden sm:flex absolute -left-3 md:-left-4 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-white border border-slate-200 items-center justify-center shadow-md transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0056D2] ${
-                  canPrev ? 'opacity-100 hover:scale-105 text-slate-800' : 'opacity-0 pointer-events-none'
-                }`}
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
-                </svg>
-              </button>
+      {/* Body */}
+      <div className="p-4 flex flex-col flex-1">
+        <div className="flex flex-wrap gap-1.5 mb-2">
+          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: '#FEF9C3', color: '#92400E' }}>{batch.language}</span>
+          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: typeStyle.bg, color: typeStyle.color }}>{batch.batchType}</span>
+        </div>
 
-              {/* Scroll-snap Track */}
-              <div
-                ref={trackRef}
-                onScroll={updateScrollButtons}
-                role="group"
-                aria-label="Courses slider"
-                tabIndex={0}
-                className="courses-slider-track flex items-stretch gap-4 overflow-x-auto pb-3 pt-1 px-0.5 scrollbar-none"
-              >
-                {cards.map((item) => (
-                  <CourseSliderCard key={item.id} item={item} stretch={stretchCards} />
-                ))}
+        <h4 className="font-bold text-sm leading-snug mb-2" style={{ color: '#07133B' }}>{batch.name}</h4>
+
+        <div className="flex items-center gap-1 text-[11px] mb-2.5" style={{ color: '#9CA3AF' }}>
+          <svg className="w-3 h-3 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span>{batch.startDate} · {batch.endDate}</span>
+        </div>
+
+        <div className="flex flex-wrap gap-1 mb-2.5">
+          {batch.chips.slice(0, 3).map((chip) => (
+            <span key={chip} className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+              style={{ background: '#F0F5FF', color: '#0f766e', border: '1px solid #B8D0FF' }}>✓ {chip}</span>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-1.5 mb-2">
+          <div className="w-1.5 h-1.5 rounded-full" style={{ background: urgent ? '#f97316' : '#0056D2' }} />
+          <span className="text-[11px] font-semibold" style={{ color: urgent ? '#c2410c' : '#0f766e' }}>{seatsText}</span>
+        </div>
+
+        <div className="flex-1" />
+
+        <div className="border-t pt-3 mt-2" style={{ borderColor: '#F3F4F6' }}>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <div className="flex items-baseline gap-1">
+                <span className="text-lg font-bold" style={{ color: '#07133B' }}>{batch.fee}</span>
+                {batch.originalFee && <span className="text-xs line-through" style={{ color: '#9CA3AF' }}>{batch.originalFee}</span>}
               </div>
-
-              {/* Right Arrow */}
-              <button
-                type="button"
-                onClick={() => slideBy(1)}
-                disabled={!canNext}
-                aria-label="Next courses"
-                className={`hidden sm:flex absolute -right-3 md:-right-4 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-white border border-slate-200 items-center justify-center shadow-md transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0056D2] ${
-                  canNext ? 'opacity-100 hover:scale-105 text-slate-800' : 'opacity-0 pointer-events-none'
-                }`}
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
-                </svg>
-              </button>
+              {batch.offer && <p className="text-[10px] font-bold" style={{ color: '#0056D2' }}>🎉 {batch.offer}</p>}
             </div>
-          )}
-
-          {/* View All CTA */}
-          <div className="mt-4 flex justify-center">
-            <a
-              href={`/courses?cat=${activeTab}`}
-              className="inline-flex items-center gap-1.5 text-xs md:text-sm font-bold px-5 py-2.5 rounded-xl border transition-colors hover:bg-[#E7EEFF]"
-              style={{ color: '#0056D2', borderColor: '#B8D0FF', background: '#FFFFFF' }}
-            >
-              View All {tabs.find((t) => t.key === activeTab)?.label}s →
+            <a href={`/courses/${batch.courseSlug}/${batch.slug}`}
+              className="px-3.5 py-2 rounded-xl text-xs font-bold text-white hover:opacity-90 transition-opacity flex-shrink-0"
+              style={{ background: 'linear-gradient(135deg, #040B26, #07133B)' }}
+              onClick={(e) => e.stopPropagation()}>
+              Enroll →
             </a>
           </div>
         </div>
       </div>
+    </div>
+  );
+}
 
-      <p className="sr-only" role="status" aria-live="polite">
-        {announcement}
-      </p>
+// ─── Mobile Batch Card (same as courses page) ──────────────────────────────
+function MobileBatchCard({ batch }: { batch: Batch }) {
+  const palette   = cardPalettes[batch.batchType] || { from: '#07133B', to: '#374151', avatarBg: '#6B7280' };
+  const typeStyle = batchTypeColors[batch.batchType] || { bg: '#f3f4f6', color: '#374151' };
+  const { text: seatsText, urgent } = getSeatsInfo(batch);
 
-      <style jsx>{`
-        .courses-slider-track {
-          scroll-snap-type: x proximity;
-          overscroll-behavior-x: contain;
-          touch-action: manipulation;
-        }
-      `}</style>
+  return (
+    <a href={`/courses/${batch.courseSlug}/${batch.slug}`}
+      style={{ display: 'block', background: 'white', borderRadius: '16px', overflow: 'hidden', border: '1.5px solid #F0F0F0', boxShadow: '0 2px 8px rgba(0,0,0,0.06)', textDecoration: 'none', marginBottom: '12px' }}>
+      <div style={{ display: 'flex', alignItems: 'stretch' }}>
+        <div style={{ width: '5px', background: `linear-gradient(180deg, ${palette.from}, ${palette.to})`, flexShrink: 0 }} />
+        <div style={{ flex: 1, padding: '14px 12px' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ display: 'flex', gap: '5px', marginBottom: '6px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '9px', fontWeight: 700, padding: '2px 8px', borderRadius: '20px', background: typeStyle.bg, color: typeStyle.color }}>{batch.batchType}</span>
+                <span style={{ fontSize: '9px', fontWeight: 700, padding: '2px 8px', borderRadius: '20px', background: '#FEF9C3', color: '#92400E' }}>{batch.language}</span>
+                {batch.status === 'upcoming'     && <span style={{ fontSize: '9px', fontWeight: 700, padding: '2px 8px', borderRadius: '20px', background: '#E7EEFF', color: '#0056D2' }}>✦ NEW</span>}
+                {batch.status === 'filling-fast' && <span style={{ fontSize: '9px', fontWeight: 700, padding: '2px 8px', borderRadius: '20px', background: '#FFF0E6', color: '#f97316' }}>🔥 HOT</span>}
+              </div>
+              <div style={{ fontWeight: 700, fontSize: '13px', color: '#07133B', lineHeight: 1.3, marginBottom: '5px' }}>{batch.name}</div>
+              <div style={{ fontSize: '10px', color: '#9CA3AF', marginBottom: '6px' }}>📅 {batch.startDate} – {batch.endDate}</div>
+              <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                {batch.chips.slice(0, 3).map((chip) => (
+                  <span key={chip} style={{ fontSize: '9px', fontWeight: 600, padding: '2px 6px', borderRadius: '6px', background: '#F0F5FF', color: '#0f766e', border: '1px solid #B8D0FF' }}>✓ {chip}</span>
+                ))}
+              </div>
+            </div>
+            <div style={{ textAlign: 'right', flexShrink: 0, minWidth: '70px' }}>
+              <div style={{ fontWeight: 700, fontSize: '15px', color: '#07133B' }}>{batch.fee}</div>
+              {batch.originalFee && <div style={{ fontSize: '9px', textDecoration: 'line-through', color: '#9CA3AF' }}>{batch.originalFee}</div>}
+              <div style={{ marginTop: '8px', background: 'linear-gradient(135deg, #040B26, #07133B)', color: 'white', fontWeight: 700, fontSize: '11px', padding: '6px 10px', borderRadius: '10px', textAlign: 'center' }}>Enroll →</div>
+              <div style={{ marginTop: '5px', fontSize: '9px', fontWeight: 600, color: urgent ? '#c2410c' : '#0056D2' }}>{seatsText}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </a>
+  );
+}
+
+// ─── Desktop two-panel (courses page style, max 3 batches) ─────────────────
+function CoursePanels({ categoryKey, courses, batches }: { categoryKey: CatKey; courses: Course[]; batches: Batch[] }) {
+  const filtered = courses.filter((c) => c.category === categoryKey);
+  const [selectedSlug, setSelectedSlug] = useState(filtered[0]?.slug ?? '');
+
+  useEffect(() => {
+    const first = courses.find((c) => c.category === categoryKey);
+    if (first) setSelectedSlug(first.slug);
+  }, [categoryKey, courses]);
+
+  const selectedCourse  = courses.find((c) => c.slug === selectedSlug);
+  // ← limit to 3 batches on home page
+  const selectedBatches = getBatchesForCourse(selectedSlug, batches).slice(0, 3);
+
+  if (filtered.length === 0) return (
+    <div className="text-center py-16">
+      <div className="text-5xl mb-4">📚</div>
+      <h3 className="text-lg font-bold" style={{ color: '#07133B' }}>Coming Soon</h3>
+    </div>
+  );
+
+  return (
+    <div className="flex gap-6 items-start">
+      {/* Left sidebar */}
+      <div className="w-72 flex-shrink-0 sticky top-32">
+        <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: '#9CA3AF' }}>Select a Course</p>
+        <div className="space-y-2">
+          {filtered.map((course) => {
+            const batchCount = getBatchesForCourse(course.slug, batches).length;
+            const isActive   = course.slug === selectedSlug;
+            return (
+              <button key={course.slug} onClick={() => setSelectedSlug(course.slug)}
+                className="w-full text-left flex items-center gap-3 px-4 py-3.5 rounded-2xl transition-all duration-150"
+                style={isActive
+                  ? { background: '#E7EEFF', border: '1.5px solid #0056D2', boxShadow: '0 2px 12px rgba(0,86,210,0.15)' }
+                  : { background: 'white', border: '1.5px solid #E5E9F2' }}
+                onMouseEnter={(e) => { if (!isActive) (e.currentTarget as HTMLElement).style.borderColor = '#0056D2'; }}
+                onMouseLeave={(e) => { if (!isActive) (e.currentTarget as HTMLElement).style.borderColor = '#E5E9F2'; }}
+              >
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
+                  style={{ background: isActive ? '#B8D0FF' : course.bg }}>
+                  {course.icon}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-bold text-sm leading-snug truncate"
+                    style={{ color: isActive ? '#0056D2' : '#07133B' }}>{course.title}</p>
+                  <p className="text-[11px] mt-0.5 font-semibold"
+                    style={{ color: isActive ? '#0f766e' : '#9CA3AF' }}>
+                    {batchCount} {batchCount === 1 ? 'Batch' : 'Batches'}
+                  </p>
+                </div>
+                {isActive && (
+                  <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="#0056D2">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
+                  </svg>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Counselling CTA */}
+        <div className="mt-5 p-4 rounded-2xl text-center"
+          style={{ background: 'linear-gradient(135deg, #040B26, #07133B)' }}>
+          <p className="text-white text-xs font-bold mb-1">Need Help Choosing?</p>
+          <p className="text-white/50 text-[11px] mb-3">Talk to our expert counsellors — free!</p>
+          <a href="https://wa.me/918507700177" target="_blank" rel="noopener noreferrer"
+            className="block py-2 rounded-xl text-xs font-bold text-white transition-opacity hover:opacity-90"
+            style={{ background: '#25D366' }}>
+            💬 Free Counselling
+          </a>
+        </div>
+      </div>
+
+      {/* Right panel */}
+      <div className="flex-1 min-w-0">
+        {selectedCourse && (
+          <div className="mb-5 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
+              style={{ background: selectedCourse.bg }}>{selectedCourse.icon}</div>
+            <div>
+              <h2 className="font-bold text-xl" style={{ color: '#1043E9' }}>{selectedCourse.title}</h2>
+              <p className="text-sm" style={{ color: '#6B7280' }}>{selectedCourse.tagline}</p>
+            </div>
+          </div>
+        )}
+
+        {selectedBatches.length === 0 ? (
+          <div className="text-center py-16 rounded-2xl"
+            style={{ background: '#F2F3F8', border: '1.5px dashed #E5E9F2' }}>
+            <div className="text-4xl mb-3">🔜</div>
+            <p className="font-semibold" style={{ color: '#9CA3AF' }}>Batches coming soon</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-5">
+            {selectedBatches.map((batch) => (
+              <BatchCard key={batch.slug} batch={batch} />
+            ))}
+          </div>
+        )}
+
+        {/* View all link */}
+        <div className="mt-5 text-center">
+          <a href={`/courses?cat=${categoryKey}`}
+            className="inline-flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl border-2 transition-all"
+            style={{ color: '#0056D2', borderColor: '#0056D2' }}
+            onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = '#E7EEFF'; }}
+            onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; }}>
+            View All Batches →
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Main Component ────────────────────────────────────────────────────────
+export default function CourseTabsSection() {
+  const [activeTab, setActiveTab] = useState<CatKey>('offline');
+  const [courses, setCourses]     = useState<Course[]>(staticCourses);
+  const [batches, setBatches]     = useState<Batch[]>(staticBatches);
+
+  useEffect(() => {
+    fetch('/api/courses').then((r) => r.json()).then(setCourses).catch(() => {});
+    fetch('/api/batches').then((r) => r.json()).then(setBatches).catch(() => {});
+  }, []);
+
+  function getTabCount(key: CatKey) {
+    return courses.filter((c) => c.category === key).length;
+  }
+
+  // Mobile state
+  const mobileFiltered = courses.filter((c) => c.category === activeTab);
+  const [mobileSlug, setMobileSlug] = useState(mobileFiltered[0]?.slug ?? '');
+  useEffect(() => {
+    const first = courses.find((c) => c.category === activeTab);
+    if (first) setMobileSlug(first.slug);
+  }, [activeTab, courses]);
+  const mobileCourse  = courses.find((c) => c.slug === mobileSlug);
+  // ← limit to 3 batches on home page
+  const mobileBatches = getBatchesForCourse(mobileSlug, batches).slice(0, 3);
+
+  return (
+    <div>
+      {/* ── Tab Bar (same as courses page) ── */}
+      <div className="mb-6 rounded-xl overflow-hidden" style={{ background: 'white', border: '1px solid #E5E9F2', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
+        <div className="flex items-stretch overflow-x-auto scrollbar-none border-b-2" style={{ borderColor: '#E5E9F2' }}>
+          {tabs.map((tab) => {
+            const count    = getTabCount(tab.key);
+            const isActive = activeTab === tab.key;
+            return (
+              <button key={tab.key} onClick={() => setActiveTab(tab.key)}
+                className="flex items-center gap-1.5 md:gap-2 px-4 md:px-6 py-3.5 md:py-4 text-xs md:text-sm font-bold whitespace-nowrap transition-all flex-shrink-0 border-b-2 -mb-0.5"
+                style={isActive
+                  ? { color: '#0056D2', borderBottomColor: '#0056D2' }
+                  : { color: '#6B7280', borderBottomColor: 'transparent' }}
+                onMouseEnter={(e) => { if (!isActive) (e.currentTarget as HTMLElement).style.color = '#0056D2'; }}
+                onMouseLeave={(e) => { if (!isActive) (e.currentTarget as HTMLElement).style.color = '#6B7280'; }}
+              >
+                <span className="text-sm md:text-base">{tab.icon}</span>
+                <span className="hidden sm:inline">{tab.label}</span>
+                <span className="sm:hidden">{tab.label.split(' ')[0]}</span>
+                <span className="text-[9px] md:text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                  style={isActive
+                    ? { background: '#E7EEFF', color: '#0056D2' }
+                    : { background: '#F3F4F6', color: '#9CA3AF' }}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ── Desktop: two-panel ── */}
+      <div className="hidden md:block">
+        <CoursePanels categoryKey={activeTab} courses={courses} batches={batches} />
+      </div>
+
+      {/* ── Mobile: course chips + batch cards ── */}
+      <div className="md:hidden">
+        {/* Course chips */}
+        <div style={{ overflowX: 'auto', display: 'flex', gap: '10px', paddingBottom: '4px', marginBottom: '16px' }} className="scrollbar-none">
+          {mobileFiltered.map((course) => {
+            const isActive = course.slug === mobileSlug;
+            return (
+              <button key={course.slug} onClick={() => setMobileSlug(course.slug)}
+                style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 14px', borderRadius: '99px', border: `1.5px solid ${isActive ? '#0056D2' : '#E5E9F2'}`, background: isActive ? '#E7EEFF' : 'white', cursor: 'pointer' }}>
+                <span style={{ fontSize: '16px' }}>{course.icon}</span>
+                <span style={{ fontSize: '12px', fontWeight: 700, color: isActive ? '#0056D2' : '#07133B', whiteSpace: 'nowrap' }}>{course.title}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Selected course header */}
+        {mobileCourse && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px', padding: '12px', background: 'white', borderRadius: '14px', border: '1px solid #E5E9F2' }}>
+            <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: mobileCourse.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px', flexShrink: 0 }}>{mobileCourse.icon}</div>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '14px', color: '#07133B' }}>{mobileCourse.title}</div>
+              <div style={{ fontSize: '11px', color: '#6B7280' }}>{mobileCourse.tagline}</div>
+            </div>
+          </div>
+        )}
+
+        {/* Batch cards — max 3 */}
+        {mobileFiltered.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '48px 16px' }}>
+            <div style={{ fontSize: '48px', marginBottom: '12px' }}>📚</div>
+            <p style={{ fontWeight: 700, color: '#07133B' }}>Coming Soon</p>
+          </div>
+        ) : mobileBatches.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '32px 16px', background: '#F2F3F8', borderRadius: '16px', border: '1.5px dashed #E5E9F2' }}>
+            <div style={{ fontSize: '32px', marginBottom: '8px' }}>🔜</div>
+            <p style={{ fontWeight: 600, color: '#9CA3AF', fontSize: '13px' }}>Batches coming soon</p>
+          </div>
+        ) : (
+          <div>
+            {mobileBatches.map((batch) => <MobileBatchCard key={batch.slug} batch={batch} />)}
+          </div>
+        )}
+
+        {/* View all */}
+        <div style={{ marginTop: '4px' }}>
+          <a href={`/courses?cat=${activeTab}`}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '14px', borderRadius: '16px', fontWeight: 700, fontSize: '14px', background: '#E7EEFF', color: '#0056D2', border: '1.5px solid #B8D0FF', textDecoration: 'none' }}>
+            See All Batches →
+          </a>
+        </div>
+      </div>
     </div>
   );
 }
