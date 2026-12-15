@@ -2,7 +2,7 @@ import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import HeroSection from '@/components/HeroSection';
 import MentorsStrip from '@/components/MentorsStrip';
-import StatsSection from '@/components/StatsSection';
+import FacultyStrip from '@/components/FacultyStrip';
 import CourseTabsSection from '@/components/CourseTabsSection';
 import ExamsSection from '@/components/ExamsSection';
 import BlogsScrollSection from '@/components/BlogsScrollSection';
@@ -22,8 +22,8 @@ export default async function Home() {
       <Navbar />
       {/* 1. Attention */}
       <HeroSection content={homeContent.hero} />
-      {/* 2. Trust — headline numbers */}
-      <StatsSection stats={homeContent.stats} />
+      {/* 2. Trust — Faculty mentors strip */}
+      <FacultyStrip faculty={faculty} />
       {/* 3. Courses — which program fits me */}
       <section id="courses" style={{ background: '#F2F3F8' }} className="py-6 md:py-12 scroll-mt-16">
         <div className="max-w-7xl mx-auto">
