@@ -24,7 +24,13 @@ export default async function Admission() {
     <>
       <Navbar />
       <ManagedPageBanner pageKey="admission" />
-      <AdmissionPage content={homeContent.admission} batches={batches} courses={courses} categories={categories} />
+      <AdmissionPage
+        content={homeContent.admission}
+        homeTestimonials={homeContent.testimonials}
+        batches={batches}
+        courses={courses}
+        categories={categories}
+      />
       <Footer />
     </>
   );

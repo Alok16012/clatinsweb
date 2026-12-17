@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import type { Batch } from '@/data/batches';
 import type { Course } from '@/data/courses';
@@ -34,6 +34,10 @@ export default function AdmissionPlans({
 }) {
   const { phone } = useSiteSettings();
   const [activeCategory, setActiveCategory] = useState<string>('all');
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(true);
+  const [announcement, setAnnouncement] = useState('');
 
   const categoryMap = useMemo(() => {
     const map = new Map<string, CourseCategory>();
@@ -73,6 +77,39 @@ export default function AdmissionPlans({
     return courses.filter((c) => c.category === activeCategory);
   }, [courses, activeCategory]);
 
+  const updateScrollButtons = useCallback(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const { scrollLeft, scrollWidth, clientWidth } = track;
+    setCanPrev(scrollLeft > 4);
+    setCanNext(scrollLeft + clientWidth < scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    updateScrollButtons();
+    window.addEventListener('resize', updateScrollButtons);
+    return () => window.removeEventListener('resize', updateScrollButtons);
+  }, [updateScrollButtons, filteredCourses.length, activeCategory]);
+
+  const handleSelectCategory = (key: string) => {
+    setActiveCategory(key);
+    if (trackRef.current) {
+      trackRef.current.scrollTo({ left: 0, behavior: 'auto' });
+    }
+  };
+
+  const slideBy = (direction: -1 | 1) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const step = Math.max(300, Math.round(track.clientWidth * 0.7));
+    track.scrollBy({
+      left: direction * step,
+      behavior: prefersReduced ? 'auto' : 'smooth',
+    });
+    setAnnouncement(direction === 1 ? 'Showing next courses' : 'Showing previous courses');
+  };
+
   if (!courses.length) return null;
 
   return (
@@ -101,7 +138,7 @@ export default function AdmissionPlans({
           <div className="flex flex-wrap items-center justify-center gap-2 mb-8">
             <button
               type="button"
-              onClick={() => setActiveCategory('all')}
+              onClick={() => handleSelectCategory('all')}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs md:text-sm font-semibold transition cursor-pointer"
               style={
                 activeCategory === 'all'
@@ -128,7 +165,7 @@ export default function AdmissionPlans({
                 <button
                   key={cat.key}
                   type="button"
-                  onClick={() => setActiveCategory(cat.key)}
+                  onClick={() => handleSelectCategory(cat.key)}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs md:text-sm font-semibold transition cursor-pointer"
                   style={
                     isActive
@@ -153,9 +190,31 @@ export default function AdmissionPlans({
           </div>
         )}
 
-        {/* Courses Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 items-stretch">
-          {filteredCourses.map((course, idx) => {
+        {/* Courses Horizontal Slider */}
+        <div className="relative" aria-roledescription="carousel" aria-label="CLATians courses slider">
+          <button
+            type="button"
+            onClick={() => slideBy(-1)}
+            disabled={!canPrev}
+            aria-label="Previous courses"
+            className={`hidden sm:flex absolute -left-3 md:-left-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white border border-slate-200 items-center justify-center shadow-lg transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0056D2] ${
+              canPrev ? 'opacity-100 hover:scale-105 text-slate-800' : 'opacity-0 pointer-events-none'
+            }`}
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+
+          <div
+            ref={trackRef}
+            onScroll={updateScrollButtons}
+            role="group"
+            aria-label="Courses list"
+            tabIndex={0}
+            className="admission-courses-track flex items-stretch gap-5 overflow-x-auto pb-3 pt-1 px-0.5 scrollbar-none"
+          >
+            {filteredCourses.map((course, idx) => {
             const cat = categoryMap.get(course.category);
             const courseBatches = batchesByCourse.get(course.slug) ?? [];
             const pricedBatches = courseBatches
@@ -189,7 +248,14 @@ export default function AdmissionPlans({
             return (
               <div
                 key={course.slug}
-                className="relative flex flex-col rounded-[14px] bg-white overflow-hidden transition hover:-translate-y-1"
+                role="group"
+                aria-roledescription="slide"
+                aria-label={course.title}
+                className={`relative snap-start flex flex-col rounded-[14px] bg-white overflow-hidden transition hover:-translate-y-1 ${
+                  filteredCourses.length <= 3
+                    ? 'flex-shrink-0 w-[290px] sm:w-[310px] lg:flex-1 lg:w-auto lg:min-w-[290px]'
+                    : 'flex-shrink-0 w-[290px] sm:w-[310px]'
+                }`}
                 style={
                   isFeatured
                     ? { border: '2px solid #0056D2', boxShadow: '0 12px 28px rgba(36,88,206,0.22)' }
@@ -320,7 +386,34 @@ export default function AdmissionPlans({
               </div>
             );
           })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => slideBy(1)}
+            disabled={!canNext}
+            aria-label="Next courses"
+            className={`hidden sm:flex absolute -right-3 md:-right-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white border border-slate-200 items-center justify-center shadow-lg transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0056D2] ${
+              canNext ? 'opacity-100 hover:scale-105 text-slate-800' : 'opacity-0 pointer-events-none'
+            }`}
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+
+          <p className="sr-only" role="status" aria-live="polite">
+            {announcement}
+          </p>
         </div>
+
+        <style jsx>{`
+          .admission-courses-track {
+            scroll-snap-type: x proximity;
+            overscroll-behavior-x: contain;
+            touch-action: manipulation;
+          }
+        `}</style>
 
         {/* Assurance strip */}
         <div

@@ -1,10 +1,16 @@
 'use client';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import AdmissionPlans from '@/components/AdmissionPlans';
+import TestimonialsSection from '@/components/TestimonialsSection';
 import type { Batch } from '@/data/batches';
 import type { Course } from '@/data/courses';
 import type { CourseCategory } from '@/data/courseCategories';
-import { defaultHomeContent, type AdmissionContent, type AdmissionTestimonial } from '@/data/homeContent';
+import {
+  defaultHomeContent,
+  type AdmissionContent,
+  type AdmissionTestimonial,
+  type HomeTestimonialsContent,
+} from '@/data/homeContent';
 
 /* ─── useReveal hook ────────────────────────────────── */
 function useReveal(threshold = 0.12) {
@@ -271,11 +277,13 @@ function EnrollmentToast({ enrollments }: { enrollments: AdmissionContent['enrol
 /* ─── Main Component ─────────────────────────────────── */
 export default function AdmissionPage({
   content = defaultHomeContent.admission,
+  homeTestimonials = defaultHomeContent.testimonials,
   batches = [],
   courses = [],
   categories = [],
 }: {
   content?: AdmissionContent;
+  homeTestimonials?: HomeTestimonialsContent;
   batches?: Batch[];
   courses?: Course[];
   categories?: CourseCategory[];
@@ -500,40 +508,8 @@ export default function AdmissionPage({
       {/* ── CSAT 2026 SCHOLARSHIP TEST ── */}
       {content.scholarship.enabled && <CsatSection scholarship={content.scholarship} />}
 
-      {/* ── TESTIMONIALS ── */}
-      <section style={{ background: 'white', padding: '72px 0' }}>
-        <div className="max-w-7xl mx-auto px-4 md:px-10">
-          <div
-            ref={testimonialsReveal.ref}
-            style={{
-              opacity: testimonialsReveal.visible ? 1 : 0,
-              transform: testimonialsReveal.visible ? 'translateY(0)' : 'translateY(30px)',
-              transition: 'opacity 0.6s ease, transform 0.6s ease',
-            }}
-          >
-            <div style={{ textAlign: 'center', marginBottom: '48px' }}>
-              <span style={{
-                background: '#E7EEFF', color: '#0056D2', fontSize: '12px', fontWeight: 700,
-                padding: '6px 14px', borderRadius: '99px', display: 'inline-block', marginBottom: '12px',
-              }}>
-                {content.testimonialsSection.eyebrow}
-              </span>
-              <h2 style={{ color: '#1043E9', fontWeight: 700, fontSize: 'clamp(24px, 3vw, 36px)', marginBottom: '10px' }}>
-                {content.testimonialsSection.title}
-              </h2>
-              <p style={{ color: '#6B7280', fontSize: '15px' }}>
-                {content.testimonialsSection.subtitle}
-              </p>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
-              {content.testimonialsSection.testimonials.map((t) => (
-                <TestimonialCard key={t.name} t={t} />
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* ── TESTIMONIALS (connected to Home page testimonials) ── */}
+      <TestimonialsSection content={homeTestimonials} />
 
       {/* ── HOW TO APPLY ── */}
       <section style={{ background: 'white' }} className="py-10 md:py-[72px]">

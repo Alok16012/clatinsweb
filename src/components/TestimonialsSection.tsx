@@ -1,33 +1,15 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { defaultHomeContent, type HomeTestimonial, type HomeTestimonialsContent } from '@/data/homeContent';
-
-function useReveal(threshold = 0.1) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      ([e]) => {
-        if (e.isIntersecting) {
-          setVisible(true);
-          obs.disconnect();
-        }
-      },
-      { threshold }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [threshold]);
-  return { ref, visible };
-}
 
 function TestiCard({ t }: { t: HomeTestimonial }) {
   return (
     <article
-      className="testi-card flex flex-col justify-between flex-shrink-0 bg-white relative overflow-hidden"
+      role="group"
+      aria-roledescription="slide"
+      aria-label={`${t.name} — ${t.rank}`}
+      className="testi-card snap-start flex flex-col justify-between flex-shrink-0 bg-white relative overflow-hidden"
       style={{
         ['--accent' as string]: t.color,
       }}
@@ -91,47 +73,6 @@ function TestiCard({ t }: { t: HomeTestimonial }) {
   );
 }
 
-function buildFilledHalf(cards: HomeTestimonial[], minItems = 6): HomeTestimonial[] {
-  if (cards.length === 0) return [];
-  const out: HomeTestimonial[] = [];
-  while (out.length < minItems) {
-    out.push(...cards);
-  }
-  return out;
-}
-
-function MarqueeRow({
-  cards,
-  reverse,
-  paused,
-  duration = 36,
-}: {
-  cards: HomeTestimonial[];
-  reverse?: boolean;
-  paused: boolean;
-  duration?: number;
-}) {
-  const half = buildFilledHalf(cards, 6);
-  const trackItems = [...half, ...half];
-
-  return (
-    <div className="testi-marquee-wrap relative overflow-hidden py-1.5">
-      <div
-        className={`testi-marquee-track flex gap-4 ${reverse ? 'is-reverse' : ''}`}
-        style={{
-          width: 'max-content',
-          animationDuration: `${duration}s`,
-          animationPlayState: paused ? 'paused' : 'running',
-        }}
-      >
-        {trackItems.map((t, i) => (
-          <TestiCard key={`${t.name}-${i}`} t={t} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export default function TestimonialsSection({
   content = defaultHomeContent.testimonials,
 }: {
@@ -140,29 +81,70 @@ export default function TestimonialsSection({
   const testimonials = content.testimonials?.length
     ? content.testimonials
     : defaultHomeContent.testimonials.testimonials;
-  const mid = Math.ceil(testimonials.length / 2);
-  const row1 = testimonials.slice(0, mid);
-  const row2 = testimonials.slice(mid);
   const badges = content.badges?.length ? content.badges : defaultHomeContent.testimonials.badges;
   const statsBar = content.statsBar?.length ? content.statsBar : defaultHomeContent.testimonials.statsBar;
 
-  const { ref, visible } = useReveal(0.1);
+  const trackRef = useRef<HTMLDivElement | null>(null);
   const [userPaused, setUserPaused] = useState(false);
+  const [hoverPaused, setHoverPaused] = useState(false);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(true);
+  const [announcement, setAnnouncement] = useState('');
+
+  const updateScrollButtons = useCallback(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const { scrollLeft, scrollWidth, clientWidth } = track;
+    setCanPrev(scrollLeft > 4);
+    setCanNext(scrollLeft + clientWidth < scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    updateScrollButtons();
+    window.addEventListener('resize', updateScrollButtons);
+    return () => window.removeEventListener('resize', updateScrollButtons);
+  }, [updateScrollButtons, testimonials.length]);
+
+  const slideBy = useCallback((direction: -1 | 1, loop = false) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const behavior: ScrollBehavior = prefersReduced ? 'auto' : 'smooth';
+    const step = Math.max(300, Math.round(track.clientWidth * 0.7));
+
+    if (loop && direction === 1 && track.scrollLeft + track.clientWidth >= track.scrollWidth - 8) {
+      track.scrollTo({ left: 0, behavior });
+      return;
+    }
+
+    track.scrollBy({ left: direction * step, behavior });
+    if (!loop) {
+      setAnnouncement(direction === 1 ? 'Showing next testimonials' : 'Showing previous testimonials');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (userPaused || hoverPaused) return;
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+
+    const timer = window.setInterval(() => {
+      slideBy(1, true);
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [userPaused, hoverPaused, slideBy]);
 
   return (
     <>
       <style>{`
-        @keyframes testiMarquee {
-          from { transform: translateX(0); }
-          to { transform: translateX(-50%); }
-        }
-        @keyframes testiMarqueeRev {
-          from { transform: translateX(-50%); }
-          to { transform: translateX(0); }
+        .testi-slider-track {
+          scroll-snap-type: x proximity;
+          overscroll-behavior-x: contain;
+          touch-action: manipulation;
         }
         .testi-card {
           width: 286px;
-          min-height: 232px;
+          min-height: 236px;
           border-radius: 18px;
           padding: 20px;
           border: 1.5px solid rgba(255, 255, 255, 0.9);
@@ -179,36 +161,10 @@ export default function TestimonialsSection({
           border-color: var(--accent, #FFC531);
           box-shadow: 0 14px 34px rgba(3, 10, 36, 0.34);
         }
-        .testi-marquee-track {
-          will-change: transform;
-        }
-        @media (prefers-reduced-motion: no-preference) {
-          .testi-marquee-track {
-            animation-name: testiMarquee;
-            animation-timing-function: linear;
-            animation-iteration-count: infinite;
-          }
-          .testi-marquee-track.is-reverse {
-            animation-name: testiMarqueeRev;
-          }
-          .testi-marquee-wrap:hover .testi-marquee-track,
-          .testi-marquee-wrap:focus-within .testi-marquee-track {
-            animation-play-state: paused !important;
-          }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .testi-marquee-wrap {
-            overflow-x: auto;
-            padding-left: 16px;
-            padding-right: 16px;
-          }
-          .testi-marquee-track {
-            animation: none !important;
-          }
-        }
       `}</style>
 
       <section
+        aria-roledescription="carousel"
         aria-label="Student testimonials"
         className="relative overflow-hidden py-12 md:py-16"
         style={{ background: 'linear-gradient(135deg, #07133B 0%, #0B2A80 100%)' }}
@@ -221,15 +177,7 @@ export default function TestimonialsSection({
         />
 
         {/* Header */}
-        <div
-          ref={ref}
-          className="relative max-w-7xl mx-auto px-4 md:px-10 text-center mb-8 md:mb-10"
-          style={{
-            opacity: visible ? 1 : 0,
-            transform: visible ? 'none' : 'translateY(18px)',
-            transition: 'opacity 0.6s ease, transform 0.6s ease',
-          }}
-        >
+        <div className="relative max-w-7xl mx-auto px-4 md:px-10 text-center mb-8 md:mb-10">
           <div
             className="inline-flex items-center gap-2 mb-3 px-3.5 py-1.5 rounded-full"
             style={{
@@ -268,16 +216,13 @@ export default function TestimonialsSection({
 
           {/* Rank badges + Pause/Play control */}
           <div className="flex flex-wrap items-center justify-center gap-2.5">
-            {badges.map((b, i) => (
+            {badges.map((b) => (
               <div
                 key={b.label}
                 className="flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold shadow-sm"
                 style={{
                   background: b.bg,
                   color: b.color,
-                  opacity: visible ? 1 : 0,
-                  transform: visible ? 'none' : 'translateY(10px)',
-                  transition: `opacity 0.5s ease ${0.15 + i * 0.07}s, transform 0.5s ease ${0.15 + i * 0.07}s`,
                 }}
               >
                 <span>{b.icon}</span>
@@ -290,7 +235,7 @@ export default function TestimonialsSection({
             <button
               type="button"
               onClick={() => setUserPaused((p) => !p)}
-              aria-label={userPaused ? 'Resume testimonials scroll' : 'Pause testimonials scroll'}
+              aria-label={userPaused ? 'Resume testimonials auto-slide' : 'Pause testimonials auto-slide'}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold text-white/90 hover:text-white transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFC531]"
               style={{
                 background: 'rgba(255,255,255,0.1)',
@@ -316,26 +261,66 @@ export default function TestimonialsSection({
           </div>
         </div>
 
-        {/* Desktop: two full-bleed marquee rows with matching dark edge fades */}
-        <div className="relative hidden md:flex flex-col gap-4">
+        {/* Interactive Horizontal Slider */}
+        <div
+          className="relative max-w-7xl mx-auto px-4 md:px-10"
+          onMouseEnter={() => setHoverPaused(true)}
+          onMouseLeave={() => setHoverPaused(false)}
+          onFocusCapture={() => setHoverPaused(true)}
+          onBlurCapture={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+              setHoverPaused(false);
+            }
+          }}
+        >
+          {/* Left Arrow */}
+          <button
+            type="button"
+            onClick={() => slideBy(-1)}
+            disabled={!canPrev}
+            aria-label="Previous testimonials"
+            className={`hidden sm:flex absolute left-1 md:left-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white text-[#07133B] items-center justify-center shadow-lg transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFC531] ${
+              canPrev ? 'opacity-95 hover:scale-105' : 'opacity-0 pointer-events-none'
+            }`}
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+
+          {/* Scroll-snap Track */}
           <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 w-16 z-10"
-            style={{ background: 'linear-gradient(to right, #07133B, transparent)' }}
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 w-16 z-10"
-            style={{ background: 'linear-gradient(to left, #0B2A80, transparent)' }}
-          />
-          <MarqueeRow cards={row1} paused={userPaused} duration={38} />
-          <MarqueeRow cards={row2.length ? row2 : row1} reverse paused={userPaused} duration={42} />
+            ref={trackRef}
+            onScroll={updateScrollButtons}
+            role="group"
+            aria-label="Student testimonials slider"
+            tabIndex={0}
+            className="testi-slider-track flex items-stretch gap-4 overflow-x-auto pb-2 pt-1 scrollbar-none"
+          >
+            {testimonials.map((t, i) => (
+              <TestiCard key={`${t.name}-${i}`} t={t} />
+            ))}
+          </div>
+
+          {/* Right Arrow */}
+          <button
+            type="button"
+            onClick={() => slideBy(1)}
+            disabled={!canNext}
+            aria-label="Next testimonials"
+            className={`hidden sm:flex absolute right-1 md:right-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white text-[#07133B] items-center justify-center shadow-lg transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFC531] ${
+              canNext ? 'opacity-95 hover:scale-105' : 'opacity-0 pointer-events-none'
+            }`}
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
         </div>
 
-        {/* Mobile: single smooth marquee row */}
-        <div className="relative md:hidden">
-          <MarqueeRow cards={testimonials} paused={userPaused} duration={44} />
-        </div>
+        <p className="sr-only" role="status" aria-live="polite">
+          {announcement}
+        </p>
 
         {/* Bottom Stats Bar */}
         <div className="max-w-5xl mx-auto px-4 md:px-10 mt-9">
