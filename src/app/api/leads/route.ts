@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin, LEAD_COLUMNS, LEAD_COLUMNS_BASE } from '@/lib/supabase';
+import { supabaseAdmin, isSupabaseConfigured, LEAD_COLUMNS, LEAD_COLUMNS_BASE } from '@/lib/supabase';
+import { isAuthenticatedRequest } from '@/lib/auth';
+import { insertRow } from '@/lib/crmStore';
 
 export async function POST(req: NextRequest) {
   try {
@@ -20,6 +22,12 @@ export async function POST(req: NextRequest) {
       source: source || 'contact',
     };
 
+    // Local dev without Supabase: keep leads in a JSON file so the CRM works.
+    if (!isSupabaseConfigured()) {
+      const lead = await insertRow('leads', { ...row, status: 'new', notes: '', follow_up: '', city: '' });
+      return NextResponse.json({ success: true, lead }, { status: 201 });
+    }
+
     // Try inserting with source; if column doesn't exist yet, retry without it.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let result: { data: any; error: any } = await supabaseAdmin().from('leads').insert(row).select(LEAD_COLUMNS).single();
@@ -37,7 +45,9 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function GET() {
+// Lead list is private — admin only.
+export async function GET(req: NextRequest) {
+  if (!isAuthenticatedRequest(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let result: { data: any; error: any } = await supabaseAdmin()

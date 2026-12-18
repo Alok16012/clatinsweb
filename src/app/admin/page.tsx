@@ -1,119 +1,139 @@
-export const dynamic = "force-dynamic";
+export const dynamic = 'force-dynamic';
 import Link from 'next/link';
-import { isAuthenticated } from '@/lib/auth';
 import { redirect } from 'next/navigation';
-import { getCourses, getBatches, getBlogs, getFaculty, getExams } from '@/lib/getData';
+import { isAuthenticated } from '@/lib/auth';
+import { getBatches, getBlogs, getCourses, getExams, getFaculty } from '@/lib/getData';
+import { loadCrm } from '@/lib/adminData';
+import { fmtDate, inr, LEAD_STATUSES, statusMeta, todayISO } from '@/lib/crm';
+import { Badge, DbNotice, Panel, StatCard } from '@/components/admin/AdminUI';
 
 export default async function AdminDashboard() {
   if (!(await isAuthenticated())) redirect('/admin/login');
 
-  const courses = await getCourses();
-  const batches = await getBatches();
-  const exams = await getExams();
-  const faculty = await getFaculty();
-  const blogs = await getBlogs();
+  const [courses, batches, exams, faculty, blogs, crm] = await Promise.all([
+    getCourses(), getBatches(), getExams(), getFaculty(), getBlogs(), loadCrm('leads', 'students', 'invoices'),
+  ]);
+  const { leads, students, invoices, warning } = crm;
 
-  const stats = [
-    { label: 'Home', value: 1, icon: '🏠', href: '/admin/home', color: '#08BD80' },
-    { label: 'Admission', value: 1, icon: '🎓', href: '/admin/admission', color: '#08BD80' },
-    { label: 'Footer', value: 1, icon: '🧭', href: '/admin/footer', color: '#0D1837' },
-    { label: 'Courses', value: courses.length, icon: '📚', href: '/admin/courses', color: '#08BD80' },
-    { label: 'Batches', value: batches.length, icon: '📅', href: '/admin/batches', color: '#6366f1' },
-    { label: 'Exams', value: exams.length, icon: '🏛️', href: '/admin/exams', color: '#f59e0b' },
-    { label: 'Faculty', value: faculty.length, icon: '👨‍🏫', href: '/admin/faculty', color: '#ec4899' },
-    { label: 'Blogs', value: blogs.length, icon: '✍️', href: '/admin/blogs', color: '#14b8a6' },
-  ];
+  const today = todayISO();
+  const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
+  const newLeads = leads.filter((l) => l.status === 'new').length;
+  const leadsThisWeek = leads.filter((l) => l.created_at >= weekAgo).length;
+  const followUps = leads.filter((l) => l.follow_up && l.follow_up <= today && !['converted', 'lost'].includes(l.status));
+  const live = invoices.filter((i) => i.status !== 'cancelled');
+  const billed = live.reduce((s, i) => s + i.total, 0);
+  const collected = live.reduce((s, i) => s + i.paid, 0);
+  const activeStudents = students.filter((s) => s.status === 'active').length;
 
-  const quickLinks = [
-    { label: 'Edit Home Page', href: '/admin/home', icon: '🏠', desc: 'Update homepage sections' },
-    { label: 'Edit Admission Page', href: '/admin/admission', icon: '🎓', desc: 'Update admission page sections' },
-    { label: 'Edit Footer & Navbar', href: '/admin/footer', icon: '🧭', desc: 'Update global website links' },
-    { label: 'New Course', href: '/admin/courses/new', icon: '📚', desc: 'Add a new course program' },
-    { label: 'New Batch', href: '/admin/batches/new', icon: '📅', desc: 'Create a new batch' },
-    { label: 'New Exam', href: '/admin/exams/new', icon: '🏛️', desc: 'Add exam information' },
-    { label: 'New Faculty', href: '/admin/faculty/new', icon: '👨‍🏫', desc: 'Add faculty member' },
-    { label: 'New Blog', href: '/admin/blogs/new', icon: '✍️', desc: 'Write a blog post' },
-    { label: 'Upload Media', href: '/admin/media', icon: '🖼️', desc: 'Upload images & files' },
-  ];
+  const modules = [
+    {
+      key: 'cms', href: '/admin/cms', icon: '🌐', title: 'CMS', subtitle: 'Content Management',
+      desc: 'Website pages, photos, blogs, exams & faculty.',
+      grad: 'linear-gradient(135deg,#0047B3,#0056D2 60%,#3FA9F5)',
+      stats: [['Blogs', blogs.length], ['Exams', exams.length], ['Faculty', faculty.length]],
+      links: [['Home page', '/admin/home'], ['Blogs', '/admin/blogs'], ['Photos', '/admin/media']],
+    },
+    {
+      key: 'lms', href: '/admin/lms', icon: '📚', title: 'LMS', subtitle: 'Learning Management',
+      desc: 'Courses, batches and enrolled students.',
+      grad: 'linear-gradient(135deg,#4C1D95,#6D28D9 60%,#A78BFA)',
+      stats: [['Courses', courses.length], ['Batches', batches.length], ['Students', activeStudents]],
+      links: [['Courses', '/admin/courses'], ['Batches', '/admin/batches'], ['Students', '/admin/lms/students']],
+    },
+    {
+      key: 'crm', href: '/admin/crm', icon: '💼', title: 'CRM', subtitle: 'Leads, Invoices & Payments',
+      desc: 'Online + offline leads, follow-ups, invoices and fee collection.',
+      grad: 'linear-gradient(135deg,#065F46,#0F7A4E 60%,#34D399)',
+      stats: [['New leads', newLeads], ['Invoices', live.length], ['Due', inr(billed - collected)]],
+      links: [['Leads', '/admin/leads'], ['New invoice', '/admin/crm/invoices/new'], ['Invoices', '/admin/crm/invoices']],
+    },
+  ] as const;
 
   return (
-    <div>
-      <div className="mb-8">
-        <h1 className="text-2xl font-black text-gray-900">Welcome back 👋</h1>
-        <p className="text-gray-500 mt-1">Manage all CLATians website content from here.</p>
+    <div className="max-w-7xl">
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold" style={{ color: '#07133B' }}>Welcome back 👋</h1>
+        <p className="text-sm text-gray-500 mt-1">Run the CLATians website, classes and admissions from one place.</p>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
-        {stats.map((s) => (
-          <Link
-            key={s.label}
-            href={s.href}
-            className="bg-white rounded-2xl p-5 border border-gray-100 hover:shadow-md transition-shadow group"
-          >
-            <div className="flex items-start justify-between mb-3">
-              <span className="text-2xl">{s.icon}</span>
-              <svg className="w-4 h-4 text-gray-300 group-hover:text-gray-500 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-              </svg>
+      <DbNotice message={warning} />
+
+      {/* Three modules */}
+      <div className="grid md:grid-cols-3 gap-5 mb-8">
+        {modules.map((m) => (
+          <div key={m.key} className="rounded-2xl overflow-hidden bg-white border border-gray-100 flex flex-col" style={{ boxShadow: '0 2px 8px rgba(99,99,99,0.12)' }}>
+            <Link href={m.href} className="relative block p-5 text-white overflow-hidden" style={{ background: m.grad }}>
+              <span className="absolute -right-8 -bottom-12 w-36 h-36 rounded-full" style={{ background: 'rgba(255,255,255,0.1)' }} />
+              <div className="relative flex items-center gap-3">
+                <span className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl" style={{ background: 'rgba(255,255,255,0.18)' }}>{m.icon}</span>
+                <div>
+                  <div className="text-xl font-bold leading-tight">{m.title}</div>
+                  <div className="text-xs" style={{ color: 'rgba(255,255,255,0.85)' }}>{m.subtitle}</div>
+                </div>
+              </div>
+              <p className="relative mt-3 text-[13px]" style={{ color: 'rgba(255,255,255,0.9)' }}>{m.desc}</p>
+            </Link>
+            <div className="grid grid-cols-3 divide-x divide-gray-100 border-b border-gray-100">
+              {m.stats.map(([label, value]) => (
+                <div key={label} className="px-3 py-3 text-center">
+                  <div className="text-lg font-bold text-gray-900">{value}</div>
+                  <div className="text-[11px] text-gray-500">{label}</div>
+                </div>
+              ))}
             </div>
-            <div className="text-3xl font-black" style={{ color: s.color }}>{s.value}</div>
-            <div className="text-sm text-gray-500 mt-0.5">{s.label}</div>
-          </Link>
+            <div className="p-4 flex flex-wrap gap-2 mt-auto">
+              {m.links.map(([label, href]) => (
+                <Link key={href} href={href} className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#F2F3F8] text-gray-700 hover:bg-[#E7EEFF] hover:text-[#0056D2]">{label}</Link>
+              ))}
+              <Link href={m.href} className="text-xs font-semibold px-3 py-1.5 rounded-lg text-[#0056D2] ml-auto hover:underline">Open {m.title} →</Link>
+            </div>
+          </div>
         ))}
       </div>
 
-      {/* Quick Actions */}
-      <div className="mb-8">
-        <h2 className="text-lg font-black text-gray-900 mb-4">Quick Actions</h2>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          {quickLinks.map((q) => (
-            <Link
-              key={q.href}
-              href={q.href}
-              className="bg-white rounded-2xl p-5 border border-gray-100 hover:border-green-200 hover:shadow-md transition-all group"
-            >
-              <span className="text-3xl mb-3 block">{q.icon}</span>
-              <div className="font-bold text-gray-900 text-sm group-hover:text-green-700 transition-colors">{q.label}</div>
-              <div className="text-xs text-gray-400 mt-0.5">{q.desc}</div>
-            </Link>
-          ))}
-        </div>
+      {/* KPIs */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <StatCard label="Leads this week" value={leadsThisWeek} hint={`${leads.length} total`} href="/admin/leads" />
+        <StatCard label="Follow-ups due" value={followUps.length} hint="Today or overdue" href="/admin/leads?view=followups" tone={followUps.length ? '#B42318' : '#0056D2'} />
+        <StatCard label="Fees collected" value={inr(collected)} hint={`of ${inr(billed)} billed`} href="/admin/crm/invoices" tone="#0F7A4E" />
+        <StatCard label="Active students" value={activeStudents} hint={`${students.length} enrolled in total`} href="/admin/lms/students" tone="#6D28D9" />
       </div>
 
-      {/* Recent Batches */}
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-        <div className="px-6 py-4 border-b border-gray-50 flex items-center justify-between">
-          <h2 className="font-black text-gray-900">Recent Batches</h2>
-          <Link href="/admin/batches" className="text-sm font-semibold" style={{ color: '#08BD80' }}>View all →</Link>
-        </div>
-        <div className="divide-y divide-gray-50">
-          {batches.slice(0, 5).map((b) => {
-            const pct = Math.round((b.filled / b.seats) * 100);
-            return (
-              <div key={b.slug} className="px-6 py-4 flex items-center gap-4">
-                <div className="flex-1 min-w-0">
-                  <div className="font-semibold text-sm text-gray-900 truncate">{b.name}</div>
-                  <div className="text-xs text-gray-400">{b.startDate} · {b.mode}</div>
-                </div>
-                <div className="text-right flex-shrink-0">
-                  <div className="text-sm font-bold" style={{ color: '#08BD80' }}>{b.fee}</div>
-                  <div className="text-xs text-gray-400">{b.filled}/{b.seats} seats</div>
-                </div>
-                <div className="w-16 hidden md:block">
-                  <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                    <div className="h-full rounded-full" style={{ width: `${pct}%`, background: pct > 80 ? '#ef4444' : '#08BD80' }} />
+      <div className="grid lg:grid-cols-2 gap-5">
+        <Panel title="Latest leads" action={<Link href="/admin/leads" className="text-sm font-semibold text-[#0056D2]">View all →</Link>}>
+          {leads.length === 0 ? <p className="px-5 py-8 text-sm text-gray-500 text-center">No leads yet.</p> : (
+            <div className="divide-y divide-gray-50">
+              {leads.slice(0, 6).map((l) => {
+                const st = statusMeta(LEAD_STATUSES, l.status);
+                return (
+                  <Link key={l.id} href={`/admin/leads?lead=${l.id}`} className="px-5 py-3 flex items-center gap-3 hover:bg-gray-50">
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-semibold text-gray-900 truncate">{l.name}</div>
+                      <div className="text-xs text-gray-500 truncate">{l.program || l.exam || l.source} · {fmtDate(l.created_at)}</div>
+                    </div>
+                    <Badge {...st} />
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </Panel>
+
+        <Panel title="Follow-ups due" action={<Link href="/admin/leads?view=followups" className="text-sm font-semibold text-[#0056D2]">Open →</Link>}>
+          {followUps.length === 0 ? <p className="px-5 py-8 text-sm text-gray-500 text-center">Nothing due. 🎉</p> : (
+            <div className="divide-y divide-gray-50">
+              {followUps.slice(0, 6).map((l) => (
+                <Link key={l.id} href={`/admin/leads?lead=${l.id}`} className="px-5 py-3 flex items-center gap-3 hover:bg-gray-50">
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-semibold text-gray-900 truncate">{l.name} · {l.phone}</div>
+                    <div className="text-xs text-gray-500 truncate">{l.notes || l.program || '—'}</div>
                   </div>
-                </div>
-                <Link href={`/admin/batches/${b.slug}`}
-                  className="text-xs font-semibold px-3 py-1.5 rounded-lg"
-                  style={{ background: '#E6FAF4', color: '#08BD80' }}>
-                  Edit
+                  <span className="text-xs font-semibold" style={{ color: l.follow_up < today ? '#B42318' : '#A1450F' }}>{fmtDate(l.follow_up)}</span>
                 </Link>
-              </div>
-            );
-          })}
-        </div>
+              ))}
+            </div>
+          )}
+        </Panel>
       </div>
     </div>
   );

@@ -11,7 +11,7 @@ create table if not exists courses (
   title text not null default '',
   category text not null default 'offline',
   icon text default '📚',
-  color text default '#08BD80',
+  color text default '#0056D2',
   bg text default '#E6FAF4',
   tagline text default '',
   overview text default '',
@@ -47,7 +47,7 @@ create table if not exists batches (
   original_fee text,
   emi text default '',
   offer text,
-  color text default '#08BD80',
+  color text default '#0056D2',
   bg text default '#e8eeff',
   status text default 'upcoming',
   language text default 'Hinglish',
@@ -58,11 +58,72 @@ create table if not exists batches (
   syllabus jsonb default '[]',
   description text default '',
   created_at timestamptz default now()
-);`;
+);
+
+-- CRM + LMS tables for the CLATians admin.
+-- Run once in Supabase: Dashboard → SQL Editor → New query → paste → Run.
+-- Safe to re-run (IF NOT EXISTS everywhere).
+
+-- ── CRM: lead pipeline fields ────────────────────────────────────────────────
+alter table public.leads add column if not exists source text not null default 'contact';
+alter table public.leads add column if not exists status text not null default 'new';
+alter table public.leads add column if not exists notes text not null default '';
+alter table public.leads add column if not exists follow_up text not null default '';
+alter table public.leads add column if not exists city text not null default '';
+alter table public.leads add column if not exists updated_at timestamptz not null default now();
+
+-- ── LMS: enrolled students ───────────────────────────────────────────────────
+create table if not exists public.students (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  name text not null,
+  phone text not null default '',
+  email text not null default '',
+  guardian_name text not null default '',
+  guardian_phone text not null default '',
+  city text not null default '',
+  current_class text not null default '',
+  course_slug text not null default '',
+  batch_slug text not null default '',
+  batch_name text not null default '',
+  fee_total numeric not null default 0,
+  joined_on text not null default '',
+  status text not null default 'active',
+  lead_id bigint,
+  notes text not null default ''
+);
+
+-- ── CRM: invoices with offline/online payments ───────────────────────────────
+create table if not exists public.invoices (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  number text not null unique,
+  date text not null default '',
+  due_date text not null default '',
+  student_id bigint,
+  bill_name text not null default '',
+  bill_phone text not null default '',
+  bill_email text not null default '',
+  bill_address text not null default '',
+  items jsonb not null default '[]',
+  discount numeric not null default 0,
+  tax_percent numeric not null default 0,
+  total numeric not null default 0,
+  paid numeric not null default 0,
+  status text not null default 'unpaid',
+  payments jsonb not null default '[]',
+  notes text not null default ''
+);
+
+alter table public.students enable row level security;
+alter table public.invoices enable row level security;
+`;
 
 interface Status {
   supabase: boolean;
-  tables: { blogs: boolean; courses: boolean; batches: boolean; blog_categories: boolean };
+  tables: Record<string, boolean>;
 }
 
 export default function SetupClient() {
@@ -91,7 +152,7 @@ export default function SetupClient() {
     });
   }
 
-  const allGood = status?.supabase && status.tables.courses && status.tables.batches;
+  const allGood = Boolean(status?.supabase && Object.values(status.tables).every(Boolean));
 
   return (
     <div className="max-w-3xl">
@@ -144,7 +205,7 @@ export default function SetupClient() {
 
         {allGood && (
           <div className="mt-4 bg-green-50 text-green-700 text-sm px-4 py-3 rounded-xl border border-green-200 font-semibold">
-            ✅ All tables ready — courses and batches will save to Supabase!
+            ✅ All tables ready — CMS, LMS and CRM data will save to Supabase!
           </div>
         )}
       </div>
@@ -162,7 +223,7 @@ export default function SetupClient() {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="font-semibold underline"
-                  style={{ color: '#08BD80' }}
+                  style={{ color: '#0056D2' }}
                 >
                   Supabase SQL Editor ↗
                 </a>
@@ -172,7 +233,7 @@ export default function SetupClient() {
             <button
               onClick={copySQL}
               className="flex-shrink-0 px-4 py-2 rounded-xl text-sm font-bold text-white transition-all"
-              style={{ background: copied ? '#16a34a' : '#08BD80' }}
+              style={{ background: copied ? '#16a34a' : '#0056D2' }}
             >
               {copied ? '✓ Copied!' : '📋 Copy SQL'}
             </button>

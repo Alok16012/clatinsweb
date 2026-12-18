@@ -50,3 +50,8 @@ next-env.d.ts
 # but keep the app favicon/icon assets
 !src/app/icon.png
 !src/app/apple-icon.png
+
+# Local-only CRM/LMS data (dev without Supabase)
+src/data/db/leads.json
+src/data/db/students.json
+src/data/db/invoices.json

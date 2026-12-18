@@ -15,6 +15,15 @@ async function tableExists(table: string): Promise<boolean> {
   }
 }
 
+async function columnExists(table: string, column: string): Promise<boolean> {
+  try {
+    const { error } = await supabaseAdmin().from(table).select(column).limit(1);
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
 export async function GET(req: NextRequest) {
   if (!isAuthenticatedRequest(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -22,15 +31,18 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ supabase: false, tables: {} });
   }
 
-  const [blogs, courses, batches, categories] = await Promise.all([
+  const [blogs, courses, batches, categories, students, invoices, leadStatus] = await Promise.all([
     tableExists('blogs'),
     tableExists('courses'),
     tableExists('batches'),
     tableExists('blog_categories'),
+    tableExists('students'),
+    tableExists('invoices'),
+    columnExists('leads', 'status'),
   ]);
 
   return NextResponse.json({
     supabase: true,
-    tables: { blogs, courses, batches, blog_categories: categories },
+    tables: { blogs, courses, batches, blog_categories: categories, students, invoices, lead_pipeline: leadStatus },
   });
 }

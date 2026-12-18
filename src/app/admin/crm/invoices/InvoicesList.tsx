@@ -1,0 +1,82 @@
+'use client';
+import { useState } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { fmtDate, inr, INVOICE_STATUSES, statusMeta, todayISO, type Invoice } from '@/lib/crm';
+import { Badge, inputCls } from '@/components/admin/AdminUI';
+
+const TABS = [
+  { value: 'all', label: 'All' },
+  { value: 'due', label: 'Due (unpaid + partial)' },
+  { value: 'paid', label: 'Paid' },
+  { value: 'cancelled', label: 'Cancelled' },
+];
+
+export default function InvoicesList({ invoices }: { invoices: Invoice[] }) {
+  const params = useSearchParams();
+  const [tab, setTab] = useState(params.get('status') || 'all');
+  const [q, setQ] = useState('');
+  const today = todayISO();
+
+  const shown = invoices.filter((i) => {
+    if (tab === 'due' && !['unpaid', 'partial'].includes(i.status)) return false;
+    if (tab === 'paid' && i.status !== 'paid') return false;
+    if (tab === 'cancelled' && i.status !== 'cancelled') return false;
+    if (q) {
+      const s = q.toLowerCase();
+      if (![i.number, i.bill_name, i.bill_phone, ...i.items.map((it) => it.description)].some((v) => v?.toLowerCase().includes(s))) return false;
+    }
+    return true;
+  });
+
+  return (
+    <div>
+      <div className="flex flex-col sm:flex-row gap-2 mb-4">
+        <div className="flex gap-1.5 overflow-x-auto">
+          {TABS.map((t) => (
+            <button key={t.value} onClick={() => setTab(t.value)}
+              className="flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold"
+              style={tab === t.value ? { background: '#0056D2', color: 'white' } : { background: 'white', color: '#374151', border: '1px solid #E5E7EB' }}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search invoice no., name, phone…" className={`${inputCls} sm:max-w-xs sm:ml-auto`} />
+      </div>
+
+      <div className="bg-white rounded-xl border border-gray-100 overflow-x-auto">
+        <table className="w-full text-sm min-w-[760px]">
+          <thead>
+            <tr className="text-left text-xs text-gray-500 border-b border-gray-100">
+              <th className="px-4 py-3 font-semibold">Invoice</th>
+              <th className="px-4 py-3 font-semibold">Billed to</th>
+              <th className="px-4 py-3 font-semibold">Date</th>
+              <th className="px-4 py-3 font-semibold text-right">Total</th>
+              <th className="px-4 py-3 font-semibold text-right">Paid</th>
+              <th className="px-4 py-3 font-semibold text-right">Balance</th>
+              <th className="px-4 py-3 font-semibold">Status</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-50">
+            {shown.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-500">No invoices here yet.</td></tr>}
+            {shown.map((i) => {
+              const bal = i.status === 'cancelled' ? 0 : i.total - i.paid;
+              const overdue = bal > 0 && i.due_date && i.due_date < today;
+              return (
+                <tr key={i.id} className="hover:bg-gray-50/60">
+                  <td className="px-4 py-3"><Link href={`/admin/crm/invoices/${i.id}`} className="font-semibold text-[#0056D2] hover:underline">{i.number}</Link></td>
+                  <td className="px-4 py-3"><div className="font-medium text-gray-900">{i.bill_name}</div><div className="text-xs text-gray-500">{i.bill_phone}</div></td>
+                  <td className="px-4 py-3 text-xs text-gray-600 whitespace-nowrap">{fmtDate(i.date)}{i.due_date && <div style={{ color: overdue ? '#B42318' : undefined }}>Due {fmtDate(i.due_date)}</div>}</td>
+                  <td className="px-4 py-3 text-right font-semibold">{inr(i.total)}</td>
+                  <td className="px-4 py-3 text-right text-[#0F7A4E]">{inr(i.paid)}</td>
+                  <td className="px-4 py-3 text-right font-semibold" style={{ color: bal > 0 ? '#B42318' : '#6B7280' }}>{inr(Math.max(bal, 0))}</td>
+                  <td className="px-4 py-3"><Badge {...statusMeta(INVOICE_STATUSES, i.status)} /></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
