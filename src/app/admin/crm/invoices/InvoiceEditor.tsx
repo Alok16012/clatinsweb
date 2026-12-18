@@ -7,12 +7,11 @@ import { inr, invoiceTotals, INVOICE_STATUSES, PAYMENT_MODES, statusMeta, todayI
 import { Badge, btnGhost, btnPrimary, btnSecondary, inputCls, labelCls } from '@/components/admin/AdminUI';
 
 export type InvoiceDraft = Omit<Invoice, 'id' | 'created_at' | 'number' | 'total' | 'paid'> & { id?: number; number?: string };
-export type StudentOption = { id: number; name: string; phone: string; email: string; city: string; batch_name: string; fee_total: number };
 
 const blankItem: InvoiceItem = { description: '', qty: 1, rate: 0 };
 const blankPayment = (): InvoicePayment => ({ date: todayISO(), amount: 0, mode: 'Cash', reference: '' });
 
-export default function InvoiceEditor({ initial, students }: { initial: InvoiceDraft; students: StudentOption[] }) {
+export default function InvoiceEditor({ initial }: { initial: InvoiceDraft }) {
   const router = useRouter();
   const [inv, setInv] = useState<InvoiceDraft>(initial);
   const [busy, setBusy] = useState(false);
@@ -24,15 +23,6 @@ export default function InvoiceEditor({ initial, students }: { initial: InvoiceD
   const set = <K extends keyof InvoiceDraft>(k: K, v: InvoiceDraft[K]) => { setInv((p) => ({ ...p, [k]: v })); setSaved(''); };
   const setItem = (i: number, patch: Partial<InvoiceItem>) => set('items', inv.items.map((it, j) => (j === i ? { ...it, ...patch } : it)));
   const setPay = (i: number, patch: Partial<InvoicePayment>) => set('payments', inv.payments.map((p, j) => (j === i ? { ...p, ...patch } : p)));
-
-  function pickStudent(id: string) {
-    const s = students.find((x) => String(x.id) === id);
-    if (!s) { set('student_id', null); return; }
-    setInv((p) => ({
-      ...p, student_id: s.id, bill_name: s.name, bill_phone: s.phone, bill_email: s.email, bill_address: p.bill_address || s.city,
-      items: p.items.some((it) => it.description) ? p.items : [{ description: `Course fee — ${s.batch_name || 'CLATians program'}`, qty: 1, rate: s.fee_total }],
-    }));
-  }
 
   async function save(extra?: Partial<InvoiceDraft>) {
     setBusy(true); setErr('');
@@ -80,13 +70,7 @@ export default function InvoiceEditor({ initial, students }: { initial: InvoiceD
         <div className="space-y-5">
           {/* Bill to */}
           <section className="bg-white rounded-xl border border-gray-100 p-5">
-            <div className="flex items-center justify-between gap-3 mb-3">
-              <h2 className="font-semibold text-gray-900">Bill to</h2>
-              <select className={`${inputCls} max-w-[260px]`} value={inv.student_id ?? ''} onChange={(e) => pickStudent(e.target.value)} aria-label="Pick enrolled student">
-                <option value="">Pick enrolled student (optional)</option>
-                {students.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.phone}</option>)}
-              </select>
-            </div>
+            <h2 className="font-semibold text-gray-900 mb-3">Bill to</h2>
             <div className="grid sm:grid-cols-2 gap-3">
               <div><label className={labelCls}>Name *</label><input className={inputCls} value={inv.bill_name} onChange={(e) => set('bill_name', e.target.value)} /></div>
               <div><label className={labelCls}>Phone</label><input className={inputCls} value={inv.bill_phone} onChange={(e) => set('bill_phone', e.target.value)} /></div>

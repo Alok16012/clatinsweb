@@ -3,7 +3,9 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 
-type NavItem = { href: string; label: string; icon: string; exact?: boolean };
+type NavItem = { href: string; label: string; icon: string; exact?: boolean; external?: boolean };
+
+const LMS_URL = (process.env.NEXT_PUBLIC_LMS_URL || 'https://clatians-lms-one.vercel.app').replace(/\/+$/, '');
 type NavGroup = { key: string; title: string; hub: string; color: string; items: NavItem[] };
 
 const groups: NavGroup[] = [
@@ -15,7 +17,6 @@ const groups: NavGroup[] = [
       { href: '/admin/footer', label: 'Footer & Global', icon: '🧭' },
       { href: '/admin/blogs', label: 'Blogs', icon: '✍️' },
       { href: '/admin/exams', label: 'Exams', icon: '🏛️' },
-      { href: '/admin/faculty', label: 'Faculty', icon: '👨‍🏫' },
       { href: '/admin/media', label: 'Media / Photos', icon: '🖼️' },
     ],
   },
@@ -24,7 +25,11 @@ const groups: NavGroup[] = [
     items: [
       { href: '/admin/courses', label: 'Courses', icon: '📚' },
       { href: '/admin/batches', label: 'Batches', icon: '📅' },
-      { href: '/admin/lms/students', label: 'Students', icon: '🧑‍🎓' },
+      { href: '/admin/faculty', label: 'Faculty', icon: '👨‍🏫' },
+      { href: `${LMS_URL}/admin`, label: 'LMS Admin', icon: '🎓', external: true },
+      { href: `${LMS_URL}/admin/students`, label: 'Students', icon: '🧑‍🎓', external: true },
+      { href: `${LMS_URL}/admin/classes`, label: 'Live Classes', icon: '🎥', external: true },
+      { href: `${LMS_URL}/admin/resources`, label: 'Free Resources', icon: '🎁', external: true },
     ],
   },
   {
@@ -88,6 +93,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 </Link>
                 <div className="space-y-0.5">
                   {g.items.map((item) => {
+                    if (item.external) {
+                      return (
+                        <a key={item.href} href={item.href} target="_blank" rel="noopener noreferrer" className={`${linkCls} hover:bg-white/10 hover:text-white`} style={linkStyle(false)}>
+                          <span className="text-base">{item.icon}</span>
+                          <span className="flex-1">{item.label}</span>
+                          <span className="text-xs opacity-60">↗</span>
+                        </a>
+                      );
+                    }
                     const on = isActive(item.href, item.exact);
                     return (
                       <Link

@@ -2,7 +2,8 @@ export const dynamic = 'force-dynamic';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { isAuthenticated } from '@/lib/auth';
-import { getBatches, getBlogs, getCourses, getExams, getFaculty } from '@/lib/getData';
+import { getBatches, getBlogs, getCourses, getExams } from '@/lib/getData';
+import { getLmsStats, lmsLink } from '@/lib/lms';
 import { loadCrm } from '@/lib/adminData';
 import { fmtDate, inr, LEAD_STATUSES, statusMeta, todayISO } from '@/lib/crm';
 import { Badge, DbNotice, Panel, StatCard } from '@/components/admin/AdminUI';
@@ -10,10 +11,10 @@ import { Badge, DbNotice, Panel, StatCard } from '@/components/admin/AdminUI';
 export default async function AdminDashboard() {
   if (!(await isAuthenticated())) redirect('/admin/login');
 
-  const [courses, batches, exams, faculty, blogs, crm] = await Promise.all([
-    getCourses(), getBatches(), getExams(), getFaculty(), getBlogs(), loadCrm('leads', 'students', 'invoices'),
+  const [courses, batches, exams, blogs, crm, lms] = await Promise.all([
+    getCourses(), getBatches(), getExams(), getBlogs(), loadCrm('leads', 'invoices'), getLmsStats(),
   ]);
-  const { leads, students, invoices, warning } = crm;
+  const { leads, invoices, warning } = crm;
 
   const today = todayISO();
   const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
@@ -23,22 +24,21 @@ export default async function AdminDashboard() {
   const live = invoices.filter((i) => i.status !== 'cancelled');
   const billed = live.reduce((s, i) => s + i.total, 0);
   const collected = live.reduce((s, i) => s + i.paid, 0);
-  const activeStudents = students.filter((s) => s.status === 'active').length;
 
   const modules = [
     {
       key: 'cms', href: '/admin/cms', icon: '🌐', title: 'CMS', subtitle: 'Content Management',
-      desc: 'Website pages, photos, blogs, exams & faculty.',
+      desc: 'Website pages, photos, blogs and exam pages.',
       grad: 'linear-gradient(135deg,#0047B3,#0056D2 60%,#3FA9F5)',
-      stats: [['Blogs', blogs.length], ['Exams', exams.length], ['Faculty', faculty.length]],
+      stats: [['Blogs', blogs.length], ['Exams', exams.length], ['Pages', 3]],
       links: [['Home page', '/admin/home'], ['Blogs', '/admin/blogs'], ['Photos', '/admin/media']],
     },
     {
       key: 'lms', href: '/admin/lms', icon: '📚', title: 'LMS', subtitle: 'Learning Management',
-      desc: 'Courses, batches and enrolled students.',
+      desc: 'Courses & batches, plus students, teachers, parents, classes, tests, free resources and fees in the LMS app.',
       grad: 'linear-gradient(135deg,#4C1D95,#6D28D9 60%,#A78BFA)',
-      stats: [['Courses', courses.length], ['Batches', batches.length], ['Students', activeStudents]],
-      links: [['Courses', '/admin/courses'], ['Batches', '/admin/batches'], ['Students', '/admin/lms/students']],
+      stats: [['Courses', courses.length], ['Batches', batches.length], ['Students', lms ? lms.students : '—']],
+      links: [['Courses', '/admin/courses'], ['Batches', '/admin/batches'], ['LMS Admin ↗', lmsLink('/admin')]],
     },
     {
       key: 'crm', href: '/admin/crm', icon: '💼', title: 'CRM', subtitle: 'Leads, Invoices & Payments',
@@ -83,7 +83,7 @@ export default async function AdminDashboard() {
             </div>
             <div className="p-4 flex flex-wrap gap-2 mt-auto">
               {m.links.map(([label, href]) => (
-                <Link key={href} href={href} className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#F2F3F8] text-gray-700 hover:bg-[#E7EEFF] hover:text-[#0056D2]">{label}</Link>
+                <Link key={href} href={href} {...(href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#F2F3F8] text-gray-700 hover:bg-[#E7EEFF] hover:text-[#0056D2]">{label}</Link>
               ))}
               <Link href={m.href} className="text-xs font-semibold px-3 py-1.5 rounded-lg text-[#0056D2] ml-auto hover:underline">Open {m.title} →</Link>
             </div>
@@ -96,7 +96,7 @@ export default async function AdminDashboard() {
         <StatCard label="Leads this week" value={leadsThisWeek} hint={`${leads.length} total`} href="/admin/leads" />
         <StatCard label="Follow-ups due" value={followUps.length} hint="Today or overdue" href="/admin/leads?view=followups" tone={followUps.length ? '#B42318' : '#0056D2'} />
         <StatCard label="Fees collected" value={inr(collected)} hint={`of ${inr(billed)} billed`} href="/admin/crm/invoices" tone="#0F7A4E" />
-        <StatCard label="Active students" value={activeStudents} hint={`${students.length} enrolled in total`} href="/admin/lms/students" tone="#6D28D9" />
+        <StatCard label="LMS students" value={lms ? lms.students : '—'} hint={lms ? `${lms.openDoubts} open doubts · ${lms.upcomingClasses} upcoming classes` : 'Connect LMS database for live numbers'} href="/admin/lms" tone="#6D28D9" />
       </div>
 
       <div className="grid lg:grid-cols-2 gap-5">

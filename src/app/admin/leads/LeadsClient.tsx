@@ -7,15 +7,12 @@ import { fmtDate, LEAD_STATUSES, statusMeta, todayISO, type CrmLead } from '@/li
 import Modal from '@/components/admin/Modal';
 import { Badge, btnGhost, btnPrimary, btnSecondary, inputCls, labelCls } from '@/components/admin/AdminUI';
 
-export type BatchOption = { slug: string; name: string; courseSlug: string; fee: string };
-
 const SOURCES: Record<string, string> = {
   contact: '📞 Contact form', admission: '📝 Admission form', 'clat-navigator': '🧭 CLAT Navigator',
   'walk-in': '🚶 Walk-in', phone: '☎️ Phone call', referral: '🤝 Referral', whatsapp: '💬 WhatsApp', social: '📱 Social media',
 };
 const MANUAL_SOURCES = ['walk-in', 'phone', 'whatsapp', 'referral', 'social'];
 const blankLead = { name: '', phone: '', email: '', city: '', program: '', exam: 'CLAT', source: 'walk-in', status: 'new', notes: '', follow_up: '', message: '' };
-const feeNum = (s: string) => Number(String(s).replace(/[^\d]/g, '')) || 0;
 
 async function api<T>(url: string, method: string, body?: unknown): Promise<T> {
   const res = await adminFetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -24,7 +21,7 @@ async function api<T>(url: string, method: string, body?: unknown): Promise<T> {
   return data as T;
 }
 
-export default function LeadsClient({ initialLeads, batches }: { initialLeads: CrmLead[]; batches: BatchOption[] }) {
+export default function LeadsClient({ initialLeads, lmsUrl }: { initialLeads: CrmLead[]; lmsUrl: string }) {
   const router = useRouter();
   const params = useSearchParams();
   const [leads, setLeads] = useState(initialLeads);
@@ -33,7 +30,6 @@ export default function LeadsClient({ initialLeads, batches }: { initialLeads: C
   const [source, setSource] = useState('all');
   const [editing, setEditing] = useState<CrmLead | null>(null);
   const [adding, setAdding] = useState(params.get('add') === '1');
-  const [converting, setConverting] = useState<CrmLead | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const today = todayISO();
@@ -198,25 +194,17 @@ export default function LeadsClient({ initialLeads, batches }: { initialLeads: C
           onClose={() => { setEditing(null); setAdding(false); setErr(''); router.replace('/admin/leads', { scroll: false }); }}
           onSave={(l) => save(l, !editing)}
           onDelete={editing ? () => remove(editing) : undefined}
-          onConvert={editing ? () => { setConverting(editing); setEditing(null); } : undefined}
+          lmsUrl={lmsUrl}
         />
       )}
 
-      {converting && (
-        <ConvertModal
-          lead={converting}
-          batches={batches}
-          onClose={() => setConverting(null)}
-          onDone={(lead, studentId) => { upsert(lead); setConverting(null); router.push(`/admin/lms/students?student=${studentId}`); }}
-        />
-      )}
     </div>
   );
 }
 
-function LeadModal({ lead, busy, error, onClose, onSave, onDelete, onConvert }: {
+function LeadModal({ lead, busy, error, onClose, onSave, onDelete, lmsUrl }: {
   lead: CrmLead | null; busy: boolean; error: string; onClose: () => void;
-  onSave: (l: CrmLead | typeof blankLead) => void; onDelete?: () => void; onConvert?: () => void;
+  onSave: (l: CrmLead | typeof blankLead) => void; onDelete?: () => void; lmsUrl: string;
 }) {
   const [f, setF] = useState<CrmLead | typeof blankLead>(lead ?? blankLead);
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
@@ -230,7 +218,7 @@ function LeadModal({ lead, busy, error, onClose, onSave, onDelete, onConvert }: 
       footer={<>
         {onDelete && <button onClick={onDelete} className="mr-auto text-sm font-semibold text-red-600 hover:underline">Delete</button>}
         {!isNew && <Link href={`/admin/crm/invoices/new?lead=${lead.id}`} className={btnSecondary}>🧾 Create invoice</Link>}
-        {onConvert && lead?.status !== 'converted' && <button onClick={onConvert} className={btnSecondary}>🧑‍🎓 Convert to student</button>}
+        {!isNew && <a href={`${lmsUrl}/admin/students`} target="_blank" rel="noopener noreferrer" className={btnSecondary} title="Create the student account in the LMS, then mark this lead Converted">🎓 Enroll in LMS ↗</a>}
         <button onClick={() => onSave(f)} disabled={busy} className={btnPrimary}>{busy ? 'Saving…' : isNew ? 'Add lead' : 'Save changes'}</button>
       </>}
     >
@@ -264,45 +252,3 @@ function LeadModal({ lead, busy, error, onClose, onSave, onDelete, onConvert }: 
   );
 }
 
-function ConvertModal({ lead, batches, onClose, onDone }: { lead: CrmLead; batches: BatchOption[]; onClose: () => void; onDone: (l: CrmLead, studentId: number) => void }) {
-  const [batch, setBatch] = useState('');
-  const [fee, setFee] = useState('');
-  const [joined, setJoined] = useState(todayISO());
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const b = batches.find((x) => x.slug === batch);
-
-  async function go() {
-    setBusy(true); setErr('');
-    try {
-      const { student } = await api<{ student: { id: number } }>('/api/admin/crm/students', 'POST', {
-        name: lead.name, phone: lead.phone, email: lead.email, city: lead.city,
-        batch_slug: b?.slug ?? '', batch_name: b?.name ?? '', course_slug: b?.courseSlug ?? '',
-        fee_total: Number(fee) || 0, joined_on: joined, lead_id: lead.id, notes: lead.notes,
-      });
-      const { lead: updated } = await api<{ lead: CrmLead }>(`/api/admin/leads/${lead.id}`, 'PATCH', { status: 'converted' });
-      onDone(updated, student.id);
-    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
-  }
-
-  return (
-    <Modal title={`Enroll ${lead.name} as a student`} onClose={onClose}
-      footer={<><button onClick={onClose} className={btnSecondary}>Cancel</button><button onClick={go} disabled={busy} className={btnPrimary}>{busy ? 'Enrolling…' : 'Enroll student'}</button></>}>
-      {err && <p className="mb-3 text-sm text-red-600">{err}</p>}
-      <div className="space-y-3">
-        <div>
-          <label className={labelCls}>Batch</label>
-          <select className={inputCls} value={batch} onChange={(e) => { setBatch(e.target.value); const nb = batches.find((x) => x.slug === e.target.value); if (nb && !fee) setFee(String(feeNum(nb.fee))); }}>
-            <option value="">Select batch…</option>
-            {batches.map((x) => <option key={x.slug} value={x.slug}>{x.name} — {x.fee}</option>)}
-          </select>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div><label className={labelCls}>Total fee (₹)</label><input type="number" className={inputCls} value={fee} onChange={(e) => setFee(e.target.value)} /></div>
-          <div><label className={labelCls}>Joined on</label><input type="date" className={inputCls} value={joined} onChange={(e) => setJoined(e.target.value)} /></div>
-        </div>
-        <p className="text-xs text-gray-500">The lead is marked <b>Converted</b> and the student appears in LMS → Students. You can raise the fee invoice from there.</p>
-      </div>
-    </Modal>
-  );
-}

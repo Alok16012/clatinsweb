@@ -1,12 +1,12 @@
 export const dynamic = 'force-dynamic';
 import { redirect } from 'next/navigation';
 import { isAuthenticated } from '@/lib/auth';
-import { getBlogs, getExams, getFaculty } from '@/lib/getData';
+import { getBlogs, getExams } from '@/lib/getData';
 import { HubLink, PageHeader } from '@/components/admin/AdminUI';
 
 export default async function CmsHub() {
   if (!(await isAuthenticated())) redirect('/admin/login');
-  const [blogs, exams, faculty] = await Promise.all([getBlogs(), getExams(), getFaculty()]);
+  const [blogs, exams] = await Promise.all([getBlogs(), getExams()]);
 
   return (
     <div className="max-w-6xl">
@@ -20,12 +20,12 @@ export default async function CmsHub() {
       </div>
 
       <h2 className="text-sm font-semibold text-gray-500 mb-3">Content libraries</h2>
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <HubLink href="/admin/blogs" icon="✍️" title="Blogs" desc="Write and edit Journal posts" count={blogs.length} />
+      <div className="grid sm:grid-cols-3 gap-4">
+        <HubLink href="/admin/blogs" icon="✍️" title="Blogs" desc="Journal posts — also shown inside the LMS app" count={blogs.length} />
         <HubLink href="/admin/exams" icon="🏛️" title="Exams" desc="CLAT, AILET, CUET… exam pages" count={exams.length} />
-        <HubLink href="/admin/faculty" icon="👨‍🏫" title="Faculty" desc="Profiles and photos" count={faculty.length} />
         <HubLink href="/admin/media" icon="🖼️" title="Media / Photos" desc="Upload images, copy links" />
       </div>
+      <p className="mt-4 text-xs text-gray-500">Courses, batches and faculty live under <a href="/admin/lms" className="font-semibold text-[#0056D2]">LMS</a> — they feed both the website and the LMS app.</p>
     </div>
   );
 }

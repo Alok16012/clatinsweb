@@ -1,6 +1,6 @@
 import { readJSON, writeJSON } from './dataStore';
 import { isSupabaseConfigured, supabaseAdmin } from './supabase';
-import type { CrmLead, Invoice, Student } from './crm';
+import type { CrmLead, Invoice } from './crm';
 import { invoiceTotals } from './crm';
 
 /**
@@ -8,7 +8,7 @@ import { invoiceTotals } from './crm';
  * Production: Supabase tables (see supabase/migrations/create_crm_lms.sql).
  * Local dev without Supabase env: JSON files in src/data/db.
  */
-type Table = 'leads' | 'students' | 'invoices';
+type Table = 'leads' | 'invoices';
 type Row = Record<string, unknown> & { id: number };
 
 export class StoreError extends Error {
@@ -106,10 +106,6 @@ export function normalizeLead(r: Record<string, unknown>): CrmLead {
 
 export async function listLeads(): Promise<CrmLead[]> {
   return (await listRows<Record<string, unknown>>('leads')).map(normalizeLead);
-}
-
-export async function listStudents(): Promise<Student[]> {
-  return (await listRows<Student>('students')).map((s) => ({ ...s, fee_total: Number(s.fee_total) || 0 }));
 }
 
 export async function listInvoices(): Promise<Invoice[]> {

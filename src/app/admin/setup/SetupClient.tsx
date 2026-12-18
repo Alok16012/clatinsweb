@@ -60,7 +60,7 @@ create table if not exists batches (
   created_at timestamptz default now()
 );
 
--- CRM + LMS tables for the CLATians admin.
+-- CRM tables for the CLATians admin (students live in the LMS app).
 -- Run once in Supabase: Dashboard → SQL Editor → New query → paste → Run.
 -- Safe to re-run (IF NOT EXISTS everywhere).
 
@@ -71,28 +71,6 @@ alter table public.leads add column if not exists notes text not null default ''
 alter table public.leads add column if not exists follow_up text not null default '';
 alter table public.leads add column if not exists city text not null default '';
 alter table public.leads add column if not exists updated_at timestamptz not null default now();
-
--- ── LMS: enrolled students ───────────────────────────────────────────────────
-create table if not exists public.students (
-  id bigint generated always as identity primary key,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  name text not null,
-  phone text not null default '',
-  email text not null default '',
-  guardian_name text not null default '',
-  guardian_phone text not null default '',
-  city text not null default '',
-  current_class text not null default '',
-  course_slug text not null default '',
-  batch_slug text not null default '',
-  batch_name text not null default '',
-  fee_total numeric not null default 0,
-  joined_on text not null default '',
-  status text not null default 'active',
-  lead_id bigint,
-  notes text not null default ''
-);
 
 -- ── CRM: invoices with offline/online payments ───────────────────────────────
 create table if not exists public.invoices (
@@ -117,7 +95,6 @@ create table if not exists public.invoices (
   notes text not null default ''
 );
 
-alter table public.students enable row level security;
 alter table public.invoices enable row level security;
 `;
 

@@ -11,13 +11,6 @@ export const LEAD_STATUSES = [
 ] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number]['value'];
 
-export const STUDENT_STATUSES = [
-  { value: 'active',    label: 'Active',    color: '#0F7A4E', bg: '#CAF4DE' },
-  { value: 'on-hold',   label: 'On hold',   color: '#A1450F', bg: '#FDF0DC' },
-  { value: 'completed', label: 'Completed', color: '#0056D2', bg: '#E7EEFF' },
-  { value: 'dropped',   label: 'Dropped',   color: '#6B7280', bg: '#F3F4F6' },
-] as const;
-
 export const INVOICE_STATUSES = [
   { value: 'unpaid',    label: 'Unpaid',    color: '#B42318', bg: '#FEE4E2' },
   { value: 'partial',   label: 'Partially paid', color: '#A1450F', bg: '#FDF0DC' },
@@ -41,26 +34,6 @@ export type CrmLead = {
   notes: string;
   follow_up: string;
   city: string;
-};
-
-export type Student = {
-  id: number;
-  created_at: string;
-  name: string;
-  phone: string;
-  email: string;
-  guardian_name: string;
-  guardian_phone: string;
-  city: string;
-  current_class: string;
-  course_slug: string;
-  batch_slug: string;
-  batch_name: string;
-  fee_total: number;
-  joined_on: string;
-  status: string;
-  lead_id: number | null;
-  notes: string;
 };
 
 export type InvoiceItem = { description: string; qty: number; rate: number };
