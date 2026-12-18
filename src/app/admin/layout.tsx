@@ -5,7 +5,8 @@ import { usePathname, useRouter } from 'next/navigation';
 
 type NavItem = { href: string; label: string; icon: string; exact?: boolean; external?: boolean };
 
-const LMS_URL = (process.env.NEXT_PUBLIC_LMS_URL || 'https://clatians-lms-one.vercel.app').replace(/\/+$/, '');
+// LMS pages open through website-admin single sign-on (see /api/admin/lms-sso).
+const lms = (path: string) => `/api/admin/lms-sso?to=${encodeURIComponent(path)}`;
 type NavGroup = { key: string; title: string; hub: string; color: string; items: NavItem[] };
 
 const groups: NavGroup[] = [
@@ -26,10 +27,10 @@ const groups: NavGroup[] = [
       { href: '/admin/courses', label: 'Courses', icon: '📚' },
       { href: '/admin/batches', label: 'Batches', icon: '📅' },
       { href: '/admin/faculty', label: 'Faculty', icon: '👨‍🏫' },
-      { href: `${LMS_URL}/admin`, label: 'LMS Admin', icon: '🎓', external: true },
-      { href: `${LMS_URL}/admin/students`, label: 'Students', icon: '🧑‍🎓', external: true },
-      { href: `${LMS_URL}/admin/classes`, label: 'Live Classes', icon: '🎥', external: true },
-      { href: `${LMS_URL}/admin/resources`, label: 'Free Resources', icon: '🎁', external: true },
+      { href: lms('/admin'), label: 'LMS Admin', icon: '🎓', external: true },
+      { href: lms('/admin/students'), label: 'Students', icon: '🧑‍🎓', external: true },
+      { href: lms('/admin/classes'), label: 'Live Classes', icon: '🎥', external: true },
+      { href: lms('/admin/resources'), label: 'Free Resources', icon: '🎁', external: true },
     ],
   },
   {

@@ -51,7 +51,7 @@ export default async function LmsHub() {
       {/* LMS admin sections */}
       <div className="mb-3">
         <h2 className="font-semibold text-gray-900">Manage the LMS</h2>
-        <p className="text-xs text-gray-500">Opens the LMS admin in a new tab. Log in once with your LMS admin account — the session lasts 7 days.</p>
+        <p className="text-xs text-gray-500">Opens the LMS admin in a new tab — signed in automatically with your website admin login.</p>
       </div>
       <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-4">
         {LMS_GROUPS.map((g) => (

@@ -83,7 +83,7 @@ export default async function AdminDashboard() {
             </div>
             <div className="p-4 flex flex-wrap gap-2 mt-auto">
               {m.links.map(([label, href]) => (
-                <Link key={href} href={href} {...(href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#F2F3F8] text-gray-700 hover:bg-[#E7EEFF] hover:text-[#0056D2]">{label}</Link>
+                <Link key={href} href={href} {...(href.startsWith('http') || href.startsWith('/api/admin/lms-sso') ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#F2F3F8] text-gray-700 hover:bg-[#E7EEFF] hover:text-[#0056D2]">{label}</Link>
               ))}
               <Link href={m.href} className="text-xs font-semibold px-3 py-1.5 rounded-lg text-[#0056D2] ml-auto hover:underline">Open {m.title} →</Link>
             </div>

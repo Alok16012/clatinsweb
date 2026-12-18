@@ -21,7 +21,7 @@ async function api<T>(url: string, method: string, body?: unknown): Promise<T> {
   return data as T;
 }
 
-export default function LeadsClient({ initialLeads, lmsUrl }: { initialLeads: CrmLead[]; lmsUrl: string }) {
+export default function LeadsClient({ initialLeads, lmsStudentsHref }: { initialLeads: CrmLead[]; lmsStudentsHref: string }) {
   const router = useRouter();
   const params = useSearchParams();
   const [leads, setLeads] = useState(initialLeads);
@@ -194,7 +194,7 @@ export default function LeadsClient({ initialLeads, lmsUrl }: { initialLeads: Cr
           onClose={() => { setEditing(null); setAdding(false); setErr(''); router.replace('/admin/leads', { scroll: false }); }}
           onSave={(l) => save(l, !editing)}
           onDelete={editing ? () => remove(editing) : undefined}
-          lmsUrl={lmsUrl}
+          lmsStudentsHref={lmsStudentsHref}
         />
       )}
 
@@ -202,9 +202,9 @@ export default function LeadsClient({ initialLeads, lmsUrl }: { initialLeads: Cr
   );
 }
 
-function LeadModal({ lead, busy, error, onClose, onSave, onDelete, lmsUrl }: {
+function LeadModal({ lead, busy, error, onClose, onSave, onDelete, lmsStudentsHref }: {
   lead: CrmLead | null; busy: boolean; error: string; onClose: () => void;
-  onSave: (l: CrmLead | typeof blankLead) => void; onDelete?: () => void; lmsUrl: string;
+  onSave: (l: CrmLead | typeof blankLead) => void; onDelete?: () => void; lmsStudentsHref: string;
 }) {
   const [f, setF] = useState<CrmLead | typeof blankLead>(lead ?? blankLead);
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
@@ -218,7 +218,7 @@ function LeadModal({ lead, busy, error, onClose, onSave, onDelete, lmsUrl }: {
       footer={<>
         {onDelete && <button onClick={onDelete} className="mr-auto text-sm font-semibold text-red-600 hover:underline">Delete</button>}
         {!isNew && <Link href={`/admin/crm/invoices/new?lead=${lead.id}`} className={btnSecondary}>🧾 Create invoice</Link>}
-        {!isNew && <a href={`${lmsUrl}/admin/students`} target="_blank" rel="noopener noreferrer" className={btnSecondary} title="Create the student account in the LMS, then mark this lead Converted">🎓 Enroll in LMS ↗</a>}
+        {!isNew && <a href={lmsStudentsHref} target="_blank" rel="noopener noreferrer" className={btnSecondary} title="Create the student account in the LMS, then mark this lead Converted">🎓 Enroll in LMS ↗</a>}
         <button onClick={() => onSave(f)} disabled={busy} className={btnPrimary}>{busy ? 'Saving…' : isNew ? 'Add lead' : 'Save changes'}</button>
       </>}
     >

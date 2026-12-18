@@ -10,7 +10,10 @@ import { Pool } from 'pg';
  */
 
 export const LMS_URL = (process.env.LMS_URL || process.env.NEXT_PUBLIC_LMS_URL || 'https://clatians-lms-one.vercel.app').replace(/\/+$/, '');
-export const lmsLink = (path: string) => `${LMS_URL}${path.startsWith('/') ? path : `/${path}`}`;
+/** Direct LMS address (shows the LMS login if not signed in there). */
+export const lmsDirect = (path: string) => `${LMS_URL}${path.startsWith('/') ? path : `/${path}`}`;
+/** Opens an LMS page through website-admin single sign-on — no LMS password. */
+export const lmsLink = (path: string) => `/api/admin/lms-sso?to=${encodeURIComponent(path.startsWith('/') ? path : `/${path}`)}`;
 
 export type LmsSection = { href: string; label: string; icon: string; desc: string; stat?: keyof LmsStats };
 export type LmsGroup = { title: string; items: LmsSection[] };

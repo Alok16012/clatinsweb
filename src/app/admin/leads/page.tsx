@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { isAuthenticated } from '@/lib/auth';
 import { loadCrm } from '@/lib/adminData';
-import { LMS_URL } from '@/lib/lms';
+import { lmsLink } from '@/lib/lms';
 import { DbNotice } from '@/components/admin/AdminUI';
 import LeadsClient from './LeadsClient';
 
@@ -16,7 +16,7 @@ export default async function AdminLeadsPage() {
     <div className="max-w-7xl">
       <DbNotice message={warning} />
       <Suspense>
-        <LeadsClient initialLeads={leads} lmsUrl={LMS_URL} />
+        <LeadsClient initialLeads={leads} lmsStudentsHref={lmsLink('/admin/students')} />
       </Suspense>
     </div>
   );
