@@ -87,7 +87,7 @@ export default function BlogsAdminClient({
       {/* ── Header ── */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-black text-gray-900">Blogs</h1>
+          <h1 className="text-2xl font-bold" style={{ color: '#1043E9' }}>Blogs</h1>
           <p className="text-gray-500 text-sm mt-0.5">{blogs.length} articles</p>
         </div>
         <div className="flex items-center gap-2">
@@ -99,7 +99,7 @@ export default function BlogsAdminClient({
           </button>
           <Link href="/admin/blogs/new"
             className="px-5 py-2.5 rounded-xl font-bold text-white text-sm"
-            style={{ background: '#08BD80' }}>
+            style={{ background: '#0056D2' }}>
             + New Blog
           </Link>
         </div>
@@ -160,7 +160,7 @@ export default function BlogsAdminClient({
               type="submit"
               disabled={addingCat || !newCatName.trim()}
               className="px-4 py-2 rounded-xl text-xs font-bold text-white"
-              style={{ background: addingCat || !newCatName.trim() ? '#9ca3af' : '#08BD80' }}
+              style={{ background: addingCat || !newCatName.trim() ? '#9ca3af' : '#0056D2' }}
             >
               {addingCat ? 'Adding…' : '+ Add'}
             </button>
@@ -199,7 +199,7 @@ export default function BlogsAdminClient({
                     </Link>
                     <Link href={`/admin/blogs/${encodeURIComponent(blog.slug)}`}
                       className="text-xs font-semibold px-3 py-1.5 rounded-lg"
-                      style={{ background: '#E6FAF4', color: '#08BD80' }}>
+                      style={{ background: '#E6FAF4', color: '#0056D2' }}>
                       Edit
                     </Link>
                     <button

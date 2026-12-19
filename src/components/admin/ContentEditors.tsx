@@ -57,7 +57,7 @@ export function LinkListEditor({
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <h3 className="font-black text-gray-900">{title}</h3>
-        <button type="button" onClick={add} className="text-sm font-semibold px-3 py-2 rounded-lg border-2 border-dashed" style={{ borderColor: '#f77420', color: '#f77420' }}>
+        <button type="button" onClick={add} className="text-sm font-semibold px-3 py-2 rounded-lg border-2 border-dashed" style={{ borderColor: '#0056D2', color: '#0056D2' }}>
           + Add Link
         </button>
       </div>

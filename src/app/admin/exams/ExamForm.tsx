@@ -51,7 +51,7 @@ export default function ExamForm({ exam, isNew }: { exam: Exam; isNew: boolean }
       {toast && <Toast message={toast.msg} type={toast.type} />}
       <div className="flex items-center gap-3 mb-6">
         <button onClick={() => router.back()} className="text-gray-400 hover:text-gray-700">← Back</button>
-        <h1 className="text-2xl font-black text-gray-900">{isNew ? 'New Exam' : `Edit: ${exam.code}`}</h1>
+        <h1 className="text-2xl font-bold" style={{ color: '#1043E9' }}>{isNew ? 'New Exam' : `Edit: ${exam.code}`}</h1>
         {!isNew && (
           <button onClick={handleDelete} className="ml-auto text-sm font-semibold px-4 py-2 rounded-xl text-red-500 border border-red-200 hover:bg-red-50 transition-colors">
             🗑 Delete
@@ -142,7 +142,7 @@ export default function ExamForm({ exam, isNew }: { exam: Exam; isNew: boolean }
             <button type="button"
               onClick={() => set('examPattern', [...data.examPattern, { section: '', questions: 0, marks: 0 }])}
               className="text-sm font-semibold px-3 py-1.5 rounded-lg border-2 border-dashed"
-              style={{ borderColor: '#08BD80', color: '#08BD80' }}>
+              style={{ borderColor: '#0056D2', color: '#0056D2' }}>
               + Add Section
             </button>
           </div>
@@ -167,7 +167,7 @@ export default function ExamForm({ exam, isNew }: { exam: Exam; isNew: boolean }
             <button type="button"
               onClick={() => set('syllabus', [...(data.syllabus || []), { subject: '', topics: [''] }])}
               className="text-sm font-semibold px-3 py-1.5 rounded-lg border-2 border-dashed"
-              style={{ borderColor: '#f77420', color: '#f77420' }}>
+              style={{ borderColor: '#0056D2', color: '#0056D2' }}>
               + Add Subject
             </button>
           </div>
@@ -190,7 +190,7 @@ export default function ExamForm({ exam, isNew }: { exam: Exam; isNew: boolean }
             <button type="button"
               onClick={() => set('importantDates', [...(data.importantDates || []), { event: '', date: '' }])}
               className="text-sm font-semibold px-3 py-1.5 rounded-lg border-2 border-dashed"
-              style={{ borderColor: '#08BD80', color: '#08BD80' }}>
+              style={{ borderColor: '#0056D2', color: '#0056D2' }}>
               + Add Date
             </button>
           </div>
@@ -217,7 +217,7 @@ export default function ExamForm({ exam, isNew }: { exam: Exam; isNew: boolean }
             <button type="button"
               onClick={() => set('applicationFee', [...(data.applicationFee || []), { category: '', fee: '' }])}
               className="text-sm font-semibold px-3 py-1.5 rounded-lg border-2 border-dashed"
-              style={{ borderColor: '#f77420', color: '#f77420' }}>
+              style={{ borderColor: '#0056D2', color: '#0056D2' }}>
               + Add Fee
             </button>
           </div>
@@ -244,7 +244,7 @@ export default function ExamForm({ exam, isNew }: { exam: Exam; isNew: boolean }
             <button type="button"
               onClick={() => set('latestUpdates', [...(data.latestUpdates || []), { date: '', update: '' }])}
               className="text-sm font-semibold px-3 py-1.5 rounded-lg border-2 border-dashed"
-              style={{ borderColor: '#f77420', color: '#f77420' }}>
+              style={{ borderColor: '#0056D2', color: '#0056D2' }}>
               + Add Update
             </button>
           </div>
@@ -270,7 +270,7 @@ export default function ExamForm({ exam, isNew }: { exam: Exam; isNew: boolean }
             <button type="button"
               onClick={() => set('nluList', [...(data.nluList || []), { name: '', location: '', established: new Date().getFullYear() }])}
               className="text-sm font-semibold px-3 py-1.5 rounded-lg border-2 border-dashed"
-              style={{ borderColor: '#f77420', color: '#f77420' }}>
+              style={{ borderColor: '#0056D2', color: '#0056D2' }}>
               + Add College
             </button>
           </div>
@@ -296,7 +296,7 @@ export default function ExamForm({ exam, isNew }: { exam: Exam; isNew: boolean }
             <button type="button"
               onClick={() => set('faqs', [...data.faqs, { q: '', a: '' }])}
               className="text-sm font-semibold px-3 py-1.5 rounded-lg border-2 border-dashed"
-              style={{ borderColor: '#08BD80', color: '#08BD80' }}>
+              style={{ borderColor: '#0056D2', color: '#0056D2' }}>
               + Add FAQ
             </button>
           </div>

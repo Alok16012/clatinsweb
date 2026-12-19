@@ -11,7 +11,7 @@ export default async function AdminCourses() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-black text-gray-900">Courses</h1>
+        <h1 className="text-2xl font-bold" style={{ color: '#1043E9' }}>Courses</h1>
           <p className="text-gray-500 text-sm mt-0.5">{courses.length} courses across {categories.length} categories</p>
       </div>
       <CourseTabsAdmin courses={courses} batches={batches} initialCategories={categories} />

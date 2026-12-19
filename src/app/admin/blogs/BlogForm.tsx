@@ -132,7 +132,7 @@ export default function BlogForm({ blog, isNew }: { blog: Blog; isNew: boolean }
       {toast && <Toast message={toast.msg} type={toast.type} />}
       <div className="flex items-center gap-3 mb-6 flex-wrap">
         <button onClick={() => router.back()} className="text-gray-400 hover:text-gray-700">← Back</button>
-        <h1 className="text-2xl font-black text-gray-900">{isNew ? 'New Blog Post' : 'Edit Blog'}</h1>
+        <h1 className="text-2xl font-bold" style={{ color: '#1043E9' }}>{isNew ? 'New Blog Post' : 'Edit Blog'}</h1>
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={() => setPreview(!preview)}
             className="text-sm font-semibold px-4 py-2 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors">

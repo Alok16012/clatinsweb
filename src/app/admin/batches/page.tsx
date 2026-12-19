@@ -13,12 +13,12 @@ export default async function AdminBatches() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-black text-gray-900">Batches</h1>
+          <h1 className="text-2xl font-bold" style={{ color: '#1043E9' }}>Batches</h1>
           <p className="text-gray-500 text-sm mt-0.5">{batches.length} batches total</p>
         </div>
         <Link href="/admin/batches/new"
           className="px-5 py-2.5 rounded-xl font-bold text-white text-sm"
-          style={{ background: '#08BD80' }}>
+          style={{ background: '#0056D2' }}>
           + New Batch
         </Link>
       </div>

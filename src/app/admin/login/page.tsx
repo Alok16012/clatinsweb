@@ -32,12 +32,12 @@ export default function AdminLogin() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #060d1f, #0D1837)' }}>
+    <div className="min-h-screen flex items-center justify-center" style={{ background: 'linear-gradient(180deg, #E7EEFF 0%, #F7F9FB 60%)' }}>
       <div className="w-full max-w-sm">
-        <div className="bg-white rounded-2xl shadow-2xl p-8">
+        <div className="bg-white rounded-2xl p-8 border border-[#E5E9F2]" style={{ boxShadow: '0 10px 30px rgba(16,67,233,0.12)' }}>
           <div className="text-center mb-8">
             <img src="/logo.png" alt="CLATians" className="h-12 mx-auto mb-4 object-contain" />
-            <h1 className="text-2xl font-black text-gray-900">Admin Panel</h1>
+            <h1 className="text-2xl font-bold" style={{ color: '#1043E9' }}>Admin Panel</h1>
             <p className="text-gray-500 text-sm mt-1">Enter your password to continue</p>
           </div>
 
@@ -51,8 +51,8 @@ export default function AdminLogin() {
                 placeholder="Enter admin password"
                 required
                 className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:border-transparent"
-                style={{ '--tw-ring-color': '#08BD80' } as React.CSSProperties}
-                onFocus={(e) => { e.target.style.borderColor = '#08BD80'; e.target.style.boxShadow = '0 0 0 3px rgba(8,189,128,0.15)'; }}
+                style={{ '--tw-ring-color': '#0056D2' } as React.CSSProperties}
+                onFocus={(e) => { e.target.style.borderColor = '#0056D2'; e.target.style.boxShadow = '0 0 0 3px rgba(0,86,210,0.15)'; }}
                 onBlur={(e) => { e.target.style.borderColor = '#E5E7EB'; e.target.style.boxShadow = 'none'; }}
               />
             </div>
@@ -67,7 +67,7 @@ export default function AdminLogin() {
               type="submit"
               disabled={loading}
               className="w-full py-3 rounded-xl font-bold text-white text-sm transition-opacity disabled:opacity-60"
-              style={{ background: '#08BD80' }}
+              style={{ background: '#0056D2' }}
             >
               {loading ? 'Signing in...' : 'Sign In →'}
             </button>

@@ -79,7 +79,7 @@ export default function CourseTabsAdmin({
             <p className="text-xs text-gray-400 mt-0.5">Add a new course tab or remove an empty category.</p>
           </div>
           <button type="button" onClick={() => setShowCategoryForm((value) => !value)}
-            className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#08BD80' }}>
+            className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#0056D2' }}>
             {showCategoryForm ? 'Cancel' : '+ Add Category'}
           </button>
         </div>
@@ -105,7 +105,7 @@ export default function CourseTabsAdmin({
               <input type="color" value={categoryForm.accent} onChange={(e) => setCategoryForm((v) => ({ ...v, accent: e.target.value }))}
                 className="mt-1 h-10 w-full rounded-lg border border-gray-200" />
             </label>
-            <button disabled={savingCategory} className="h-10 px-5 rounded-xl text-sm font-bold text-white disabled:opacity-50" style={{ background: '#0D1837' }}>
+            <button disabled={savingCategory} className="h-10 px-5 rounded-xl text-sm font-bold text-white disabled:opacity-50" style={{ background: '#07133B' }}>
               {savingCategory ? 'Adding...' : 'Add'}
             </button>
           </form>

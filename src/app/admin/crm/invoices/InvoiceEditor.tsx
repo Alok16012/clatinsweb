@@ -52,7 +52,7 @@ export default function InvoiceEditor({ initial }: { initial: InvoiceDraft }) {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
         <div>
           <Link href="/admin/crm/invoices" className="text-xs font-semibold text-gray-500 hover:text-[#0056D2]">← Invoices</Link>
-          <h1 className="text-2xl font-bold text-[#07133B] mt-1 flex items-center gap-3">
+          <h1 style={{ color: '#1043E9' }} className="text-2xl font-bold mt-1 flex items-center gap-3">
             {isNew ? 'New invoice' : inv.number}
             {!isNew && <Badge {...st} />}
           </h1>

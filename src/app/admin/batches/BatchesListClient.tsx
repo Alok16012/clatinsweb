@@ -55,10 +55,10 @@ export default function BatchesListClient({ initialBatches }: { initialBatches: 
                   <td className="px-4 py-4 hidden lg:table-cell">
                     <div className="text-gray-600">{b.filled}/{b.seats}</div>
                     <div className="h-1 bg-gray-100 rounded-full mt-1 w-16">
-                      <div className="h-full rounded-full" style={{ width: `${pct}%`, background: pct > 80 ? '#ef4444' : '#08BD80' }} />
+                      <div className="h-full rounded-full" style={{ width: `${pct}%`, background: pct > 80 ? '#ef4444' : '#0056D2' }} />
                     </div>
                   </td>
-                  <td className="px-4 py-4 font-bold" style={{ color: '#08BD80' }}>{b.fee}</td>
+                  <td className="px-4 py-4 font-bold" style={{ color: '#0056D2' }}>{b.fee}</td>
                   <td className="px-4 py-4 hidden md:table-cell">
                     <span className="text-xs font-bold px-2 py-1 rounded-full" style={{ background: st.bg, color: st.color }}>{st.label}</span>
                   </td>
@@ -70,7 +70,7 @@ export default function BatchesListClient({ initialBatches }: { initialBatches: 
                       </Link>
                       <Link href={`/admin/batches/${b.slug}`}
                         className="text-xs font-semibold px-3 py-1.5 rounded-lg"
-                        style={{ background: '#E6FAF4', color: '#08BD80' }}>
+                        style={{ background: '#E6FAF4', color: '#0056D2' }}>
                         Edit
                       </Link>
                       <Link href={`/admin/batches/new?from=${encodeURIComponent(b.slug)}`}

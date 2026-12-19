@@ -104,7 +104,7 @@ export default function CourseEditForm({ course, isNew, categories }: { course: 
         <button onClick={() => router.back()} className="text-gray-400 hover:text-gray-700 transition-colors">
           ← Back
         </button>
-        <h1 className="text-2xl font-black text-gray-900">{isNew ? 'New Course' : `Edit: ${course.title}`}</h1>
+        <h1 className="text-2xl font-bold" style={{ color: '#1043E9' }}>{isNew ? 'New Course' : `Edit: ${course.title}`}</h1>
         {!isNew && (
           <button onClick={handleDelete} className="ml-auto text-sm font-semibold px-4 py-2 rounded-xl text-red-500 border border-red-200 hover:bg-red-50 transition-colors">
             🗑 Delete
@@ -228,7 +228,7 @@ export default function CourseEditForm({ course, isNew, categories }: { course: 
           </div>
           <button type="button" onClick={addInclude}
             className="text-sm font-semibold px-3 py-2 rounded-lg border-2 border-dashed transition-colors"
-            style={{ borderColor: '#08BD80', color: '#08BD80' }}>
+            style={{ borderColor: '#0056D2', color: '#0056D2' }}>
             + Add Detail
           </button>
         </SectionCard>
@@ -261,7 +261,7 @@ export default function CourseEditForm({ course, isNew, categories }: { course: 
           </div>
           <button type="button" onClick={addCurriculum}
             className="text-sm font-semibold px-3 py-2 rounded-lg border-2 border-dashed transition-colors"
-            style={{ borderColor: '#08BD80', color: '#08BD80' }}>
+            style={{ borderColor: '#0056D2', color: '#0056D2' }}>
             + Add Module
           </button>
         </SectionCard>

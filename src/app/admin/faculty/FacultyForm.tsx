@@ -79,7 +79,7 @@ export default function FacultyForm({ member, isNew }: { member: FacultyMember; 
       {toast && <Toast message={toast.msg} type={toast.type} />}
       <div className="flex items-center gap-3 mb-6">
         <button onClick={() => router.back()} className="text-gray-400 hover:text-gray-700">← Back</button>
-        <h1 className="text-2xl font-black text-gray-900">{isNew ? 'New Faculty' : `Edit: ${member.name}`}</h1>
+        <h1 className="text-2xl font-bold" style={{ color: '#1043E9' }}>{isNew ? 'New Faculty' : `Edit: ${member.name}`}</h1>
         {!isNew && (
           <button onClick={handleDelete} className="ml-auto text-sm font-semibold px-4 py-2 rounded-xl text-red-500 border border-red-200 hover:bg-red-50 transition-colors">
             🗑 Delete
@@ -125,7 +125,7 @@ export default function FacultyForm({ member, isNew }: { member: FacultyMember; 
                       onClick={() => fileRef.current?.click()}
                       disabled={uploading}
                       className="px-3 py-2 rounded-lg text-xs font-bold text-white disabled:opacity-60"
-                      style={{ background: '#08BD80' }}
+                      style={{ background: '#0056D2' }}
                     >
                       {uploading ? 'Uploading...' : 'Upload Image'}
                     </button>
@@ -198,7 +198,7 @@ export default function FacultyForm({ member, isNew }: { member: FacultyMember; 
             <button type="button"
               onClick={() => set('expertise', [...data.expertise, { area: '', level: 80 }])}
               className="text-sm font-semibold px-3 py-1.5 rounded-lg border-2 border-dashed"
-              style={{ borderColor: '#08BD80', color: '#08BD80' }}>
+              style={{ borderColor: '#0056D2', color: '#0056D2' }}>
               + Add Expertise
             </button>
           </div>

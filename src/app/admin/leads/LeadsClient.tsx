@@ -105,7 +105,7 @@ export default function LeadsClient({ initialLeads, lmsStudentsHref }: { initial
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider mb-1 text-[#0056D2]">CRM</p>
-          <h1 className="text-2xl font-bold text-[#07133B]">Leads</h1>
+          <h1 className="text-2xl font-bold" style={{ color: '#1043E9' }}>Leads</h1>
           <p className="text-sm text-gray-500 mt-1">Website enquiries and offline walk-ins in one pipeline.</p>
         </div>
         <div className="flex gap-2">

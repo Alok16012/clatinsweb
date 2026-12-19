@@ -134,7 +134,7 @@ export default function SetupClient() {
   return (
     <div className="max-w-3xl">
       <div className="mb-6">
-        <h1 className="text-2xl font-black text-gray-900">Database Setup</h1>
+        <h1 className="text-2xl font-bold" style={{ color: '#1043E9' }}>Database Setup</h1>
         <p className="text-gray-500 text-sm mt-0.5">Check Supabase table status and run migrations</p>
       </div>
 

@@ -118,7 +118,7 @@ export default function BatchForm({ batch, isNew, courses = [] }: { batch: Batch
 
   const isMentorship = data.category === 'mentorship';
   const isMock = data.category === 'mock';
-  const accent = isMock ? '#3B82F6' : '#08BD80';
+  const accent = isMock ? '#3B82F6' : '#0056D2';
   const categoryName = isMentorship ? 'MENTORSHIP' : isMock ? 'MOCK' : '';
   const pageNote = isMentorship || isMock
     ? 'This category uses the same course cards and batch detail page style as Offline/Online. Fill the same sections below; only the text/category changes.'
@@ -156,7 +156,7 @@ export default function BatchForm({ batch, isNew, courses = [] }: { batch: Batch
       {toast && <Toast message={toast.msg} type={toast.type} />}
       <div className="flex items-center gap-3 mb-6">
         <button onClick={() => router.back()} className="text-gray-400 hover:text-gray-700 transition-colors">← Back</button>
-        <h1 className="text-2xl font-black text-gray-900">{isNew ? 'New Batch' : `Edit: ${batch.name}`}</h1>
+        <h1 className="text-2xl font-bold" style={{ color: '#1043E9' }}>{isNew ? 'New Batch' : `Edit: ${batch.name}`}</h1>
         {!isNew && (
           <button onClick={handleDelete} className="ml-auto text-sm font-semibold px-4 py-2 rounded-xl text-red-500 border border-red-200 hover:bg-red-50 transition-colors">
             🗑 Delete
@@ -298,7 +298,7 @@ export default function BatchForm({ batch, isNew, courses = [] }: { batch: Batch
             <button type="button"
               onClick={() => setDetail('aboutFeatures', [...aboutFeatures, { title: '', subtitle: '' }])}
               className="text-sm font-semibold px-3 py-1.5 rounded-lg border-2 border-dashed"
-              style={{ borderColor: '#08BD80', color: '#08BD80' }}>
+              style={{ borderColor: '#0056D2', color: '#0056D2' }}>
               + Add Feature Card
             </button>
           </div>
@@ -340,7 +340,7 @@ export default function BatchForm({ batch, isNew, courses = [] }: { batch: Batch
             <button type="button"
               onClick={() => setDetail('strategySections', [...strategySections, { title: '', subtitle: '', items: [''] }])}
               className="text-sm font-semibold px-3 py-1.5 rounded-lg border-2 border-dashed"
-              style={{ borderColor: '#08BD80', color: '#08BD80' }}>
+              style={{ borderColor: '#0056D2', color: '#0056D2' }}>
               + Add Strategy Card
             </button>
           </div>
@@ -378,7 +378,7 @@ export default function BatchForm({ batch, isNew, courses = [] }: { batch: Batch
             <button type="button"
               onClick={() => setDetail('plans', [...plans, { name: '', price: '', features: [''] }])}
               className="text-sm font-semibold px-3 py-1.5 rounded-lg border-2 border-dashed"
-              style={{ borderColor: '#08BD80', color: '#08BD80' }}>
+              style={{ borderColor: '#0056D2', color: '#0056D2' }}>
               + Add Plan
             </button>
           </div>
@@ -420,7 +420,7 @@ export default function BatchForm({ batch, isNew, courses = [] }: { batch: Batch
             <button type="button"
               onClick={() => setDetail('faqs', [...faqs, { question: '', answer: '' }])}
               className="text-sm font-semibold px-3 py-1.5 rounded-lg border-2 border-dashed"
-              style={{ borderColor: '#08BD80', color: '#08BD80' }}>
+              style={{ borderColor: '#0056D2', color: '#0056D2' }}>
               + Add FAQ
             </button>
           </div>
@@ -462,7 +462,7 @@ export default function BatchForm({ batch, isNew, courses = [] }: { batch: Batch
             <button type="button"
               onClick={() => setDetail('reviews', [...reviews, { name: '', badge: '', text: '' }])}
               className="text-sm font-semibold px-3 py-1.5 rounded-lg border-2 border-dashed"
-              style={{ borderColor: '#08BD80', color: '#08BD80' }}>
+              style={{ borderColor: '#0056D2', color: '#0056D2' }}>
               + Add Review
             </button>
           </div>

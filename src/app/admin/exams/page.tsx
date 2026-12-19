@@ -12,12 +12,12 @@ export default async function AdminExams() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-black text-gray-900">Exams</h1>
+          <h1 className="text-2xl font-bold" style={{ color: '#1043E9' }}>Exams</h1>
           <p className="text-gray-500 text-sm mt-0.5">{exams.length} exams</p>
         </div>
         <Link href="/admin/exams/new"
           className="px-5 py-2.5 rounded-xl font-bold text-white text-sm"
-          style={{ background: '#08BD80' }}>
+          style={{ background: '#0056D2' }}>
           + New Exam
         </Link>
       </div>
@@ -40,7 +40,7 @@ export default async function AdminExams() {
                 </Link>
                 <Link href={`/admin/exams/${exam.slug}`}
                   className="text-xs font-semibold px-3 py-1.5 rounded-lg"
-                  style={{ background: '#E6FAF4', color: '#08BD80' }}>
+                  style={{ background: '#E6FAF4', color: '#0056D2' }}>
                   Edit
                 </Link>
               </div>

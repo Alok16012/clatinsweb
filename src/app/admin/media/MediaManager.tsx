@@ -89,14 +89,14 @@ export default function MediaManager() {
 
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-black text-gray-900">Media Library</h1>
+          <h1 className="text-2xl font-bold" style={{ color: '#1043E9' }}>Media Library</h1>
           <p className="text-gray-500 text-sm mt-0.5">{imageFiles.length} images</p>
         </div>
         <button
           onClick={() => fileRef.current?.click()}
           disabled={uploading}
           className="px-5 py-2.5 rounded-xl font-bold text-white text-sm disabled:opacity-60"
-          style={{ background: '#08BD80' }}>
+          style={{ background: '#0056D2' }}>
           {uploading ? 'Uploading...' : '⬆ Upload Image'}
         </button>
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
@@ -109,7 +109,7 @@ export default function MediaManager() {
         onDrop={handleDrop}
         onClick={() => fileRef.current?.click()}
         className="border-2 border-dashed rounded-2xl p-10 text-center cursor-pointer transition-all mb-6"
-        style={{ borderColor: dragOver ? '#08BD80' : '#E5E7EB', background: dragOver ? '#E6FAF4' : 'white' }}>
+        style={{ borderColor: dragOver ? '#0056D2' : '#E5E7EB', background: dragOver ? '#E7EEFF' : 'white' }}>
         <div className="text-4xl mb-3">🖼️</div>
         <div className="font-semibold text-gray-700">Drop images here or click to upload</div>
         <div className="text-sm text-gray-400 mt-1">Supports JPG, PNG, GIF, WebP, SVG</div>
@@ -151,7 +151,7 @@ export default function MediaManager() {
                 <button
                   onClick={() => copyUrl(file.url)}
                   className="text-xs font-semibold mt-1 transition-colors"
-                  style={{ color: '#08BD80' }}>
+                  style={{ color: '#0056D2' }}>
                   {copied === file.url ? '✓ Copied!' : 'Copy URL'}
                 </button>
               </div>
@@ -169,7 +169,7 @@ export default function MediaManager() {
             (e.g., Faculty photo, Blog cover, Course banner).
           </p>
           <div className="font-mono text-xs bg-gray-50 rounded-xl px-4 py-3 text-gray-600">
-            Example URL: <span style={{ color: '#08BD80' }}>/uploads/1234567890-photo.jpg</span>
+            Example URL: <span style={{ color: '#0056D2' }}>/uploads/1234567890-photo.jpg</span>
           </div>
         </div>
       </div>

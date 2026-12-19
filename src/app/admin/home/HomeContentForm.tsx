@@ -166,10 +166,10 @@ export default function HomeContentForm({ initialContent }: { initialContent: Ho
       {toast && <Toast message={toast.msg} type={toast.type} />}
       <div className="flex items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-black text-gray-900">Home Page Content</h1>
+          <h1 className="text-2xl font-bold" style={{ color: '#1043E9' }}>Home Page Content</h1>
           <p className="text-sm text-gray-500 mt-1">Update homepage text, slides, stats, testimonials, FAQ and CTA content.</p>
         </div>
-        <a href="/" target="_blank" className="text-sm font-bold px-4 py-2 rounded-xl text-white" style={{ background: '#0D1837' }}>
+        <a href="/" target="_blank" className="text-sm font-bold px-4 py-2 rounded-xl text-white" style={{ background: '#07133B' }}>
           View Home
         </a>
       </div>
@@ -217,7 +217,7 @@ export default function HomeContentForm({ initialContent }: { initialContent: Ho
               </div>
             ))}
           </div>
-          <button type="button" onClick={addHeroSlide} className="text-sm font-semibold px-3 py-2 rounded-lg border-2 border-dashed" style={{ borderColor: '#f77420', color: '#f77420' }}>
+          <button type="button" onClick={addHeroSlide} className="text-sm font-semibold px-3 py-2 rounded-lg border-2 border-dashed" style={{ borderColor: '#0056D2', color: '#0056D2' }}>
             + Add Slide
           </button>
         </SectionCard>
@@ -236,7 +236,7 @@ export default function HomeContentForm({ initialContent }: { initialContent: Ho
               </div>
             ))}
           </div>
-          <button type="button" onClick={() => setHero('stats', [...data.hero.stats, { val: '', label: '' }])} className="text-sm font-semibold px-3 py-2 rounded-lg border-2 border-dashed" style={{ borderColor: '#f77420', color: '#f77420' }}>
+          <button type="button" onClick={() => setHero('stats', [...data.hero.stats, { val: '', label: '' }])} className="text-sm font-semibold px-3 py-2 rounded-lg border-2 border-dashed" style={{ borderColor: '#0056D2', color: '#0056D2' }}>
             + Add Hero Stat
           </button>
 
@@ -260,7 +260,7 @@ export default function HomeContentForm({ initialContent }: { initialContent: Ho
                   </div>
                 ))}
               </div>
-              <button type="button" onClick={() => addTopper(key)} className="text-sm font-semibold px-3 py-2 rounded-lg border-2 border-dashed" style={{ borderColor: '#f77420', color: '#f77420' }}>
+              <button type="button" onClick={() => addTopper(key)} className="text-sm font-semibold px-3 py-2 rounded-lg border-2 border-dashed" style={{ borderColor: '#0056D2', color: '#0056D2' }}>
                 + Add {key === 'toppers' ? 'Desktop' : 'Mobile'} Topper
               </button>
             </div>
@@ -293,7 +293,7 @@ export default function HomeContentForm({ initialContent }: { initialContent: Ho
               </div>
             ))}
           </div>
-          <button type="button" onClick={addStatCard} className="text-sm font-semibold px-3 py-2 rounded-lg border-2 border-dashed" style={{ borderColor: '#f77420', color: '#f77420' }}>
+          <button type="button" onClick={addStatCard} className="text-sm font-semibold px-3 py-2 rounded-lg border-2 border-dashed" style={{ borderColor: '#0056D2', color: '#0056D2' }}>
             + Add Stat Card
           </button>
         </SectionCard>
@@ -336,7 +336,7 @@ export default function HomeContentForm({ initialContent }: { initialContent: Ho
               </div>
             ))}
           </div>
-          <button type="button" onClick={addBadge} className="text-sm font-semibold px-3 py-2 rounded-lg border-2 border-dashed" style={{ borderColor: '#f77420', color: '#f77420' }}>
+          <button type="button" onClick={addBadge} className="text-sm font-semibold px-3 py-2 rounded-lg border-2 border-dashed" style={{ borderColor: '#0056D2', color: '#0056D2' }}>
             + Add Rank Badge
           </button>
 
@@ -362,7 +362,7 @@ export default function HomeContentForm({ initialContent }: { initialContent: Ho
               </div>
             ))}
           </div>
-          <button type="button" onClick={addTestimonial} className="text-sm font-semibold px-3 py-2 rounded-lg border-2 border-dashed" style={{ borderColor: '#f77420', color: '#f77420' }}>
+          <button type="button" onClick={addTestimonial} className="text-sm font-semibold px-3 py-2 rounded-lg border-2 border-dashed" style={{ borderColor: '#0056D2', color: '#0056D2' }}>
             + Add Testimonial
           </button>
         </SectionCard>
@@ -391,7 +391,7 @@ export default function HomeContentForm({ initialContent }: { initialContent: Ho
               </div>
             ))}
           </div>
-          <button type="button" onClick={addFaq} className="text-sm font-semibold px-3 py-2 rounded-lg border-2 border-dashed" style={{ borderColor: '#f77420', color: '#f77420' }}>
+          <button type="button" onClick={addFaq} className="text-sm font-semibold px-3 py-2 rounded-lg border-2 border-dashed" style={{ borderColor: '#0056D2', color: '#0056D2' }}>
             + Add FAQ
           </button>
         </SectionCard>

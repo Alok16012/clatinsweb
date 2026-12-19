@@ -60,10 +60,10 @@ export default function FooterContentForm({ initialContent }: { initialContent: 
       {toast && <Toast message={toast.msg} type={toast.type} />}
       <div className="flex items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-black text-gray-900">Footer & Global Settings</h1>
+          <h1 className="text-2xl font-bold" style={{ color: '#1043E9' }}>Footer & Global Settings</h1>
           <p className="text-sm text-gray-500 mt-1">Update logo, navbar, mobile menu, footer links, socials, phone and page banners with simple labelled fields.</p>
         </div>
-        <a href="/" target="_blank" className="text-sm font-bold px-4 py-2 rounded-xl text-white" style={{ background: '#0D1837' }}>
+        <a href="/" target="_blank" className="text-sm font-bold px-4 py-2 rounded-xl text-white" style={{ background: '#07133B' }}>
           View Website
         </a>
       </div>
@@ -160,7 +160,7 @@ export default function FooterContentForm({ initialContent }: { initialContent: 
             type="button"
             onClick={() => setSite('socials', [...data.site.socials, { label: '', href: '#', icon: '', color: '#f77420', bg: 'rgba(247,116,32,0.12)' }])}
             className="text-sm font-semibold px-3 py-2 rounded-lg border-2 border-dashed"
-            style={{ borderColor: '#f77420', color: '#f77420' }}
+            style={{ borderColor: '#0056D2', color: '#0056D2' }}
           >
             + Add Social
           </button>
