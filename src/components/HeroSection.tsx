@@ -1,21 +1,22 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { defaultHomeContent, type HomeHeroContent } from '@/data/homeContent';
+import { defaultHomeContent, type HomeBanner, type HomeHeroContent } from '@/data/homeContent';
 
 /**
  * Full-width hero banner carousel: displays one slide at a time edge-to-edge
  * with native scroll-snap, seamless looping via CSS order parking, smooth
  * auto-advance, and accessible controls.
  */
-const banners = [
-  { src: '/hero1.png', alt: 'A.K. Singh — Director, IEE CLATians', href: '/faculty/ak-singh' },
-  { src: '/hero4.png', alt: 'Personalized CLAT Mentorship Programs', href: '/mentorship-programs' },
-  { src: '/hero3.png', alt: 'Become & Excel as CLATians with guidance by expert mentors', href: '/courses' },
-  { src: '/hero2.png', alt: 'Why CLATians? Leading CLAT preparation institute', href: '/about' },
-];
-
-export default function HeroSection({ content = defaultHomeContent.hero }: { content?: HomeHeroContent }) {
+export default function HeroSection({
+  content = defaultHomeContent.hero,
+  banners: bannersProp,
+}: {
+  content?: HomeHeroContent;
+  banners?: HomeBanner[];
+}) {
+  const valid = (bannersProp ?? []).filter((b) => b.src);
+  const banners = valid.length ? valid : defaultHomeContent.banners;
   const slide = content.slides?.[0] ?? defaultHomeContent.hero.slides[0];
   const count = banners.length;
 
@@ -292,7 +293,7 @@ export default function HeroSection({ content = defaultHomeContent.hero }: { con
         >
           {banners.map((b, i) => (
             <a
-              key={b.src}
+              key={`${b.src}-${i}`}
               href={b.href}
               role="group"
               aria-roledescription="slide"

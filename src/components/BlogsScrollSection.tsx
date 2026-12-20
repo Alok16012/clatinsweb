@@ -2,13 +2,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { blogs as staticBlogs, type Blog } from '@/data/blogs';
 import { sortBlogsNewestFirst } from '@/lib/blogDate';
+import { defaultHomeContent, type HomeSectionHeader } from '@/data/homeContent';
 
 /**
  * The CLATians Journal — a featured article on the left, the latest
  * articles listed on the right, with category filters on top.
  * On mobile the list turns into a swipeable row of cards.
  */
-export default function BlogsScrollSection() {
+export default function BlogsScrollSection({ header = defaultHomeContent.blogsHeader }: { header?: HomeSectionHeader }) {
   const [blogs, setBlogs] = useState<Blog[]>(() => sortBlogsNewestFirst(staticBlogs));
   const [cat, setCat] = useState('All');
 
@@ -36,12 +37,13 @@ export default function BlogsScrollSection() {
       <div className="max-w-7xl mx-auto px-4 md:px-10">
         <div className="flex items-end justify-between gap-4 mb-4 md:mb-6">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#0056D2' }}>The CLATians Journal</p>
+            {header.eyebrow && <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#0056D2' }}>{header.eyebrow}</p>}
             <h2 className="font-bold leading-tight" style={{ color: '#111827', fontSize: 'clamp(20px, 2.4vw, 30px)' }}>
-              Read, learn & stay exam-ready
+              {header.title}
             </h2>
+            {header.subtitle && <p className="mt-1 text-sm" style={{ color: '#6B7280' }}>{header.subtitle}</p>}
           </div>
-          <a href="/blogs" className="text-sm font-semibold flex-shrink-0" style={{ color: '#0056D2' }}>View all →</a>
+          {header.linkLabel && <a href={header.linkHref || '/blogs'} className="text-sm font-semibold flex-shrink-0" style={{ color: '#0056D2' }}>{header.linkLabel}</a>}
         </div>
 
         {/* Category filter */}

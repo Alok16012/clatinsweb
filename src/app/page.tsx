@@ -20,9 +20,9 @@ export default async function Home() {
     <main>
       <Navbar />
       {/* 1. Attention */}
-      <HeroSection content={homeContent.hero} />
+      <HeroSection content={homeContent.hero} banners={homeContent.banners} />
       {/* 2. Trust — Faculty mentors strip */}
-      <FacultyStrip faculty={faculty} />
+      <FacultyStrip faculty={faculty} header={homeContent.facultyStrip} />
       {/* 3. Courses — which program fits me */}
       <section
         id="courses"
@@ -62,13 +62,13 @@ export default async function Home() {
         </div>
       </section>
       {/* 4. Intent — which exam am I preparing for */}
-      <ExamsSection exams={exams} />
+      <ExamsSection exams={exams} header={homeContent.examsHeader} />
       {/* 5. Proof — results from real students */}
       <TestimonialsSection content={homeContent.testimonials} />
       {/* 7. Free tool — engagement & lead capture */}
       <CollegePredictorSection content={homeContent.predictor} />
       {/* 8. Content — trust & SEO */}
-      <BlogsScrollSection />
+      <BlogsScrollSection header={homeContent.blogsHeader} />
       {/* 9. Last doubts */}
       <FAQSection content={homeContent.faq} />
       {/* 10. Closing call to action */}

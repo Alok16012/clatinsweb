@@ -3,13 +3,14 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { facultyMembers as defaultFaculty, type FacultyMember } from '@/data/faculty';
+import { defaultHomeContent, type HomeSectionHeader } from '@/data/homeContent';
 
 /**
  * Compact horizontal faculty slider sitting directly below the Hero section.
  * Displays a bold headline, subtitle, "Meet Our Faculty" CTA button, and
  * a scrollable horizontal slider of faculty avatars with prev/next controls.
  */
-export default function FacultyStrip({ faculty }: { faculty: FacultyMember[] }) {
+export default function FacultyStrip({ faculty, header = defaultHomeContent.facultyStrip }: { faculty: FacultyMember[]; header?: HomeSectionHeader }) {
   // Ensure at least the default 8 teachers are available to slide through
   const seen = new Set(faculty.map((f) => f.slug));
   const merged =
@@ -65,19 +66,21 @@ export default function FacultyStrip({ faculty }: { faculty: FacultyMember[] }) 
               className="font-bold leading-snug"
               style={{ color: '#0056D2', fontSize: 'clamp(20px, 2.4vw, 28px)' }}
             >
-              Your CLAT Preparation is guided by them.
+              {header.title}
             </h2>
-            <p className="mt-1 text-sm md:text-[15px]" style={{ color: '#4B5563' }}>
-              Experienced NLU mentors, senior advocates, and subject specialists backing every step of your journey.
-            </p>
+            {header.subtitle && (
+              <p className="mt-1 text-sm md:text-[15px]" style={{ color: '#4B5563' }}>
+                {header.subtitle}
+              </p>
+            )}
           </div>
 
           <Link
-            href="/faculty"
+            href={header.linkHref || '/faculty'}
             className="inline-flex items-center justify-center flex-shrink-0 px-5 py-2.5 rounded-lg text-sm font-semibold text-white transition hover:brightness-110 shadow-sm self-start sm:self-auto"
             style={{ background: '#0056D2' }}
           >
-            Meet Our Faculty
+            {header.linkLabel}
           </Link>
         </div>
 

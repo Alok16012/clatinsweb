@@ -3,32 +3,6 @@ import { useState } from 'react';
 import { defaultHomeContent, type HomeFaqContent } from '@/data/homeContent';
 import { useSiteSettings } from '@/components/SiteSettingsProvider';
 
-const faqs = [
-  {
-    q: 'What is the exam pattern for CLAT 2026?',
-    a: 'CLAT 2026 is a 2-hour Computer Based Test (CBT) with 120 questions across five sections: English Language (22–26 Qs), Current Affairs & GK (28–32 Qs), Legal Reasoning (28–32 Qs), Logical Reasoning (22–26 Qs), and Quantitative Techniques (10–14 Qs). Each correct answer awards 1 mark; -0.25 for every wrong answer.',
-  },
-  {
-    q: 'When is the CLAT 2026 exam scheduled?',
-    a: 'CLAT 2026 is expected in December 2025. The official notification is typically released around August–September. CLATians keeps you updated with the latest dates and notifications.',
-  },
-  {
-    q: 'What are the eligibility criteria for CLAT UG?',
-    a: 'Candidates must have passed Class 12 or equivalent. General/OBC/NRI candidates need minimum 45% marks; SC/ST candidates need 40%. There is no upper age limit for the CLAT UG programme.',
-  },
-  {
-    q: 'How many NLUs participate in CLAT?',
-    a: 'Currently 23 National Law Universities participate in CLAT. This includes NLSIU Bangalore, NALSAR Hyderabad, NLIU Bhopal, WBNUJS Kolkata, NLU Jodhpur and many more — offering 2700+ UG seats combined.',
-  },
-  {
-    q: 'Does CLATians provide mock tests for CLAT 2026?',
-    a: 'Yes! CLATians offers 10, 20 and 40 full-length CLAT mock test bundles. Each test simulates the real exam with detailed solutions, section-wise analytics, all-India rank, and performance tracking.',
-  },
-  {
-    q: 'Can I join CLATians if I am in Class 11?',
-    a: 'Absolutely! CLATians\' Foundation batch (CLAT 2027) is designed for Class 11 students. Starting early gives you more time to build concepts, attempt more mocks, and secure a top NLU rank.',
-  },
-];
 
 export default function FAQSection({ content = defaultHomeContent.faq }: { content?: HomeFaqContent }) {
   const faqs = content.items?.length ? content.items : defaultHomeContent.faq.items;
@@ -48,30 +22,29 @@ export default function FAQSection({ content = defaultHomeContent.faq }: { conte
             style={{ background: 'linear-gradient(140deg,#0047B3 0%,#0056D2 55%,#3FA9F5 100%)', boxShadow: '0 7px 16px rgba(36,88,206,0.25)' }}>
             <span className="absolute -right-10 -bottom-14 w-44 h-44 rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }} />
             <div className="relative">
-              <span className="inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full mb-2.5" style={{ background: '#FFC531', color: '#3A2A00' }}>
-                Admissions Open
-              </span>
-              <h3 className="text-lg font-bold leading-snug">CLAT 2026 &amp; 2027 batches are filling up</h3>
-              <p className="mt-1.5 text-[13px]" style={{ color: 'rgba(255,255,255,0.88)' }}>Everything you need to crack CLAT, under one roof.</p>
+              {content.promoBadge && (
+                <span className="inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full mb-2.5" style={{ background: '#FFC531', color: '#3A2A00' }}>
+                  {content.promoBadge}
+                </span>
+              )}
+              <h3 className="text-lg font-bold leading-snug">{content.promoTitle}</h3>
+              {content.promoText && <p className="mt-1.5 text-[13px]" style={{ color: 'rgba(255,255,255,0.88)' }}>{content.promoText}</p>}
               <ul className="mt-5 space-y-3">
-                {[
-                  ['🏫', 'Offline classes', 'Daily sessions at our Patna centre'],
-                  ['💻', 'Online live batches', 'Live + recorded, learn from anywhere'],
-                  ['📝', 'Full-length mock tests', 'Detailed analysis after every test'],
-                  ['🎯', 'Personal mentorship', 'Guidance from A.K. Singh & team'],
-                ].map(([icon, title, sub]) => (
-                  <li key={title} className="flex items-start gap-3">
-                    <span className="w-9 h-9 rounded-lg flex-shrink-0 flex items-center justify-center text-lg" style={{ background: 'rgba(255,255,255,0.16)' }}>{icon}</span>
+                {(content.promoPoints ?? []).map((p, i) => (
+                  <li key={`${p.title}-${i}`} className="flex items-start gap-3">
+                    <span className="w-9 h-9 rounded-lg flex-shrink-0 flex items-center justify-center text-lg" style={{ background: 'rgba(255,255,255,0.16)' }}>{p.icon}</span>
                     <span>
-                      <span className="block text-sm font-semibold leading-tight">{title}</span>
-                      <span className="block text-xs mt-0.5" style={{ color: 'rgba(255,255,255,0.8)' }}>{sub}</span>
+                      <span className="block text-sm font-semibold leading-tight">{p.title}</span>
+                      <span className="block text-xs mt-0.5" style={{ color: 'rgba(255,255,255,0.8)' }}>{p.desc}</span>
                     </span>
                   </li>
                 ))}
               </ul>
-              <a href="/admission" className="mt-6 flex items-center justify-center py-2.5 rounded-lg bg-white text-sm font-semibold transition hover:-translate-y-0.5" style={{ color: '#0056D2' }}>
-                Apply for admission →
-              </a>
+              {content.promoButtonLabel && (
+                <a href={content.promoButtonLink || '/admission'} className="mt-6 flex items-center justify-center py-2.5 rounded-lg bg-white text-sm font-semibold transition hover:-translate-y-0.5" style={{ color: '#0056D2' }}>
+                  {content.promoButtonLabel}
+                </a>
+              )}
               <div className="mt-2.5 grid grid-cols-2 gap-2">
                 <a href={content.primaryLink} className="flex items-center justify-center py-2 rounded-lg text-xs font-semibold text-white" style={{ background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.3)' }}>
                   {content.primaryLabel}

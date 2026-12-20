@@ -8,11 +8,8 @@ import type {
   AdmissionEnrollment,
   AdmissionFaq,
   AdmissionOption,
-  AdmissionRecentStudent,
-  AdmissionResource,
   AdmissionScholarshipSlab,
   AdmissionStep,
-  AdmissionTestimonial,
   AdmissionTopper,
   AdmissionTrustPoint,
   HomeContent,
@@ -104,26 +101,16 @@ export default function AdmissionContentForm({ initialContent }: { initialConten
           <StringArrayEditor label="Hero badges" items={admission.hero.badges} onChange={(items) => setSection('hero', { ...admission.hero, badges: items })} />
         </SectionCard>
 
-        <SectionCard title="Urgency & Batch Section">
+        <SectionCard title="Urgency strip">
           <FieldGroup label="Urgency strip text">
             <TextareaInput value={admission.urgencyText} onChange={(value) => setSection('urgencyText', value)} rows={2} />
           </FieldGroup>
-          <div className="grid md:grid-cols-3 gap-4">
-            <FieldGroup label="Batch eyebrow"><TextInput value={admission.batchSection.eyebrow} onChange={(value) => setSection('batchSection', { ...admission.batchSection, eyebrow: value })} /></FieldGroup>
-            <FieldGroup label="Batch title"><TextInput value={admission.batchSection.title} onChange={(value) => setSection('batchSection', { ...admission.batchSection, title: value })} /></FieldGroup>
-            <FieldGroup label="Batch subtitle"><TextInput value={admission.batchSection.subtitle} onChange={(value) => setSection('batchSection', { ...admission.batchSection, subtitle: value })} /></FieldGroup>
-          </div>
         </SectionCard>
 
         <EnrollmentEditor
           title="Live Enrollment Popups"
           items={admission.enrollments}
           onChange={(items) => setSection('enrollments', items)}
-        />
-        <RecentStudentEditor
-          title="Recent Enrollment Card"
-          items={admission.recentStudents}
-          onChange={(items) => setSection('recentStudents', items)}
         />
 
         <SectionCard title="Admission Process">
@@ -195,14 +182,6 @@ export default function AdmissionContentForm({ initialContent }: { initialConten
           <ScholarshipSlabEditor items={admission.scholarship.slabs} onChange={(items) => setSection('scholarship', { ...admission.scholarship, slabs: items })} />
         </SectionCard>
 
-        <SectionCard title="Free Resources">
-          <div className="grid md:grid-cols-3 gap-4">
-            <FieldGroup label="Eyebrow"><TextInput value={admission.freeResources.eyebrow} onChange={(value) => setSection('freeResources', { ...admission.freeResources, eyebrow: value })} /></FieldGroup>
-            <FieldGroup label="Title"><TextInput value={admission.freeResources.title} onChange={(value) => setSection('freeResources', { ...admission.freeResources, title: value })} /></FieldGroup>
-            <FieldGroup label="Subtitle"><TextInput value={admission.freeResources.subtitle} onChange={(value) => setSection('freeResources', { ...admission.freeResources, subtitle: value })} /></FieldGroup>
-          </div>
-          <ResourceEditor items={admission.freeResources.items} onChange={(items) => setSection('freeResources', { ...admission.freeResources, items })} />
-        </SectionCard>
 
         <SectionCard title="Admission FAQs">
           <div className="grid md:grid-cols-3 gap-4">
@@ -215,14 +194,10 @@ export default function AdmissionContentForm({ initialContent }: { initialConten
           <FaqEditor items={admission.faq.items} onChange={(items) => setSection('faq', { ...admission.faq, items })} />
         </SectionCard>
 
-        <SectionCard title="Testimonials">
-          <div className="grid md:grid-cols-3 gap-4">
-            <FieldGroup label="Eyebrow"><TextInput value={admission.testimonialsSection.eyebrow} onChange={(value) => setSection('testimonialsSection', { ...admission.testimonialsSection, eyebrow: value })} /></FieldGroup>
-            <FieldGroup label="Title"><TextInput value={admission.testimonialsSection.title} onChange={(value) => setSection('testimonialsSection', { ...admission.testimonialsSection, title: value })} /></FieldGroup>
-            <FieldGroup label="Subtitle"><TextInput value={admission.testimonialsSection.subtitle} onChange={(value) => setSection('testimonialsSection', { ...admission.testimonialsSection, subtitle: value })} /></FieldGroup>
-          </div>
-          <TestimonialEditor items={admission.testimonialsSection.testimonials} onChange={(items) => setSection('testimonialsSection', { ...admission.testimonialsSection, testimonials: items })} />
-        </SectionCard>
+        <div className="rounded-xl px-4 py-3 text-sm bg-[#E7EEFF] text-[#0E2A6B] flex flex-wrap items-center justify-between gap-2">
+          <span>ℹ️ Student testimonial cards on this page are the same as the home page — edit them in Home Page › Student success. Batch cards come from LMS › Batches.</span>
+          <a href="/admin/home#results" className="font-semibold text-[#0056D2] hover:underline">Open →</a>
+        </div>
 
         <SectionCard title="Final CTA & Mobile Sticky Buttons">
           <div className="grid md:grid-cols-3 gap-4">
@@ -269,27 +244,6 @@ function EnrollmentEditor({ title, items, onChange }: { title: string; items: Ad
         ))}
       </div>
       <AddButton label="Add Enrollment" onClick={() => onChange([...items, { name: '', city: '', time: '', program: '' }])} />
-    </SectionCard>
-  );
-}
-
-function RecentStudentEditor({ title, items, onChange }: { title: string; items: AdmissionRecentStudent[]; onChange: (items: AdmissionRecentStudent[]) => void }) {
-  return (
-    <SectionCard title={title}>
-      <div className="space-y-3">
-        {items.map((item, index) => (
-          <div key={index} className="rounded-xl border border-gray-100 p-4 space-y-3">
-            <div className="flex justify-between gap-3"><h3 className="font-black text-gray-900">Student {index + 1}</h3><RemoveButton onClick={() => onChange(items.filter((_, i) => i !== index))} /></div>
-            <div className="grid md:grid-cols-3 gap-3">
-              {(['name', 'city', 'time', 'program', 'avatar'] as (keyof AdmissionRecentStudent)[]).map((key) => (
-                <FieldGroup key={key} label={key}><TextInput value={item[key]} onChange={(value) => onChange(updatePlainList(items, index, { ...item, [key]: value }))} /></FieldGroup>
-              ))}
-              <FieldGroup label="color"><ColorInput value={item.color} onChange={(value) => onChange(updatePlainList(items, index, { ...item, color: value }))} /></FieldGroup>
-            </div>
-          </div>
-        ))}
-      </div>
-      <AddButton label="Add Student" onClick={() => onChange([...items, { name: '', city: '', time: '', program: '', avatar: '', color: '#f77420' }])} />
     </SectionCard>
   );
 }
@@ -349,27 +303,6 @@ function TopperEditor({ title, items, onChange }: { title: string; items: Admiss
   );
 }
 
-function TestimonialEditor({ items, onChange }: { items: AdmissionTestimonial[]; onChange: (items: AdmissionTestimonial[]) => void }) {
-  return (
-    <div className="space-y-3">
-      {items.map((item, index) => (
-        <div key={index} className="rounded-xl border border-gray-100 p-4 space-y-3">
-          <div className="flex justify-between"><h4 className="font-bold text-gray-700">Testimonial {index + 1}</h4><RemoveButton onClick={() => onChange(items.filter((_, i) => i !== index))} /></div>
-          <div className="grid md:grid-cols-3 gap-3">
-            {(['name', 'air', 'college', 'year', 'avatar'] as (keyof AdmissionTestimonial)[]).map((key) => (
-              <FieldGroup key={key} label={key}><TextInput value={String(item[key])} onChange={(value) => onChange(updatePlainList(items, index, { ...item, [key]: value }))} /></FieldGroup>
-            ))}
-            <FieldGroup label="stars"><TextInput value={String(item.stars)} onChange={(value) => onChange(updatePlainList(items, index, { ...item, stars: Number(value) || 5 }))} /></FieldGroup>
-            <FieldGroup label="color"><ColorInput value={item.color} onChange={(value) => onChange(updatePlainList(items, index, { ...item, color: value }))} /></FieldGroup>
-          </div>
-          <FieldGroup label="Quote"><TextareaInput value={item.quote} onChange={(value) => onChange(updatePlainList(items, index, { ...item, quote: value }))} rows={3} /></FieldGroup>
-        </div>
-      ))}
-      <AddButton label="Add Testimonial" onClick={() => onChange([...items, { name: '', air: '', college: '', year: '', avatar: '', color: '#f77420', quote: '', stars: 5 }])} />
-    </div>
-  );
-}
-
 function ScholarshipSlabEditor({ items, onChange }: { items: AdmissionScholarshipSlab[]; onChange: (items: AdmissionScholarshipSlab[]) => void }) {
   return (
     <div className="space-y-3">
@@ -385,27 +318,6 @@ function ScholarshipSlabEditor({ items, onChange }: { items: AdmissionScholarshi
         </div>
       ))}
       <AddButton label="Add Slab" onClick={() => onChange([...items, { marks: '', discount: '', bg: '#fff1e8', color: '#f77420', badge: '' }])} />
-    </div>
-  );
-}
-
-function ResourceEditor({ items, onChange }: { items: AdmissionResource[]; onChange: (items: AdmissionResource[]) => void }) {
-  return (
-    <div className="space-y-3">
-      {items.map((item, index) => (
-        <div key={index} className="rounded-xl border border-gray-100 p-4 space-y-3">
-          <div className="flex justify-between"><h4 className="font-bold text-gray-700">Resource {index + 1}</h4><RemoveButton onClick={() => onChange(items.filter((_, i) => i !== index))} /></div>
-          <div className="grid md:grid-cols-3 gap-3">
-            {(['icon', 'title', 'cta', 'href'] as (keyof AdmissionResource)[]).map((key) => (
-              <FieldGroup key={key} label={key}><TextInput value={String(item[key])} onChange={(value) => onChange(updatePlainList(items, index, { ...item, [key]: value }))} /></FieldGroup>
-            ))}
-            <FieldGroup label="color"><ColorInput value={item.color} onChange={(value) => onChange(updatePlainList(items, index, { ...item, color: value }))} /></FieldGroup>
-            <FieldGroup label="background"><ColorInput value={item.bg} onChange={(value) => onChange(updatePlainList(items, index, { ...item, bg: value }))} /></FieldGroup>
-          </div>
-          <FieldGroup label="Description"><TextareaInput value={item.desc} onChange={(value) => onChange(updatePlainList(items, index, { ...item, desc: value }))} rows={2} /></FieldGroup>
-        </div>
-      ))}
-      <AddButton label="Add Resource" onClick={() => onChange([...items, { icon: '📚', title: '', desc: '', cta: '', href: '', color: '#f77420', bg: '#fff1e8' }])} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import type { Exam } from '@/data/exams';
+import { defaultHomeContent, type HomeSectionHeader } from '@/data/homeContent';
 
 /**
  * CollegeVidya-style program explorer: category list on the left,
@@ -23,7 +24,7 @@ const BADGES = [
   { bg: '#E7EEFF', color: '#0056D2' },
 ];
 
-export default function ExamsSection({ exams }: { exams: Exam[] }) {
+export default function ExamsSection({ exams, header = defaultHomeContent.examsHeader }: { exams: Exam[]; header?: HomeSectionHeader }) {
   const categories = useMemo(
     () => CATEGORIES.filter((c) => !c.codes || exams.some((e) => c.codes!.includes(e.code.toUpperCase()))),
     [exams],
@@ -38,15 +39,19 @@ export default function ExamsSection({ exams }: { exams: Exam[] }) {
         <div className="flex items-end justify-between gap-4 mb-5 md:mb-7">
           <div>
             <h2 className="font-bold leading-tight" style={{ color: '#111827', fontSize: 'clamp(20px, 2.4vw, 30px)' }}>
-              Choose your exam
+              {header.title}
             </h2>
-            <p className="mt-1 text-sm" style={{ color: '#6B7280' }}>
-              Pick a law entrance exam and see how CLATians prepares you for it.
-            </p>
+            {header.subtitle && (
+              <p className="mt-1 text-sm" style={{ color: '#6B7280' }}>
+                {header.subtitle}
+              </p>
+            )}
           </div>
-          <a href="/exams/clat" className="hidden md:inline text-sm font-semibold flex-shrink-0" style={{ color: '#0056D2' }}>
-            View all exams →
-          </a>
+          {header.linkLabel && (
+            <a href={header.linkHref || '/exams/clat'} className="hidden md:inline text-sm font-semibold flex-shrink-0" style={{ color: '#0056D2' }}>
+              {header.linkLabel}
+            </a>
+          )}
         </div>
 
         {/* Mobile category chips */}

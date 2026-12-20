@@ -99,6 +99,12 @@ export type HomeFaqContent = {
   title: string;
   subtitle: string;
   items: HomeFaqItem[];
+  promoBadge: string;
+  promoTitle: string;
+  promoText: string;
+  promoPoints: HomeFaqPromoPoint[];
+  promoButtonLabel: string;
+  promoButtonLink: string;
   ctaIcon: string;
   ctaTitle: string;
   ctaText: string;
@@ -366,9 +372,33 @@ export type SiteSettings = {
   pageBanners: SitePageBanner[];
 };
 
+export type HomeBanner = {
+  src: string;
+  alt: string;
+  href: string;
+};
+
+export type HomeSectionHeader = {
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  linkLabel: string;
+  linkHref: string;
+};
+
+export type HomeFaqPromoPoint = {
+  icon: string;
+  title: string;
+  desc: string;
+};
+
 export type HomeContent = {
   site: SiteSettings;
   admission: AdmissionContent;
+  banners: HomeBanner[];
+  facultyStrip: HomeSectionHeader;
+  examsHeader: HomeSectionHeader;
+  blogsHeader: HomeSectionHeader;
   hero: HomeHeroContent;
   stats: HomeStatCard[];
   courses: HomeCoursesHeader;
@@ -661,6 +691,33 @@ export const defaultHomeContent: HomeContent = {
       whatsappHref: 'https://wa.me/918507700177',
     },
   },
+  banners: [
+    { src: '/hero1.png', alt: 'A.K. Singh — Director, IEE CLATians', href: '/faculty/ak-singh' },
+    { src: '/hero4.png', alt: 'Personalized CLAT Mentorship Programs', href: '/mentorship-programs' },
+    { src: '/hero3.png', alt: 'Become & Excel as CLATians with guidance by expert mentors', href: '/courses' },
+    { src: '/hero2.png', alt: 'Why CLATians? Leading CLAT preparation institute', href: '/about' },
+  ],
+  facultyStrip: {
+    eyebrow: '',
+    title: 'Your CLAT Preparation is guided by them.',
+    subtitle: 'Experienced NLU mentors, senior advocates, and subject specialists backing every step of your journey.',
+    linkLabel: 'Meet Our Faculty',
+    linkHref: '/faculty',
+  },
+  examsHeader: {
+    eyebrow: '',
+    title: 'Choose your exam',
+    subtitle: 'Pick a law entrance exam and see how CLATians prepares you for it.',
+    linkLabel: 'View all exams →',
+    linkHref: '/exams/clat',
+  },
+  blogsHeader: {
+    eyebrow: 'The CLATians Journal',
+    title: 'Read, learn & stay exam-ready',
+    subtitle: '',
+    linkLabel: 'View all →',
+    linkHref: '/blogs',
+  },
   hero: {
     slides: [
       {
@@ -839,6 +896,17 @@ export const defaultHomeContent: HomeContent = {
         a: "Absolutely! CLATians' Foundation batch (CLAT 2027) is designed for Class 11 students. Starting early gives you more time to build concepts, attempt more mocks, and secure a top NLU rank.",
       },
     ],
+    promoBadge: 'Admissions Open',
+    promoTitle: 'CLAT 2026 & 2027 batches are filling up',
+    promoText: 'Everything you need to crack CLAT, under one roof.',
+    promoPoints: [
+      { icon: '🏫', title: 'Offline classes', desc: 'Daily sessions at our Patna centre' },
+      { icon: '💻', title: 'Online live batches', desc: 'Live + recorded, learn from anywhere' },
+      { icon: '📝', title: 'Full-length mock tests', desc: 'Detailed analysis after every test' },
+      { icon: '🎯', title: 'Personal mentorship', desc: 'Guidance from A.K. Singh & team' },
+    ],
+    promoButtonLabel: 'Apply for admission →',
+    promoButtonLink: '/admission',
     ctaIcon: '💬',
     ctaTitle: 'Still have questions?',
     ctaText: 'Free counselling for CLAT 2026 preparation.',
