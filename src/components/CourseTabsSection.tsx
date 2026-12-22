@@ -1,7 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import type { Batch } from '@/data/batches';
-import type { Course } from '@/data/courses';
+import type { BatchCard as Batch, CourseCard as Course } from '@/lib/cards';
 
 type CatKey = 'offline' | 'online' | 'mentorship' | 'mock';
 

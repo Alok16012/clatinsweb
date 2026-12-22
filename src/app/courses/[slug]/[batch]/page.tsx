@@ -1,5 +1,5 @@
 import { notFound, permanentRedirect, redirect } from 'next/navigation';
-import { getCourseBySlug, getBatchBySlug, getBatchesByCourse } from '@/lib/getData';
+import { getCourseBySlug, getBatchBySlug, getBatches, getBatchesByCourse } from '@/lib/getData';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import BatchStrategy from './BatchStrategy';
@@ -7,9 +7,9 @@ import JsonLd from '@/components/JsonLd';
 import { batchPath, breadcrumbLd, courseLd, faqLd, pageMeta } from '@/lib/seo';
 import type { Metadata } from 'next';
 
-// Always render with fresh data so admin edits (fee, offer, etc.) show
-// immediately instead of serving a stale statically-cached page.
-export const dynamic = 'force-dynamic';
+export async function generateStaticParams() {
+  return (await getBatches()).map((b) => ({ slug: b.courseSlug, batch: b.slug }));
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string; batch: string }> }): Promise<Metadata> {
   const { batch: batchSlug } = await params;

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthenticatedRequest } from '@/lib/auth';
+import { refreshesSite } from '@/lib/refreshSite';
 import { generateSlug } from '@/lib/dataStore';
 import { readFaculty, writeFaculty } from '@/lib/facultyStore';
 import type { FacultyMember } from '@/data/faculty';
@@ -11,7 +12,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(await readFaculty());
 }
 
-export async function POST(request: NextRequest) {
+async function create(request: NextRequest) {
   if (!isAuthenticatedRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const body = await request.json();
   const data = await readFaculty();
@@ -29,3 +30,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: String(e) }, { status: 500 });
   }
 }
+
+export const POST = refreshesSite(create);

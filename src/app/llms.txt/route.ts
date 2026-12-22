@@ -1,7 +1,7 @@
 import { getBatches, getBlogs, getCourses, getExams, getFaculty, getHomeContent } from '@/lib/getData';
 import { abs, batchPath, blogPath, clip, feeNumber, ORG } from '@/lib/seo';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 
 /** /llms.txt — a plain, always-current summary of the institute for AI assistants (llmstxt.org). */
 export async function GET() {

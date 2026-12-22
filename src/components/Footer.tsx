@@ -1,5 +1,6 @@
 'use client';
 
+import SiteImage from '@/components/SiteImage';
 import { useSiteSettings } from '@/components/SiteSettingsProvider';
 
 export default function Footer() {
@@ -13,7 +14,7 @@ export default function Footer() {
         <div className="grid grid-cols-4 gap-10">
           <div>
             <div className="mb-4">
-              <img src={settings.logoSrc} alt={settings.logoAlt} className="h-8 w-auto brightness-0 invert" />
+              <SiteImage src={settings.logoSrc} alt={settings.logoAlt} width={57} height={32} className="h-8 w-auto brightness-0 invert" />
             </div>
             <p className="text-sm leading-relaxed mb-5" style={{ color: '#9CA3AF' }}>
               {settings.footerDescription}
@@ -74,7 +75,7 @@ export default function Footer() {
 
         {/* Brand */}
         <div className="flex items-center gap-3 mb-3">
-          <img src={settings.logoSrc} alt={settings.logoAlt} className="h-8 w-auto brightness-0 invert" />
+          <SiteImage src={settings.logoSrc} alt={settings.logoAlt} width={57} height={32} className="h-8 w-auto brightness-0 invert" />
         </div>
         <p className="text-sm leading-relaxed mb-5" style={{ color: '#6B7280' }}>
           {settings.footerMobileDescription}

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthenticatedRequest } from '@/lib/auth';
+import { refreshesSite } from '@/lib/refreshSite';
 import { supabaseAdmin, isSupabaseConfigured, COURSE_COLUMNS, courseToRow } from '@/lib/supabase';
 import { readJSON, writeJSON, generateSlug } from '@/lib/dataStore';
 import { courses as defaultCourses } from '@/data/courses';
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(readJSON<Course[]>('courses.json', defaultCourses));
 }
 
-export async function POST(request: NextRequest) {
+async function create(request: NextRequest) {
   if (!isAuthenticatedRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const body = await request.json();
   if (!body.slug) body.slug = generateSlug(body.title);
@@ -37,3 +38,5 @@ export async function POST(request: NextRequest) {
   writeJSON('courses.json', data);
   return NextResponse.json(body, { status: 201 });
 }
+
+export const POST = refreshesSite(create);

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthenticatedRequest } from '@/lib/auth';
+import { refreshesSite } from '@/lib/refreshSite';
 import { supabaseAdmin } from '@/lib/supabase';
 
-export async function DELETE(
+async function remove(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -12,3 +13,5 @@ export async function DELETE(
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ success: true });
 }
+
+export const DELETE = refreshesSite(remove);

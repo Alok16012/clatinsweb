@@ -3,11 +3,14 @@ import Link from 'next/link';
 import { getCourses, getFaculty, getFacultyBySlug } from '@/lib/getData';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import SiteImage from '@/components/SiteImage';
 import JsonLd from '@/components/JsonLd';
 import { breadcrumbLd, pageMeta, personLd } from '@/lib/seo';
 import type { Metadata } from 'next';
 
-export const dynamic = 'force-dynamic';
+export async function generateStaticParams() {
+  return (await getFaculty()).map((f) => ({ slug: f.slug }));
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -50,7 +53,7 @@ export default async function FacultyPage({ params }: { params: Promise<{ slug: 
               <div className="w-24 h-24 md:w-32 md:h-32 rounded-3xl flex items-center justify-center text-white font-bold text-4xl md:text-5xl flex-shrink-0"
                 style={{ background: `linear-gradient(135deg, ${f.color}, ${f.color}aa)`, overflow: 'hidden' }}>
                 {f.photo ? (
-                  <img src={f.photo} alt={f.name} className="w-full h-full object-cover" />
+                  <SiteImage src={f.photo} alt={f.name} width={160} height={160} loading="eager" className="w-full h-full object-cover" />
                 ) : (
                   f.avatar
                 )}
@@ -110,7 +113,7 @@ export default async function FacultyPage({ params }: { params: Promise<{ slug: 
                 <a key={m.slug} href={`/faculty/${m.slug}`}
                   style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px', borderRadius: '99px', background: 'white', border: '1.5px solid #E5E9F2', textDecoration: 'none' }}>
                   <div style={{ width: '24px', height: '24px', borderRadius: '8px', background: m.color, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '10px', fontWeight: 700, overflow: 'hidden' }}>
-                    {m.photo ? <img src={m.photo} alt={m.name} className="w-full h-full object-cover" /> : m.avatar}
+                    {m.photo ? <SiteImage width={48} height={48} src={m.photo} alt={m.name} className="w-full h-full object-cover" /> : m.avatar}
                   </div>
                   <span style={{ fontSize: '11px', fontWeight: 700, color: '#07133B', whiteSpace: 'nowrap' }}>{m.name.split(' ').slice(-1)[0]}</span>
                 </a>
@@ -202,7 +205,7 @@ export default async function FacultyPage({ params }: { params: Promise<{ slug: 
                 <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
                   <div className="w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold text-xl mb-4"
                     style={{ background: f.color, overflow: 'hidden' }}>
-                    {f.photo ? <img src={f.photo} alt={f.name} className="w-full h-full object-cover" /> : f.avatar}
+                    {f.photo ? <SiteImage width={48} height={48} src={f.photo} alt={f.name} className="w-full h-full object-cover" /> : f.avatar}
                   </div>
                   <h3 className="font-bold text-base" style={{ color: '#07133B' }}>Book a Session</h3>
                   <p className="text-sm text-gray-500 mt-1 mb-4">
@@ -244,7 +247,7 @@ export default async function FacultyPage({ params }: { params: Promise<{ slug: 
                         className="flex items-center gap-3 hover:bg-gray-50 rounded-xl p-2 transition-colors">
                         <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
                           style={{ background: m.color, overflow: 'hidden' }}>
-                          {m.photo ? <img src={m.photo} alt={m.name} className="w-full h-full object-cover" /> : m.avatar}
+                          {m.photo ? <SiteImage width={48} height={48} src={m.photo} alt={m.name} className="w-full h-full object-cover" /> : m.avatar}
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="font-semibold text-xs text-gray-900 truncate">{m.name}</div>

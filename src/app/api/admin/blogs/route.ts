@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthenticatedRequest } from '@/lib/auth';
+import { refreshesSite } from '@/lib/refreshSite';
 import { generateSlug } from '@/lib/dataStore';
 import { supabaseAdmin, BLOG_COLUMNS, BLOG_LIST_COLUMNS, blogToRow } from '@/lib/supabase';
 
@@ -13,7 +14,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(data ?? []);
 }
 
-export async function POST(request: NextRequest) {
+async function create(request: NextRequest) {
   if (!isAuthenticatedRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const body = await request.json();
   // Always sanitize slug to be URL-safe
@@ -32,3 +33,5 @@ export async function POST(request: NextRequest) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json(data, { status: 201 });
 }
+
+export const POST = refreshesSite(create);

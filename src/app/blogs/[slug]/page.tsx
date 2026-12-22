@@ -2,12 +2,17 @@ import { notFound } from 'next/navigation';
 import { getBlogs, getBlogBySlug } from '@/lib/getData';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import Image from 'next/image';
+import { optimizeHtmlImages } from '@/lib/images';
 import BlogShare from './BlogShare';
 import JsonLd from '@/components/JsonLd';
 import { articleLd, blogPath, breadcrumbLd, isoDate, pageMeta } from '@/lib/seo';
 import type { Metadata } from 'next';
 
-export const dynamic = 'force-dynamic';
+// The newest articles are built ahead; older ones are cached on their first visit.
+export async function generateStaticParams() {
+  return (await getBlogs()).slice(0, 30).map((b) => ({ slug: b.slug }));
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -131,7 +136,7 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
             <p className="text-gray-500 mt-3">{blog.excerpt}</p>
             <div className="flex items-center gap-3 mt-6">
               <div className="w-10 h-10 rounded-full bg-white border border-[#DCE4F5] flex items-center justify-center overflow-hidden flex-shrink-0">
-                <img src="/logo.png" alt="CLATians" className="w-full h-full object-contain p-0.5" />
+                <Image width={40} height={40} src="/logo.png" alt="CLATians" className="w-full h-full object-contain p-0.5" />
               </div>
               <div>
                 <div className="text-[#07133B] font-semibold text-sm">{blog.author}</div>
@@ -148,7 +153,7 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
             <article className="md:col-span-2 min-w-0">
               <div className="bg-white border border-gray-100 rounded-2xl p-6 md:p-10 min-w-0">
                 {isHtmlContent(blog.content) ? (
-                  <div className="blog-content" dangerouslySetInnerHTML={{ __html: blog.content }} />
+                  <div className="blog-content" dangerouslySetInnerHTML={{ __html: optimizeHtmlImages(blog.content) }} />
                 ) : (
                   <div className="space-y-2">{renderContent(blog.content)}</div>
                 )}

@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
-import type { Exam } from '@/data/exams';
-import { defaultHomeContent, type HomeSectionHeader } from '@/data/homeContent';
+import type { ExamCard as Exam } from '@/lib/cards';
+import { type HomeSectionHeader } from '@/data/homeContent';
 
 /**
  * CollegeVidya-style program explorer: category list on the left,
@@ -24,7 +24,7 @@ const BADGES = [
   { bg: '#E7EEFF', color: '#0056D2' },
 ];
 
-export default function ExamsSection({ exams, header = defaultHomeContent.examsHeader }: { exams: Exam[]; header?: HomeSectionHeader }) {
+export default function ExamsSection({ exams, header }: { exams: Exam[]; header: HomeSectionHeader }) {
   const categories = useMemo(
     () => CATEGORIES.filter((c) => !c.codes || exams.some((e) => c.codes!.includes(e.code.toUpperCase()))),
     [exams],

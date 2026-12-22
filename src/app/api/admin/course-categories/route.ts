@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthenticatedRequest } from '@/lib/auth';
+import { refreshesSite } from '@/lib/refreshSite';
 import { generateSlug } from '@/lib/dataStore';
 import { getCourseCategories } from '@/lib/getData';
 import { COURSE_CATEGORY_COLUMNS, isSupabaseConfigured, supabaseAdmin } from '@/lib/supabase';
@@ -11,7 +12,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json(await getCourseCategories());
 }
 
-export async function POST(request: NextRequest) {
+async function create(request: NextRequest) {
   if (!isAuthenticatedRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if (!isSupabaseConfigured()) return NextResponse.json({ error: 'Database is not configured.' }, { status: 500 });
 
@@ -39,3 +40,5 @@ export async function POST(request: NextRequest) {
   }
   return NextResponse.json(data, { status: 201 });
 }
+
+export const POST = refreshesSite(create);

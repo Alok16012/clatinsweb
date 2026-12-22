@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { defaultHomeContent, type HomeTestimonial, type HomeTestimonialsContent } from '@/data/homeContent';
+import SiteImage from '@/components/SiteImage';
+import { type HomeTestimonial, type HomeTestimonialsContent } from '@/data/homeContent';
 
 function TestiCard({ t, fallbackPhoto }: { t: HomeTestimonial; fallbackPhoto?: string }) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -37,8 +38,10 @@ function TestiCard({ t, fallbackPhoto }: { t: HomeTestimonial; fallbackPhoto?: s
           style={{ background: '#FFC531' }}
         />
 
-        {showPhoto ? (
-          <img
+        {photoSrc && showPhoto ? (
+          <SiteImage
+            width={300}
+            height={160}
             src={photoSrc}
             alt={t.name}
             className="w-full h-full object-cover object-top"
@@ -121,15 +124,11 @@ function TestiCard({ t, fallbackPhoto }: { t: HomeTestimonial; fallbackPhoto?: s
 }
 
 export default function TestimonialsSection({
-  content = defaultHomeContent.testimonials,
+  content,
 }: {
-  content?: HomeTestimonialsContent;
+  content: HomeTestimonialsContent;
 }) {
-  const testimonials = content.testimonials?.length
-    ? content.testimonials
-    : defaultHomeContent.testimonials.testimonials;
-  const badges = content.badges?.length ? content.badges : defaultHomeContent.testimonials.badges;
-  const statsBar = content.statsBar?.length ? content.statsBar : defaultHomeContent.testimonials.statsBar;
+  const { testimonials, badges, statsBar } = content;
 
   // Duplicate list once for seamless continuous single-track loop
   const trackItems = [...testimonials, ...testimonials];

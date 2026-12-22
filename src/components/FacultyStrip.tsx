@@ -2,15 +2,16 @@
 
 import { useRef, useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import type { FacultyMember } from '@/data/faculty';
-import { defaultHomeContent, type HomeSectionHeader } from '@/data/homeContent';
+import SiteImage from '@/components/SiteImage';
+import type { FacultyCard as FacultyMember } from '@/lib/cards';
+import { type HomeSectionHeader } from '@/data/homeContent';
 
 /**
  * Compact horizontal faculty slider sitting directly below the Hero section.
  * Displays a bold headline, subtitle, "Meet Our Faculty" CTA button, and
  * a scrollable horizontal slider of faculty avatars with prev/next controls.
  */
-export default function FacultyStrip({ faculty, header = defaultHomeContent.facultyStrip }: { faculty: FacultyMember[]; header?: HomeSectionHeader }) {
+export default function FacultyStrip({ faculty, header }: { faculty: FacultyMember[]; header: HomeSectionHeader }) {
   // Only teachers with a real profile page — no placeholder names.
   const people = faculty.slice(0, 10);
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -125,7 +126,9 @@ export default function FacultyStrip({ faculty, header = defaultHomeContent.facu
                   >
                     {f.avatar}
                     {f.photo && (
-                      <img
+                      <SiteImage
+                        width={48}
+                        height={48}
                         src={f.photo}
                         alt={f.name}
                         className="absolute inset-0 w-full h-full object-cover"

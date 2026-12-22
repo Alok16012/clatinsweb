@@ -2,11 +2,9 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import AdmissionPlans from '@/components/AdmissionPlans';
 import TestimonialsSection from '@/components/TestimonialsSection';
-import type { Batch } from '@/data/batches';
-import type { Course } from '@/data/courses';
+import type { BatchPrice as Batch, CoursePlan as Course } from '@/lib/cards';
 import type { CourseCategory } from '@/data/courseCategories';
 import {
-  defaultHomeContent,
   type AdmissionContent,
   type AdmissionTestimonial,
   type HomeTestimonialsContent,
@@ -41,8 +39,10 @@ function useCountdown(targetDate: Date) {
       secs:  Math.floor((diff % 60000) / 1000),
     };
   };
-  const [time, setTime] = useState(calc);
+  // The page is cached, so the clock starts in the browser.
+  const [time, setTime] = useState({ days: 0, hours: 0, mins: 0, secs: 0 });
   useEffect(() => {
+    setTime(calc());
     const t = setInterval(() => setTime(calc()), 1000);
     return () => clearInterval(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -276,14 +276,14 @@ function EnrollmentToast({ enrollments }: { enrollments: AdmissionContent['enrol
 
 /* ─── Main Component ─────────────────────────────────── */
 export default function AdmissionPage({
-  content = defaultHomeContent.admission,
-  homeTestimonials = defaultHomeContent.testimonials,
+  content,
+  homeTestimonials,
   batches = [],
   courses = [],
   categories = [],
 }: {
-  content?: AdmissionContent;
-  homeTestimonials?: HomeTestimonialsContent;
+  content: AdmissionContent;
+  homeTestimonials: HomeTestimonialsContent;
   batches?: Batch[];
   courses?: Course[];
   categories?: CourseCategory[];

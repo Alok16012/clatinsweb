@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthenticatedRequest } from '@/lib/auth';
+import { refreshesSite } from '@/lib/refreshSite';
 import { supabaseAdmin, isSupabaseConfigured, COURSE_COLUMNS, courseToRow } from '@/lib/supabase';
 import { readJSON, writeJSON } from '@/lib/dataStore';
 import { courses as defaultCourses } from '@/data/courses';
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   return NextResponse.json(item);
 }
 
-export async function PUT(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+async function update(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   if (!isAuthenticatedRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { slug } = await params;
   const body = await request.json();
@@ -44,7 +45,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   return NextResponse.json(data[idx]);
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+async function remove(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   if (!isAuthenticatedRequest(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { slug } = await params;
   if (isSupabaseConfigured()) {
@@ -60,3 +61,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ s
   writeJSON('courses.json', data);
   return NextResponse.json({ success: true });
 }
+
+export const PUT = refreshesSite(update);
+export const DELETE = refreshesSite(remove);

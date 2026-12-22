@@ -1,14 +1,15 @@
 'use client';
 import { useMemo, useState } from 'react';
-import type { Blog } from '@/data/blogs';
-import { defaultHomeContent, type HomeSectionHeader } from '@/data/homeContent';
+import Image from 'next/image';
+import type { BlogCard as Blog } from '@/lib/cards';
+import { type HomeSectionHeader } from '@/data/homeContent';
 
 /**
  * The CLATians Journal — a featured article on the left, the latest
  * articles listed on the right, with category filters on top.
  * On mobile the list turns into a swipeable row of cards.
  */
-export default function BlogsScrollSection({ blogs, header = defaultHomeContent.blogsHeader }: { blogs: Blog[]; header?: HomeSectionHeader }) {
+export default function BlogsScrollSection({ blogs, header }: { blogs: Blog[]; header: HomeSectionHeader }) {
   const [cat, setCat] = useState('All');
 
 
@@ -128,7 +129,7 @@ function Byline({ blog }: { blog: Blog }) {
   return (
     <span className="flex items-center gap-2 min-w-0">
       <span className="w-7 h-7 rounded-full bg-white border border-gray-200 flex items-center justify-center overflow-hidden flex-shrink-0">
-        <img src="/logo.png" alt="" className="w-full h-full object-contain p-px" />
+        <Image width={28} height={28} src="/logo.png" alt="" className="w-full h-full object-contain p-px" />
       </span>
       <span className="text-xs truncate" style={{ color: '#374151' }}>
         <span className="font-semibold">{blog.author}</span>

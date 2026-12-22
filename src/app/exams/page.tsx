@@ -5,8 +5,6 @@ import JsonLd from '@/components/JsonLd';
 import { getExams } from '@/lib/getData';
 import { breadcrumbLd, clip, listLd, pageMeta } from '@/lib/seo';
 
-export const dynamic = 'force-dynamic';
-
 export const metadata = pageMeta({
   title: 'Law Entrance Exams in India: CLAT, AILET, CUET, MH-CET Law | CLATians',
   description: 'Pattern, syllabus, eligibility, dates and participating colleges for every major law entrance exam in India: CLAT, AILET, CUET, MH-CET Law, AIL LET and LSAT.',

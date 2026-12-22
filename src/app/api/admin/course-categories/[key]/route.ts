@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthenticatedRequest } from '@/lib/auth';
+import { refreshesSite } from '@/lib/refreshSite';
 import { isSupabaseConfigured, supabaseAdmin } from '@/lib/supabase';
 
-export async function DELETE(request: NextRequest, { params }: { params: Promise<{ key: string }> }) {
+async function remove(request: NextRequest, { params }: { params: Promise<{ key: string }> }) {
   if (!isAuthenticatedRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if (!isSupabaseConfigured()) return NextResponse.json({ error: 'Database is not configured.' }, { status: 500 });
 
@@ -23,3 +24,5 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ success: true });
 }
+
+export const DELETE = refreshesSite(remove);

@@ -2,7 +2,7 @@ import type { MetadataRoute } from 'next';
 import { getBatches, getBlogs, getCourses, getExams, getFaculty } from '@/lib/getData';
 import { abs, batchPath, blogPath, isoDate } from '@/lib/seo';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [courses, batches, exams, faculty, blogs] = await Promise.all([getCourses(), getBatches(), getExams(), getFaculty(), getBlogs()]);

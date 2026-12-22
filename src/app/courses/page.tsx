@@ -1,9 +1,8 @@
 import { getBatches, getCourseCategories, getCourses } from '@/lib/getData';
 import { breadcrumbLd, listLd, pageMeta } from '@/lib/seo';
+import { batchCard, courseCard } from '@/lib/cards';
 import JsonLd from '@/components/JsonLd';
 import CoursesClient from './CoursesClient';
-
-export const dynamic = 'force-dynamic';
 
 // ?cat=… only switches tabs, so every variant shares this one canonical.
 export const metadata = pageMeta({
@@ -17,7 +16,7 @@ export default async function CoursesPage() {
   return (
     <>
       <JsonLd graph={[breadcrumbLd([['Courses', '/courses']]), listLd('CLATians courses', courses.map((c) => ({ name: c.title, path: `/courses/${c.slug}` })))]} />
-      <CoursesClient courses={courses} batches={batches} categories={categories} />
+      <CoursesClient courses={courses.map(courseCard)} batches={batches.map(batchCard)} categories={categories} />
     </>
   );
 }

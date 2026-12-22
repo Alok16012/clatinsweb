@@ -1,6 +1,7 @@
 'use client';
 import { useState, useMemo } from 'react';
-import type { Blog } from '@/data/blogs';
+import Image from 'next/image';
+import type { BlogCard as Blog } from '@/lib/cards';
 import { parseBlogDate, sortBlogsNewestFirst } from '@/lib/blogDate';
 
 const MONTH_NAMES = [
@@ -152,7 +153,7 @@ export default function BlogsList({ blogs, categories }: { blogs: Blog[]; catego
                   <p className="text-gray-500 text-sm mt-3 leading-relaxed">{featured.excerpt}</p>
                   <div className="flex items-center gap-3 mt-6">
                     <div className="w-8 h-8 rounded-full bg-white border border-gray-200 flex items-center justify-center overflow-hidden flex-shrink-0">
-                      <img src="/logo.png" alt="CLATians" className="w-full h-full object-contain p-0.5" />
+                      <Image width={32} height={32} src="/logo.png" alt="CLATians" className="w-full h-full object-contain p-0.5" />
                     </div>
                     <div>
                       <div className="font-semibold text-xs text-gray-900">{featured.author}</div>
@@ -199,7 +200,7 @@ export default function BlogsList({ blogs, categories }: { blogs: Blog[]; catego
                     </p>
                     <div className="flex items-center gap-1.5 mt-3 pt-2 border-t border-gray-50">
                       <div className="w-5 h-5 md:w-7 md:h-7 rounded-full bg-white border border-gray-200 flex items-center justify-center overflow-hidden flex-shrink-0">
-                        <img src="/logo.png" alt="CLATians" className="w-full h-full object-contain p-px" />
+                        <Image width={32} height={32} src="/logo.png" alt="CLATians" className="w-full h-full object-contain p-px" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="font-semibold text-[9px] md:text-xs text-gray-800 truncate">{blog.author}</div>

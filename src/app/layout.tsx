@@ -8,7 +8,7 @@ import './globals.css';
 
 const poppins = Poppins({
   subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700', '800'],
+  weight: ['400', '500', '600', '700', '800'],
   variable: '--font-poppins',
 });
 
@@ -25,7 +25,9 @@ export const metadata: Metadata = {
   alternates: undefined,
 };
 
-export const dynamic = 'force-dynamic';
+// Pages are cached. Admin saves refresh them at once (see lib/refreshSite); this
+// is the safety net for edits made straight in the database.
+export const revalidate = 300;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const homeContent = await getHomeContent();

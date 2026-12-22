@@ -6,8 +6,6 @@ import JsonLd from '@/components/JsonLd';
 import { getFaculty } from '@/lib/getData';
 import { breadcrumbLd, pageMeta } from '@/lib/seo';
 
-export const dynamic = 'force-dynamic';
-
 export const metadata = pageMeta({
   path: '/about',
   title: 'About CLATians – Best CLAT Coaching Institute in Patna, Bihar',

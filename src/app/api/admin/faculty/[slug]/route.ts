@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthenticatedRequest } from '@/lib/auth';
+import { refreshesSite } from '@/lib/refreshSite';
 import { readFaculty, writeFaculty } from '@/lib/facultyStore';
 
 export const dynamic = 'force-dynamic';
@@ -12,7 +13,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   return NextResponse.json(item);
 }
 
-export async function PUT(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+async function update(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   if (!isAuthenticatedRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { slug } = await params;
   const body = await request.json();
@@ -28,7 +29,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   }
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+async function remove(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   if (!isAuthenticatedRequest(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { slug } = await params;
   const data = (await readFaculty()).filter((f) => f.slug !== slug);
@@ -39,3 +40,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ s
     return NextResponse.json({ error: String(e) }, { status: 500 });
   }
 }
+
+export const PUT = refreshesSite(update);
+export const DELETE = refreshesSite(remove);

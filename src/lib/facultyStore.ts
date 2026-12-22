@@ -7,12 +7,11 @@ const FACULTY_PATH = 'data/faculty.json';
 
 export async function readFaculty(): Promise<FacultyMember[]> {
   if (isSupabaseConfigured()) {
-    try {
-      const { data, error } = await supabaseAdmin().storage.from(FACULTY_BUCKET).download(FACULTY_PATH);
-      if (!error && data) return JSON.parse(await data.text()) as FacultyMember[];
-    } catch {
-      // Fall back to the local JSON seed below.
-    }
+    const { data, error } = await supabaseAdmin().storage.from(FACULTY_BUCKET).download(FACULTY_PATH);
+    if (data) return JSON.parse(await data.text()) as FacultyMember[];
+    // Only "no file yet" may fall through: saving after a failed read would wipe the real list.
+    const e = error as { message?: string; status?: number; statusCode?: string | number } | null;
+    if (!(e?.status === 404 || String(e?.statusCode) === '404' || /not.?found/i.test(e?.message ?? ''))) throw new Error(`Faculty list could not be read: ${e?.message ?? 'unknown error'}`);
   }
 
   return readJSON<FacultyMember[]>('faculty.json', []);

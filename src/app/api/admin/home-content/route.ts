@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthenticatedRequest } from '@/lib/auth';
+import { refreshesSite } from '@/lib/refreshSite';
 import { readJSON, writeJSON } from '@/lib/dataStore';
 import { getHomeContent, mergeHomeContent } from '@/lib/getData';
 import { isSupabaseConfigured, supabaseAdmin } from '@/lib/supabase';
@@ -12,7 +13,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json(await getHomeContent());
 }
 
-export async function PUT(request: NextRequest) {
+async function update(request: NextRequest) {
   if (!isAuthenticatedRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const body = mergeHomeContent(await request.json());
 
@@ -45,3 +46,5 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: 'Home page content could not be saved because no database is configured and the filesystem is read-only.' }, { status: 500 });
   }
 }
+
+export const PUT = refreshesSite(update);

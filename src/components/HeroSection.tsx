@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { defaultHomeContent, type HomeBanner, type HomeHeroContent } from '@/data/homeContent';
+import SiteImage from '@/components/SiteImage';
+import { type HomeBanner, type HomeHeroContent } from '@/data/homeContent';
 
 /**
  * Full-width hero banner carousel: displays one slide at a time edge-to-edge
@@ -9,15 +10,14 @@ import { defaultHomeContent, type HomeBanner, type HomeHeroContent } from '@/dat
  * auto-advance, and accessible controls.
  */
 export default function HeroSection({
-  content = defaultHomeContent.hero,
-  banners: bannersProp,
+  content,
+  banners: allBanners,
 }: {
-  content?: HomeHeroContent;
-  banners?: HomeBanner[];
+  content: HomeHeroContent;
+  banners: HomeBanner[];
 }) {
-  const valid = (bannersProp ?? []).filter((b) => b.src);
-  const banners = valid.length ? valid : defaultHomeContent.banners;
-  const slide = content.slides?.[0] ?? defaultHomeContent.hero.slides[0];
+  const banners = allBanners.filter((b) => b.src);
+  const slide = content.slides[0];
   const count = banners.length;
 
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -33,6 +33,15 @@ export default function HeroSection({
   const [interactionPaused, setInteractionPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+
+  // Only the first banner competes with the page load; the rest follow once it is done.
+  const [pageLoaded, setPageLoaded] = useState(false);
+  useEffect(() => {
+    const done = () => setPageLoaded(true);
+    if (document.readyState === 'complete') { const t = window.setTimeout(done); return () => window.clearTimeout(t); }
+    window.addEventListener('load', done, { once: true });
+    return () => window.removeEventListener('load', done);
+  }, []);
 
   const isPaused = userPaused || interactionPaused || reducedMotion;
 
@@ -300,9 +309,14 @@ export default function HeroSection({
               aria-label={`${i + 1} of ${count}`}
               className="hero-slide block w-full flex-shrink-0 overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#0056D2]"
             >
-              <img
+              <SiteImage
                 src={b.src}
                 alt={b.alt}
+                width={1024}
+                height={416}
+                sizes="(max-width: 767px) 140vw, 100vw"
+                loading={i === 0 || pageLoaded ? 'eager' : 'lazy'}
+                fetchPriority={i === 0 ? 'high' : 'auto'}
                 className="w-full h-full object-cover block"
                 draggable={false}
               />

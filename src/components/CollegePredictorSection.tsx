@@ -1,7 +1,7 @@
-import { defaultHomeContent, type HomePredictorContent } from '@/data/homeContent';
+import { type HomePredictorContent } from '@/data/homeContent';
 
 /** Closing call-to-action banner — sits right above the footer. */
-export function StartPreparationCta({ content = defaultHomeContent.predictor }: { content?: HomePredictorContent }) {
+export function StartPreparationCta({ content }: { content: HomePredictorContent }) {
   return (
     <section className="bg-white py-8 md:py-12">
       <div className="max-w-7xl mx-auto px-4 md:px-10">
@@ -32,7 +32,7 @@ export function StartPreparationCta({ content = defaultHomeContent.predictor }: 
   );
 }
 
-export default function CollegePredictorSection({ content = defaultHomeContent.predictor }: { content?: HomePredictorContent }) {
+export default function CollegePredictorSection({ content }: { content: HomePredictorContent }) {
   return (
     <section id="predictor" className="py-8 md:py-14 bg-white">
       <div className="max-w-7xl mx-auto px-4 md:px-10">

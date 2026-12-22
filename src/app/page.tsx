@@ -11,9 +11,9 @@ import CollegePredictorSection, { StartPreparationCta } from '@/components/Colle
 import Footer from '@/components/Footer';
 import JsonLd from '@/components/JsonLd';
 import { getBatches, getBlogs, getCourses, getExams, getFaculty, getHomeContent } from '@/lib/getData';
+import { batchCard, blogCard, courseCard, examCard, facultyCard } from '@/lib/cards';
 import { faqLd, websiteLd } from '@/lib/seo';
 
-export const dynamic = 'force-dynamic';
 export const metadata = { alternates: { canonical: '/' } };
 
 export default async function Home() {
@@ -26,7 +26,7 @@ export default async function Home() {
       {/* 1. Attention */}
       <HeroSection content={homeContent.hero} banners={homeContent.banners} />
       {/* 2. Trust — Faculty mentors strip */}
-      <FacultyStrip faculty={faculty} header={homeContent.facultyStrip} />
+      <FacultyStrip faculty={faculty.slice(0, 10).map(facultyCard)} header={homeContent.facultyStrip} />
       {/* 3. Courses — which program fits me */}
       <section
         id="courses"
@@ -61,18 +61,18 @@ export default async function Home() {
           </div>
 
           <div className="md:px-10">
-            <CourseTabsSection courses={courses} batches={batches} />
+            <CourseTabsSection courses={courses.map(courseCard)} batches={batches.map(batchCard)} />
           </div>
         </div>
       </section>
       {/* 4. Intent — which exam am I preparing for */}
-      <ExamsSection exams={exams} header={homeContent.examsHeader} />
+      <ExamsSection exams={exams.map(examCard)} header={homeContent.examsHeader} />
       {/* 5. Proof — results from real students */}
       <TestimonialsSection content={homeContent.testimonials} />
       {/* 7. Free tool — engagement & lead capture */}
       <CollegePredictorSection content={homeContent.predictor} />
       {/* 8. Content — trust & SEO */}
-      <BlogsScrollSection blogs={blogs.slice(0, 30)} header={homeContent.blogsHeader} />
+      <BlogsScrollSection blogs={blogs.slice(0, 30).map(blogCard)} header={homeContent.blogsHeader} />
       {/* 9. Last doubts */}
       <FAQSection content={homeContent.faq} />
       {/* 10. Closing call to action */}

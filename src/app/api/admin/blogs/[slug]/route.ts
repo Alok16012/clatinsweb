@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthenticatedRequest } from '@/lib/auth';
+import { refreshesSite } from '@/lib/refreshSite';
 import { generateSlug } from '@/lib/dataStore';
 import { supabaseAdmin, BLOG_COLUMNS, blogToRow } from '@/lib/supabase';
 
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   return NextResponse.json(data);
 }
 
-export async function PUT(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+async function update(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   if (!isAuthenticatedRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { slug } = await params;
   const decodedSlug = decodeURIComponent(slug);
@@ -37,7 +38,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   return NextResponse.json(data);
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+async function remove(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   if (!isAuthenticatedRequest(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { slug } = await params;
   const decodedSlug = decodeURIComponent(slug);
@@ -45,3 +46,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ s
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ success: true });
 }
+
+export const PUT = refreshesSite(update);
+export const DELETE = refreshesSite(remove);

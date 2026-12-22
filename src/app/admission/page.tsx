@@ -2,6 +2,7 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import AdmissionPage from '@/components/AdmissionPage';
 import ManagedPageBanner from '@/components/ManagedPageBanner';
+import { batchPrice, coursePlan } from '@/lib/cards';
 import JsonLd from '@/components/JsonLd';
 import { breadcrumbLd, faqLd, pageMeta } from '@/lib/seo';
 import { getBatches, getCourseCategories, getCourses, getHomeContent } from '@/lib/getData';
@@ -11,8 +12,6 @@ export const metadata = pageMeta({
   description: 'Admission to CLATians: compare batches and fees, see the scholarship test and apply online. Offline in Patna, online and mentorship. Call 8507700177.',
   path: '/admission',
 });
-
-export const dynamic = 'force-dynamic';
 
 export default async function Admission() {
   const [homeContent, batches, courses, categories] = await Promise.all([
@@ -30,8 +29,8 @@ export default async function Admission() {
       <AdmissionPage
         content={homeContent.admission}
         homeTestimonials={homeContent.testimonials}
-        batches={batches}
-        courses={courses}
+        batches={batches.map(batchPrice)}
+        courses={courses.map(coursePlan)}
         categories={categories}
       />
       <Footer />

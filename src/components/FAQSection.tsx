@@ -1,11 +1,11 @@
 'use client';
 import { useState } from 'react';
-import { defaultHomeContent, type HomeFaqContent } from '@/data/homeContent';
+import { type HomeFaqContent } from '@/data/homeContent';
 import { useSiteSettings } from '@/components/SiteSettingsProvider';
 
 
-export default function FAQSection({ content = defaultHomeContent.faq }: { content?: HomeFaqContent }) {
-  const faqs = content.items?.length ? content.items : defaultHomeContent.faq.items;
+export default function FAQSection({ content }: { content: HomeFaqContent }) {
+  const faqs = content.items;
   const [open, setOpen] = useState<number | null>(0);
   const [showAll, setShowAll] = useState(false);
   const settings = useSiteSettings();

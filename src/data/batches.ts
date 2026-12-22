@@ -917,7 +917,3 @@ export const batches: Batch[] = [
 export function getBatchesByCourse(courseSlug: string): Batch[] {
   return batches.filter((b) => b.courseSlug === courseSlug);
 }
-
-export function getBatch(courseSlug: string, batchSlug: string): Batch | undefined {
-  return batches.find((b) => b.courseSlug === courseSlug && b.slug === batchSlug);
-}

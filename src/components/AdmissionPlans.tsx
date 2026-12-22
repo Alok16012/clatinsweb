@@ -2,8 +2,7 @@
 
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import type { Batch } from '@/data/batches';
-import type { Course } from '@/data/courses';
+import type { BatchPrice as Batch, CoursePlan as Course } from '@/lib/cards';
 import type { CourseCategory } from '@/data/courseCategories';
 import { useSiteSettings } from '@/components/SiteSettingsProvider';
 

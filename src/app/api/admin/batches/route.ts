@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthenticatedRequest } from '@/lib/auth';
+import { refreshesSite } from '@/lib/refreshSite';
 import { supabaseAdmin, isSupabaseConfigured, BATCH_COLUMNS, batchToRow } from '@/lib/supabase';
 import { readJSON, writeJSON, generateSlug } from '@/lib/dataStore';
 import { batches as defaultBatches } from '@/data/batches';
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(readJSON<Batch[]>('batches.json', defaultBatches));
 }
 
-export async function POST(request: NextRequest) {
+async function create(request: NextRequest) {
   if (!isAuthenticatedRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const body = await request.json();
 
@@ -63,3 +64,5 @@ export async function POST(request: NextRequest) {
   writeJSON('batches.json', data);
   return NextResponse.json(body, { status: 201 });
 }
+
+export const POST = refreshesSite(create);

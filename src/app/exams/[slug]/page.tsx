@@ -6,8 +6,6 @@ import JsonLd from '@/components/JsonLd';
 import { breadcrumbLd, examYear, faqLd, pageMeta } from '@/lib/seo';
 import type { Metadata } from 'next';
 
-export const dynamic = 'force-dynamic';
-
 export async function generateStaticParams() {
   const exams = await getExams();
   return exams.map((e) => ({ slug: e.slug }));

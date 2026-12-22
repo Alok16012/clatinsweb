@@ -1,18 +1,18 @@
 'use client';
 
 import { createContext, useContext } from 'react';
-import { defaultHomeContent, type SiteSettings } from '@/data/homeContent';
+import type { SiteSettings } from '@/data/homeContent';
 
-const SiteSettingsContext = createContext<SiteSettings>(defaultHomeContent.site);
+const SiteSettingsContext = createContext<SiteSettings | null>(null);
 
 export function SiteSettingsProvider({ settings, children }: { settings: SiteSettings; children: React.ReactNode }) {
   return (
-    <SiteSettingsContext.Provider value={{ ...defaultHomeContent.site, ...settings }}>
-      {children}
-    </SiteSettingsContext.Provider>
+    <SiteSettingsContext.Provider value={settings}>{children}</SiteSettingsContext.Provider>
   );
 }
 
 export function useSiteSettings() {
-  return useContext(SiteSettingsContext);
+  const settings = useContext(SiteSettingsContext);
+  if (!settings) throw new Error('useSiteSettings needs SiteSettingsProvider');
+  return settings;
 }

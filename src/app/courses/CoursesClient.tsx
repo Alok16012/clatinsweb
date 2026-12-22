@@ -1,8 +1,6 @@
 'use client';
-import { useState, useEffect, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import type { Course } from '@/data/courses';
-import type { Batch } from '@/data/batches';
+import { useState, useEffect } from 'react';
+import type { BatchCard as Batch, CourseCard as Course } from '@/lib/cards';
 import type { CourseCategory } from '@/data/courseCategories';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
@@ -309,23 +307,18 @@ function MobileBatchCard({ batch }: { batch: Batch }) {
 // ─── Main Page ─────────────────────────────────────────────────────────────
 type Props = { courses: Course[]; batches: Batch[]; categories: CourseCategory[] };
 
-function CoursesPageInner({ courses, batches, categories }: Props) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const catParam = searchParams.get('cat');
-  const initial = catParam && categories.some((c) => c.key === catParam) ? catParam : categories[0]?.key ?? 'offline';
-  const [activeTab, setActiveTab] = useState(initial);
+export default function CoursesClient({ courses, batches, categories }: Props) {
+  const [activeTab, setActiveTab] = useState(categories[0]?.key ?? 'offline');
 
-
+  // One cached page serves every tab, so ?cat=… is read in the browser.
   useEffect(() => {
-    const validKeys = categories.map((category) => category.key);
-    if (catParam && validKeys.includes(catParam)) setActiveTab(catParam);
-    else if (!validKeys.includes(activeTab) && categories[0]) setActiveTab(categories[0].key);
-  }, [catParam, categories, activeTab]);
+    const cat = new URLSearchParams(window.location.search).get('cat');
+    if (cat && categories.some((c) => c.key === cat)) setActiveTab(cat);
+  }, [categories]);
 
   function selectTab(tab: string) {
     setActiveTab(tab);
-    router.replace(`/courses?cat=${tab}`, { scroll: false });
+    window.history.replaceState(null, '', `/courses?cat=${tab}`);
   }
 
   function getTabCount(key: string) {
@@ -498,13 +491,5 @@ function CoursesPageInner({ courses, batches, categories }: Props) {
       </main>
       <Footer />
     </>
-  );
-}
-
-export default function CoursesClient(props: Props) {
-  return (
-    <Suspense fallback={null}>
-      <CoursesPageInner {...props} />
-    </Suspense>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import SiteImage from '@/components/SiteImage';
 import { useSiteSettings } from '@/components/SiteSettingsProvider';
 import type { SiteLink } from '@/data/homeContent';
 
@@ -21,7 +22,7 @@ export default function Navbar() {
       >
         <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
           <a href="/" className="flex items-center flex-shrink-0">
-            <img src={settings.logoSrc} alt={settings.logoAlt} className="h-11 w-auto object-contain" />
+            <SiteImage src={settings.logoSrc} alt={settings.logoAlt} width={78} height={44} loading="eager" className="h-11 w-auto object-contain" />
           </a>
 
           <ul className="flex items-center gap-0.5 flex-1 justify-center">
@@ -117,7 +118,7 @@ export default function Navbar() {
               )}
             </button>
             <a href="/" className="flex items-center">
-              <img src={settings.logoSrc} alt={settings.logoAlt} className="h-8 w-auto object-contain" />
+              <SiteImage src={settings.logoSrc} alt={settings.logoAlt} width={57} height={32} loading="eager" className="h-8 w-auto object-contain" />
             </a>
           </div>
 

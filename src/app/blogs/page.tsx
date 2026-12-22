@@ -4,10 +4,9 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import ManagedPageBanner from '@/components/ManagedPageBanner';
 import BlogsList from './BlogsList';
+import { blogCard } from '@/lib/cards';
 import JsonLd from '@/components/JsonLd';
 import { breadcrumbLd, pageMeta } from '@/lib/seo';
-
-export const dynamic = 'force-dynamic';
 
 export const metadata = pageMeta({
   title: 'The CLATians Journal: Daily Current Affairs & CLAT Prep',
@@ -20,13 +19,9 @@ export default async function BlogsPage() {
 
   let categories: { name: string; color: string }[] = [];
   if (isSupabaseConfigured()) {
-    try {
-      const { data } = await supabaseAdmin()
-        .from('blog_categories')
-        .select(CATEGORY_COLUMNS)
-        .order('created_at', { ascending: true });
-      if (data && data.length) categories = data;
-    } catch { /* fallback: derive from blogs */ }
+    // Without a list, the categories come from the articles themselves.
+    const { data } = await supabaseAdmin().from('blog_categories').select(CATEGORY_COLUMNS).order('created_at', { ascending: true });
+    if (data?.length) categories = data;
   }
 
   return (
@@ -54,7 +49,7 @@ export default async function BlogsPage() {
           </div>
         </div>
 
-        <BlogsList blogs={blogs} categories={categories} />
+        <BlogsList blogs={blogs.map(blogCard)} categories={categories} />
       </main>
       <Footer />
     </>

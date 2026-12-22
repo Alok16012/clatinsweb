@@ -6,8 +6,9 @@ import JsonLd from '@/components/JsonLd';
 import { breadcrumbLd, courseLd, courseTitle, pageMeta } from '@/lib/seo';
 import type { Metadata } from 'next';
 
-// Always render fresh so admin edits to courses/batches show immediately.
-export const dynamic = 'force-dynamic';
+export async function generateStaticParams() {
+  return (await getCourses()).map((c) => ({ slug: c.slug }));
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;

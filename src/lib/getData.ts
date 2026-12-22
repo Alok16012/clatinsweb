@@ -24,7 +24,20 @@ import type { Blog } from '@/data/blogs';
 import type { CourseCategory } from '@/data/courseCategories';
 import type { AdmissionContent, HomeContent } from '@/data/homeContent';
 
-export async function getCourseCategories(): Promise<CourseCategory[]> {
+/**
+ * Pages are cached, so sample data must never stand in for real data that just
+ * could not be read: it would stay on the site. A table or column that does not
+ * exist yet still means "use the defaults"; any other failure is thrown, and the
+ * last good page keeps being served.
+ */
+function defaultsOnlyIfMissing(err: unknown) {
+  const code = (err as { code?: string } | null)?.code ?? '';
+  if (!['42P01', '42703', 'PGRST204', 'PGRST205'].includes(code)) {
+    throw err instanceof Error ? err : new Error((err as { message?: string } | null)?.message || 'Database read failed');
+  }
+}
+
+export const getCourseCategories = cache(async (): Promise<CourseCategory[]> => {
   if (isSupabaseConfigured()) {
     try {
       const { data, error } = await supabaseAdmin()
@@ -33,12 +46,14 @@ export async function getCourseCategories(): Promise<CourseCategory[]> {
         .order('created_at', { ascending: true });
       if (error) throw error;
       if (data !== null) return data as CourseCategory[];
-    } catch {}
+    } catch (err) {
+      defaultsOnlyIfMissing(err);
+    }
   }
   return defaultCourseCategories;
-}
+});
 
-export async function getCourses(): Promise<Course[]> {
+export const getCourses = cache(async (): Promise<Course[]> => {
   if (!isSupabaseConfigured()) return withDefaultMockCourse(readJSON<Course[]>('courses.json', defaultCourses));
   try {
     const { data, error } = await supabaseAdmin()
@@ -47,16 +62,18 @@ export async function getCourses(): Promise<Course[]> {
       .order('created_at', { ascending: true });
     if (error) throw error;
     if (data !== null && data.length > 0) return withDefaultMockCourse(data as unknown as Course[]);
-  } catch {}
+  } catch (err) {
+    defaultsOnlyIfMissing(err);
+  }
   return withDefaultMockCourse(readJSON<Course[]>('courses.json', defaultCourses));
-}
+});
 
 export async function getCourseBySlug(slug: string): Promise<Course | undefined> {
   const all = await getCourses();
   return all.find((c) => c.slug === slug);
 }
 
-export async function getBatches(): Promise<Batch[]> {
+export const getBatches = cache(async (): Promise<Batch[]> => {
   let batches: Batch[];
   if (!isSupabaseConfigured()) {
     batches = readJSON<Batch[]>('batches.json', defaultBatches);
@@ -69,10 +86,12 @@ export async function getBatches(): Promise<Batch[]> {
       .order('created_at', { ascending: true });
     if (error) throw error;
     if (data !== null) return data as unknown as Batch[];
-  } catch {}
+  } catch (err) {
+    defaultsOnlyIfMissing(err);
+  }
   batches = readJSON<Batch[]>('batches.json', defaultBatches);
   return withDefaultMentorshipBatch(batches);
-}
+});
 
 export async function getBatchesByCourse(courseSlug: string): Promise<Batch[]> {
   const all = await getBatches();
@@ -219,7 +238,7 @@ function mergeExamsWithDefaults(dbExams: Exam[]): Exam[] {
   return Array.from(merged.values());
 }
 
-export async function getExams(): Promise<Exam[]> {
+export const getExams = cache(async (): Promise<Exam[]> => {
   if (isSupabaseConfigured()) {
     try {
       const { data, error } = await supabaseAdmin()
@@ -228,12 +247,12 @@ export async function getExams(): Promise<Exam[]> {
         .order('created_at', { ascending: true });
       if (error) throw error;
       if (data) return mergeExamsWithDefaults(data as unknown as Exam[]);
-    } catch {
-      // table missing or unreachable — fall back to local/default data
+    } catch (err) {
+      defaultsOnlyIfMissing(err);
     }
   }
   return readJSON<Exam[]>('exams.json', defaultExams);
-}
+});
 
 export async function getExamBySlug(slug: string): Promise<Exam | undefined> {
   const exams = await getExams();
@@ -248,10 +267,10 @@ function isRealFaculty(f: FacultyMember) {
   return name.length > 1 && !PLACEHOLDER_NAME.test(name) && !!f.designation?.trim() && !!f.subject?.trim();
 }
 
-export async function getFaculty(): Promise<FacultyMember[]> {
+export const getFaculty = cache(async (): Promise<FacultyMember[]> => {
   const saved = (await readFaculty()).filter(isRealFaculty);
   return saved.length ? saved : defaultFaculty;
-}
+});
 
 export async function getFacultyBySlug(slug: string): Promise<FacultyMember | undefined> {
   const faculty = await getFaculty();
@@ -262,9 +281,9 @@ export async function getFacultyBySlug(slug: string): Promise<FacultyMember | un
  * Blog list for cards/listings, newest first. `content` is always an empty
  * string here — use getBlogBySlug() when the article body is needed.
  */
-export async function getBlogs(): Promise<Blog[]> {
+export const getBlogs = cache(async (): Promise<Blog[]> => {
   return sortBlogsNewestFirst(await fetchBlogList());
-}
+});
 
 async function fetchBlogList(): Promise<Blog[]> {
   if (!isSupabaseConfigured()) return defaultBlogs;
@@ -277,11 +296,12 @@ async function fetchBlogList(): Promise<Blog[]> {
     // Return Supabase data even if empty — only fall back if query itself failed
     if (data !== null) return (data as unknown as Omit<Blog, 'content'>[]).map((b) => ({ ...b, content: '' }));
   } catch (err) {
-    // table missing, unreachable or project restricted — fall back to bundled defaults
-    console.error('[getBlogs] Supabase query failed, serving bundled default blogs:', err);
+    defaultsOnlyIfMissing(err);
   }
   return defaultBlogs;
 }
+
+const filled = <T,>(list: T[] | undefined, fallback: T[]) => (list?.length ? list : fallback);
 
 function mergeHomeContent(content: Partial<HomeContent> | null | undefined): HomeContent {
   if (!content) return defaultHomeContent;
@@ -290,14 +310,20 @@ function mergeHomeContent(content: Partial<HomeContent> | null | undefined): Hom
     ...content,
     site: { ...defaultHomeContent.site, ...(content.site || {}) },
     admission: mergeAdmissionContent(content.admission),
-    hero: { ...defaultHomeContent.hero, ...(content.hero || {}) },
-    banners: content.banners?.length ? content.banners : defaultHomeContent.banners,
+    hero: { ...defaultHomeContent.hero, ...(content.hero || {}), slides: filled(content.hero?.slides, defaultHomeContent.hero.slides) },
+    banners: content.banners?.some((b) => b.src) ? content.banners : defaultHomeContent.banners,
     facultyStrip: { ...defaultHomeContent.facultyStrip, ...(content.facultyStrip || {}) },
     examsHeader: { ...defaultHomeContent.examsHeader, ...(content.examsHeader || {}) },
     blogsHeader: { ...defaultHomeContent.blogsHeader, ...(content.blogsHeader || {}) },
     courses: { ...defaultHomeContent.courses, ...(content.courses || {}) },
-    testimonials: { ...defaultHomeContent.testimonials, ...(content.testimonials || {}) },
-    faq: { ...defaultHomeContent.faq, ...(content.faq || {}) },
+    testimonials: {
+      ...defaultHomeContent.testimonials,
+      ...(content.testimonials || {}),
+      testimonials: filled(content.testimonials?.testimonials, defaultHomeContent.testimonials.testimonials),
+      badges: filled(content.testimonials?.badges, defaultHomeContent.testimonials.badges),
+      statsBar: filled(content.testimonials?.statsBar, defaultHomeContent.testimonials.statsBar),
+    },
+    faq: { ...defaultHomeContent.faq, ...(content.faq || {}), items: filled(content.faq?.items, defaultHomeContent.faq.items) },
     predictor: { ...defaultHomeContent.predictor, ...(content.predictor || {}) },
   };
 }
@@ -322,7 +348,7 @@ function mergeAdmissionContent(content: Partial<AdmissionContent> | undefined): 
   };
 }
 
-export async function getHomeContent(): Promise<HomeContent> {
+export const getHomeContent = cache(async (): Promise<HomeContent> => {
   if (isSupabaseConfigured()) {
     try {
       const { data, error } = await supabaseAdmin()
@@ -332,12 +358,12 @@ export async function getHomeContent(): Promise<HomeContent> {
         .maybeSingle();
       if (error) throw error;
       if (data?.content) return mergeHomeContent(data.content as Partial<HomeContent>);
-    } catch {
-      // table missing or unreachable — fall back to local/default data
+    } catch (err) {
+      defaultsOnlyIfMissing(err);
     }
   }
   return mergeHomeContent(readJSON<Partial<HomeContent>>('home-content.json', defaultHomeContent));
-}
+});
 
 export { mergeHomeContent };
 
@@ -357,7 +383,7 @@ export const getBlogBySlug = cache(async (slug: string): Promise<Blog | undefine
       if (error) throw error;
       return (data?.[0] as unknown as Blog | undefined) ?? undefined;
     } catch (err) {
-      console.error('[getBlogBySlug] Supabase query failed, using bundled default blogs:', err);
+      defaultsOnlyIfMissing(err);
     }
   }
   return defaultBlogs.find((b) => candidates.includes(b.slug));

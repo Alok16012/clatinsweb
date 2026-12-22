@@ -2,11 +2,10 @@ import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import ManagedPageBanner from '@/components/ManagedPageBanner';
+import SiteImage from '@/components/SiteImage';
 import JsonLd from '@/components/JsonLd';
 import { getFaculty } from '@/lib/getData';
 import { breadcrumbLd, listLd, pageMeta } from '@/lib/seo';
-
-export const dynamic = 'force-dynamic';
 
 export const metadata = pageMeta({
   title: 'CLAT Faculty in Patna — Advocates & NLU Alumni | CLATians',
@@ -65,9 +64,11 @@ export default async function FacultyListPage() {
                 >
                   <div className="p-5" style={{ background: f.bg || '#E7EEFF' }}>
                     {f.photo ? (
-                      <img
+                      <SiteImage
                         src={f.photo}
                         alt={f.name}
+                        width={80}
+                        height={80}
                         className="w-20 h-20 rounded-2xl object-cover shadow-sm"
                       />
                     ) : (

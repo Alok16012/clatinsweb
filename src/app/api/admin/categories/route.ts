@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthenticatedRequest } from '@/lib/auth';
+import { refreshesSite } from '@/lib/refreshSite';
 import { supabaseAdmin, CATEGORY_COLUMNS } from '@/lib/supabase';
 
 const FALLBACK = [
@@ -21,7 +22,7 @@ export async function GET() {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function create(request: NextRequest) {
   if (!isAuthenticatedRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { name, color } = await request.json();
   if (!name?.trim()) return NextResponse.json({ error: 'Name required' }, { status: 400 });
@@ -33,3 +34,5 @@ export async function POST(request: NextRequest) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json(data, { status: 201 });
 }
+
+export const POST = refreshesSite(create);
