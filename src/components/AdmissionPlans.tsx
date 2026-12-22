@@ -223,7 +223,7 @@ export default function AdmissionPlans({
 
             const cheapestBatch = pricedBatches[0];
             const courseFeeNum = toNum(course.fee);
-            const displayFee = cheapestBatch ? inr(cheapestBatch.fee) : course.fee;
+            const displayFee = cheapestBatch ? inr(cheapestBatch.fee) : courseFeeNum ? inr(courseFeeNum) : '';
             const originalFeeNum = cheapestBatch ? toNum(cheapestBatch.b.originalFee) : null;
             const currentFeeNum = cheapestBatch?.fee ?? courseFeeNum ?? 0;
             const save =
@@ -237,12 +237,13 @@ export default function AdmissionPlans({
               .filter((n): n is number => n !== null);
             const displayEmi = batchEmis.length
               ? `${inr(Math.min(...batchEmis))}/month`
-              : course.emi;
+              : /month/i.test(course.emi ?? '') ? course.emi : '';
+            const emiOnRequest = courseBatches.some((b) => /ask/i.test(b.emi ?? ''));
 
             const isFeatured = course.slug === 'clat' || (activeCategory === 'all' && idx === 0);
             const accentColor = course.color || cat?.accent || '#0056D2';
             const iconBg = course.bg || cat?.bg || '#E7EEFF';
-            const features = (course.features ?? []).slice(0, 4);
+            const features = (course.features ?? []).filter((f) => f.trim()).slice(0, 4);
 
             return (
               <div
@@ -287,7 +288,7 @@ export default function AdmissionPlans({
                       <h3 className="font-bold text-[17px] leading-snug" style={{ color: '#111827' }}>
                         {course.title}
                       </h3>
-                      <p className="text-xs line-clamp-2 mt-0.5" style={{ color: '#6B7280' }}>
+                      <p className="text-xs line-clamp-3 mt-0.5" style={{ color: '#6B7280' }}>
                         {course.tagline}
                       </p>
                     </div>
@@ -296,11 +297,11 @@ export default function AdmissionPlans({
                   {/* Price */}
                   <div className="mt-5">
                     <div className="text-[11px] font-medium uppercase tracking-wider" style={{ color: '#6B7280' }}>
-                      {cheapestBatch ? 'Starting at' : 'Course Fee'}
+                      {courseBatches.length > 1 && cheapestBatch ? 'Starting at' : 'Course Fee'}
                     </div>
                     <div className="flex items-end gap-2 flex-wrap">
-                      <span className="text-[28px] font-bold leading-none" style={{ color: '#111827' }}>
-                        {displayFee}
+                      <span className={`${displayFee ? 'text-[28px]' : 'text-xl'} font-bold leading-none`} style={{ color: '#111827' }}>
+                        {displayFee || 'Ask for fee'}
                       </span>
                       {originalFeeNum && originalFeeNum > currentFeeNum && (
                         <span className="text-sm line-through mb-0.5" style={{ color: '#9CA3AF' }}>
@@ -317,12 +318,12 @@ export default function AdmissionPlans({
                       )}
                     </div>
                     <div className="mt-1.5 text-xs" style={{ color: '#4B5563' }}>
-                      {displayEmi && !/one-time/i.test(displayEmi) ? (
+                      {displayEmi ? (
                         <>
                           EMI from <span className="font-semibold" style={{ color: '#0056D2' }}>{displayEmi}</span>
                         </>
                       ) : (
-                        displayEmi || 'Flexible payment options'
+                        emiOnRequest ? 'EMI available on request' : displayFee ? 'One-time payment' : 'Call us for fee and dates'
                       )}
                     </div>
                   </div>
@@ -340,6 +341,23 @@ export default function AdmissionPlans({
                         <span>{f}</span>
                       </li>
                     ))}
+                    {/* No features written yet: show the batches themselves. */}
+                    {!features.length && courseBatches.slice(0, 4).map((b) => {
+                      const fee = toNum(b.fee);
+                      return (
+                        <li key={b.slug}>
+                          <Link href={`/courses/${course.slug}/${b.slug}`} className="block text-[13px] leading-snug hover:underline" style={{ color: '#374151' }}>
+                            <span className="font-semibold">{b.name}</span>
+                            <span className="block text-xs mt-0.5" style={{ color: '#6B7280' }}>
+                              {[b.startDate && `Starts: ${b.startDate}`, fee && inr(fee)].filter(Boolean).join(' · ')}
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                    {!features.length && !courseBatches.length && (
+                      <li className="text-[13px] leading-snug" style={{ color: '#6B7280' }}>No batch is listed yet. Contact us for the next batch.</li>
+                    )}
                   </ul>
 
                   {/* Course Meta */}

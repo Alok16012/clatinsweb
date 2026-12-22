@@ -1,22 +1,34 @@
 'use client';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+
+/** Where to go after login: only this site's admin pages, or the LMS hand-over. */
+function nextPage() {
+  const next = new URLSearchParams(window.location.search).get('next') ?? '';
+  return /^\/(admin(\/|\?|$)|api\/admin\/lms-sso\?)/.test(next) && !next.startsWith('/admin/login') ? next : '/admin';
+}
 
 export default function AdminLogin() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const router = useRouter();
+  const [show, setShow] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError('');
-    const res = await fetch('/api/admin/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password }),
-    });
+    let res: Response;
+    try {
+      res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+    } catch {
+      setError('Could not reach the server. Check your internet and try again.');
+      setLoading(false);
+      return;
+    }
     if (res.ok) {
       // Persist token in localStorage so adminFetch() can include it as
       // X-Admin-Token header — works even when Netlify doesn't forward cookies.
@@ -24,10 +36,11 @@ export default function AdminLogin() {
         const body = await res.json().catch(() => ({}));
         if (body.token) localStorage.setItem('admin_token', body.token);
       } catch { /* ignore */ }
-      router.push('/admin');
-    } else {
-      setError('Invalid password. Please try again.');
+      // A full load, so nothing remembered from before the login is shown.
+      window.location.assign(nextPage());
+      return;
     }
+    setError(res.status === 401 ? 'This password is not correct. Capital and small letters matter.' : `The server had a problem (error ${res.status}). Please try again in a minute.`);
     setLoading(false);
   }
 
@@ -44,17 +57,23 @@ export default function AdminLogin() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1.5">Password</label>
+              <div className="relative">
               <input
-                type="password"
+                type={show ? 'text' : 'password'}
+                autoComplete="current-password"
+                autoCapitalize="none"
+                autoCorrect="off"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter admin password"
                 required
-                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:border-transparent"
+                className="w-full pl-4 pr-16 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:border-transparent"
                 style={{ '--tw-ring-color': '#0056D2' } as React.CSSProperties}
                 onFocus={(e) => { e.target.style.borderColor = '#0056D2'; e.target.style.boxShadow = '0 0 0 3px rgba(0,86,210,0.15)'; }}
                 onBlur={(e) => { e.target.style.borderColor = '#E5E7EB'; e.target.style.boxShadow = 'none'; }}
               />
+              <button type="button" onClick={() => setShow(!show)} className="absolute inset-y-0 right-0 px-4 text-xs font-semibold text-[#0056D2]">{show ? 'Hide' : 'Show'}</button>
+              </div>
             </div>
 
             {error && (

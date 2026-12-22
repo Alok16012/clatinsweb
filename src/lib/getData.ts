@@ -114,7 +114,11 @@ async function withDefaultMentorshipBatch(batchList: Batch[]): Promise<Batch[]> 
   return [...withMocks, createDefaultClatNavigatorBatch(course.slug)];
 }
 
-function withDefaultMockCourse(courseList: Course[]): Course[] {
+const notBlank = (s: string) => Boolean(s?.trim());
+
+function withDefaultMockCourse(saved: Course[]): Course[] {
+  // The admin form can save empty lines; they would show as ticks with no text.
+  const courseList = saved.map((c) => ({ ...c, features: (c.features ?? []).filter(notBlank), whoFor: (c.whoFor ?? []).filter(notBlank) }));
   if (courseList.some((c) => c.slug === 'mock-tests')) return courseList;
   const mockCourse = defaultCourses.find((c) => c.slug === 'mock-tests');
   return mockCourse ? [...courseList, mockCourse] : courseList;

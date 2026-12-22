@@ -19,5 +19,10 @@ export async function adminFetch(url: string, options: RequestInit = {}): Promis
   const headers = new Headers(options.headers as HeadersInit | undefined);
   if (token) headers.set('x-admin-token', token);
 
-  return fetch(url, { ...options, headers });
+  const res = await fetch(url, { ...options, headers });
+  // Keep the page open so nothing typed is lost; just say what to do.
+  if (res.status === 401) {
+    return Response.json({ error: 'Your login has expired. Log in again in a new tab (clatians.com/admin), then come back and save.' }, { status: 401 });
+  }
+  return res;
 }

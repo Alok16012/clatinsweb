@@ -11,8 +11,12 @@ export const dynamic = 'force-dynamic';
  * The LMS checks the one-time, 60-second token at /api/sso (see src/lib/lmsSso.ts).
  */
 export async function GET(req: NextRequest) {
-  if (!(await isAuthenticated())) return NextResponse.redirect(new URL('/admin/login', req.url));
   const to = safePath(req.nextUrl.searchParams.get('to') ?? '/admin');
+  if (!(await isAuthenticated())) {
+    const login = new URL('/admin/login', req.url);
+    login.searchParams.set('next', `/api/admin/lms-sso?to=${encodeURIComponent(to)}`);
+    return NextResponse.redirect(login);
+  }
   const token = signLmsToken(to);
   if (!token) return NextResponse.redirect(`${LMS_URL}${to}`); // no signing key: LMS shows its own login
 

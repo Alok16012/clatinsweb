@@ -5,10 +5,10 @@ const DEFAULT_PASSWORD = 'clatians@admin2026';
 const SESSION_COOKIE = 'admin_session';
 export const SESSION_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
-const adminPassword = () => process.env.ADMIN_PASSWORD || DEFAULT_PASSWORD;
+const adminPassword = () => process.env.ADMIN_PASSWORD?.trim() || DEFAULT_PASSWORD;
 
 /** True while the site still runs on the password written in the source code. */
-export const usingDefaultPassword = () => !process.env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD === DEFAULT_PASSWORD;
+export const usingDefaultPassword = () => adminPassword() === DEFAULT_PASSWORD;
 
 const sha = (v: string) => createHash('sha256').update(v).digest();
 
@@ -54,7 +54,7 @@ export function isAuthenticatedRequest(request: Request): boolean {
 }
 
 export function checkPassword(password: unknown): boolean {
-  return typeof password === 'string' && timingSafeEqual(sha(password), sha(adminPassword()));
+  return typeof password === 'string' && timingSafeEqual(sha(password.trim()), sha(adminPassword()));
 }
 
 export { SESSION_COOKIE };

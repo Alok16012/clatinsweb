@@ -16,7 +16,7 @@ function picker<T>() {
 export const courseCard = picker<Course>()('slug', 'title', 'category', 'icon', 'bg', 'tagline');
 export const coursePlan = picker<Course>()('slug', 'title', 'category', 'icon', 'bg', 'tagline', 'color', 'duration', 'emi', 'features', 'fee', 'mode');
 export const batchCard = picker<Batch>()('slug', 'courseSlug', 'name', 'batchType', 'chips', 'startDate', 'endDate', 'faculty', 'fee', 'originalFee', 'offer', 'seats', 'filled', 'language', 'status');
-export const batchPrice = picker<Batch>()('slug', 'courseSlug', 'fee', 'originalFee', 'emi');
+export const batchPrice = picker<Batch>()('slug', 'courseSlug', 'name', 'startDate', 'fee', 'originalFee', 'emi');
 export const examCard = picker<Exam>()('slug', 'code', 'name', 'fullName', 'icon', 'duration', 'seats', 'importantDates');
 export const facultyCard = picker<FacultyMember>()('slug', 'name', 'designation', 'photo', 'avatar', 'color');
 export const blogCard = picker<Blog>()('slug', 'title', 'excerpt', 'category', 'categoryColor', 'author', 'date', 'readTime', 'tags');
