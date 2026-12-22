@@ -1,32 +1,40 @@
 import { adminHandler } from '@/lib/apiHelpers';
-import { deleteRow, getRow, invoiceRow, normalizeInvoice, StoreError, updateRow } from '@/lib/crmStore';
+import { deleteRow, getRow, invoiceRow, logActivity, normalizeInvoice, StoreError, updateRow } from '@/lib/crmStore';
 import type { Invoice } from '@/lib/crm';
 
-export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  return adminHandler(req, async () => {
-    const { id } = await params;
-    const inv = await getRow<Invoice>('invoices', Number(id));
-    if (!inv) throw new StoreError('Invoice not found', 404);
-    return { invoice: normalizeInvoice(inv) };
-  });
+type Ctx = { params: Promise<{ id: string }> };
+
+async function load(params: Ctx['params']) {
+  const inv = await getRow<Invoice>('invoices', Number((await params).id));
+  if (!inv) throw new StoreError('Invoice not found', 404);
+  return normalizeInvoice(inv);
 }
 
-export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, { params }: Ctx) {
+  return adminHandler(req, async () => ({ invoice: await load(params) }));
+}
+
+export async function PATCH(req: Request, { params }: Ctx) {
   return adminHandler(req, async () => {
-    const { id } = await params;
-    const current = await getRow<Invoice>('invoices', Number(id));
-    if (!current) throw new StoreError('Invoice not found', 404);
+    const current = await load(params);
     const b = (await req.json()) as Partial<Invoice>;
-    const row = invoiceRow({ ...normalizeInvoice(current), ...b });
-    if (!row.bill_name) throw new StoreError('Bill-to name is required', 400);
-    return { invoice: normalizeInvoice(await updateRow<Invoice>('invoices', Number(id), row)) };
+    // Payments never come from this form, so an old open tab can't wipe one out.
+    const row = invoiceRow({ ...current, ...b, payments: current.payments, receipt_seq: (current as { receipt_seq?: number }).receipt_seq }, current.number, current.payments);
+    const inv = normalizeInvoice(await updateRow<Invoice>('invoices', current.id, row));
+    if (inv.status !== current.status && [inv.status, current.status].includes('cancelled')) {
+      await logActivity(inv.lead_id, 'Invoice', `Invoice ${inv.number} ${inv.status === 'cancelled' ? 'cancelled' : 'restored'}`);
+    }
+    return { invoice: inv };
   });
 }
 
-export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: Request, { params }: Ctx) {
   return adminHandler(req, async () => {
-    const { id } = await params;
-    await deleteRow('invoices', Number(id));
+    const inv = await load(params);
+    if (inv.payments.length) throw new StoreError('This invoice has payments, so it must stay on record. Cancel it instead.', 409);
+    await deleteRow('invoices', inv.id);
+    if (inv.quotation_id) await updateRow('quotations', inv.quotation_id, { status: 'accepted', invoice_id: null }).catch(() => {});
+    await logActivity(inv.lead_id, 'Invoice', `Invoice ${inv.number} deleted`);
     return { success: true };
   });
 }

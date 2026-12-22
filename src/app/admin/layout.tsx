@@ -25,7 +25,9 @@ const groups: NavGroup[] = [
     key: 'crm', title: 'CRM', hub: '/admin/crm', icon: '💼',
     items: [
       { href: '/admin/leads', label: 'Leads', icon: '📋' },
+      { href: '/admin/crm/quotations', label: 'Quotations', icon: '📄' },
       { href: '/admin/crm/invoices', label: 'Invoices & Payments', icon: '🧾' },
+      { href: '/admin/crm/settings', label: 'Billing Settings', icon: '⚙️' },
     ],
   },
   {

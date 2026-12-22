@@ -1,8 +1,10 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { getFaculty, getFacultyBySlug } from '@/lib/getData';
+import { getCourses, getFaculty, getFacultyBySlug } from '@/lib/getData';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import JsonLd from '@/components/JsonLd';
+import { breadcrumbLd, pageMeta, personLd } from '@/lib/seo';
 import type { Metadata } from 'next';
 
 export const dynamic = 'force-dynamic';
@@ -11,10 +13,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const f = await getFacultyBySlug(slug);
   if (!f) return { title: 'Faculty Not Found' };
-  return {
-    title: `${f.name} – ${f.subject} Expert | CLATians Faculty`,
-    description: f.bio.slice(0, 155),
-  };
+  return pageMeta({ title: `${f.name} – ${f.subject} Faculty | CLATians`, description: f.bio, path: `/faculty/${f.slug}` });
 }
 
 export default async function FacultyPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -22,11 +21,18 @@ export default async function FacultyPage({ params }: { params: Promise<{ slug: 
   const f = await getFacultyBySlug(slug);
   if (!f) notFound();
 
-  const faculty = await getFaculty();
+  const [faculty, courses] = await Promise.all([getFaculty(), getCourses()]);
+  const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, '');
+  /** Links to the course page when the name matches one, else to the course list. */
+  const courseHref = (name: string) => {
+    const c = courses.find((x) => norm(x.title) === norm(name) || norm(x.slug) === norm(name));
+    return c ? `/courses/${c.slug}` : '/courses';
+  };
   const otherFaculty = faculty.filter((m) => m.slug !== slug).slice(0, 4);
 
   return (
     <>
+      <JsonLd graph={[breadcrumbLd([['Faculty', '/faculty'], [f.name, `/faculty/${f.slug}`]]), personLd(f)]} />
       <Navbar />
       <main className="pb-20 md:pb-0">
 
@@ -178,7 +184,7 @@ export default async function FacultyPage({ params }: { params: Promise<{ slug: 
                 <h2 className="text-2xl font-bold mb-4" style={{ color: '#1043E9' }}>Teaches In</h2>
                 <div className="flex flex-wrap gap-3">
                   {f.courses.map((c) => (
-                    <a key={c} href={`/courses/${c.toLowerCase().replace(/\s+/g, '-').replace(/[()]/g, '')}`}
+                    <a key={c} href={courseHref(c)}
                       className="px-5 py-2.5 rounded-xl font-semibold text-sm transition-all hover:opacity-90"
                       style={{ background: f.bg, color: f.color }}>
                       {c} →
@@ -207,7 +213,7 @@ export default async function FacultyPage({ params }: { params: Promise<{ slug: 
                     style={{ background: f.color }}>
                     📞 Call to Book
                   </a>
-                  <Link href="/courses/clat-mentorship-program/clat-navigator"
+                  <Link href="/courses?cat=mentorship"
                     className="block text-center py-3 rounded-xl font-bold text-sm border-2"
                     style={{ borderColor: f.color, color: f.color }}>
                     Mentorship Program

@@ -1,15 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin, isSupabaseConfigured, LEAD_COLUMNS, LEAD_COLUMNS_BASE } from '@/lib/supabase';
-import { isAuthenticatedRequest } from '@/lib/auth';
 import { insertRow } from '@/lib/crmStore';
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { name, phone, email, program, exam, message, source } = body;
+    // Anyone can post here: keep plain text only, within sensible lengths.
+    const field = (v: unknown, max: number) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, max) : '');
+    const name = field(body.name, 120), phone = field(body.phone, 20), email = field(body.email, 160);
+    const program = field(body.program, 160), exam = field(body.exam, 80), message = field(body.message, 2000), source = field(body.source, 40);
 
     if (!name || !phone) {
       return NextResponse.json({ error: 'Name and phone are required' }, { status: 400 });
+    }
+    const digits = phone.replace(/\D/g, '');
+    if (digits.length < 10 || digits.length > 15) {
+      return NextResponse.json({ error: 'Please enter a valid phone number' }, { status: 400 });
     }
 
     const row = {
@@ -24,8 +30,8 @@ export async function POST(req: NextRequest) {
 
     // Local dev without Supabase: keep leads in a JSON file so the CRM works.
     if (!isSupabaseConfigured()) {
-      const lead = await insertRow('leads', { ...row, status: 'new', notes: '', follow_up: '', city: '' });
-      return NextResponse.json({ success: true, lead }, { status: 201 });
+      const lead = await insertRow<{ id: number }>('leads', { ...row, status: 'new', notes: '', follow_up: '', city: '' });
+      return NextResponse.json({ success: true, id: lead.id }, { status: 201 });
     }
 
     // Try inserting with source; if column doesn't exist yet, retry without it.
@@ -39,33 +45,8 @@ export async function POST(req: NextRequest) {
 
     if (result.error) throw result.error;
 
-    return NextResponse.json({ success: true, lead: result.data }, { status: 201 });
+    return NextResponse.json({ success: true, id: result.data?.id }, { status: 201 });
   } catch {
     return NextResponse.json({ error: 'Failed to save lead' }, { status: 500 });
-  }
-}
-
-// Lead list is private — admin only.
-export async function GET(req: NextRequest) {
-  if (!isAuthenticatedRequest(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let result: { data: any; error: any } = await supabaseAdmin()
-      .from('leads')
-      .select(LEAD_COLUMNS)
-      .order('created_at', { ascending: false });
-
-    // Fallback if source column doesn't exist yet
-    if (result.error && (result.error.code === '42703' || result.error.message?.includes('source'))) {
-      result = await supabaseAdmin()
-        .from('leads')
-        .select(LEAD_COLUMNS_BASE)
-        .order('created_at', { ascending: false });
-    }
-
-    if (result.error) throw result.error;
-    return NextResponse.json({ leads: result.data ?? [] });
-  } catch {
-    return NextResponse.json({ error: 'Failed to read leads' }, { status: 500 });
   }
 }

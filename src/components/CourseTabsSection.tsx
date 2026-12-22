@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { batches as staticBatches, type Batch } from '@/data/batches';
-import { courses as staticCourses, type Course } from '@/data/courses';
+import type { Batch } from '@/data/batches';
+import type { Course } from '@/data/courses';
 
 type CatKey = 'offline' | 'online' | 'mentorship' | 'mock';
 
@@ -306,15 +306,8 @@ function CoursePanels({ categoryKey, courses, batches }: { categoryKey: CatKey; 
 }
 
 // ─── Main Component ────────────────────────────────────────────────────────
-export default function CourseTabsSection() {
+export default function CourseTabsSection({ courses, batches }: { courses: Course[]; batches: Batch[] }) {
   const [activeTab, setActiveTab] = useState<CatKey>('offline');
-  const [courses, setCourses]     = useState<Course[]>(staticCourses);
-  const [batches, setBatches]     = useState<Batch[]>(staticBatches);
-
-  useEffect(() => {
-    fetch('/api/courses').then((r) => r.json()).then(setCourses).catch(() => {});
-    fetch('/api/batches').then((r) => r.json()).then(setBatches).catch(() => {});
-  }, []);
 
   function getTabCount(key: CatKey) {
     return courses.filter((c) => c.category === key).length;

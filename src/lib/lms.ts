@@ -24,6 +24,7 @@ export const LMS_GROUPS: LmsGroup[] = [
     { href: '/admin/students', label: 'Students', icon: '🧑‍🎓', desc: 'Accounts, enrollments, progress', stat: 'students' },
     { href: '/admin/parents', label: 'Parents', icon: '👪', desc: 'Parent portal logins & linked children', stat: 'parents' },
     { href: '/admin/staff', label: 'Teachers & Staff', icon: '👩‍🏫', desc: 'Teacher portal accounts', stat: 'teachers' },
+    { href: '/admin/faculty', label: 'Faculty Profiles', icon: '🏅', desc: 'Teacher profiles & batches in the app' },
     { href: '/admin/leads', label: 'Admissions', icon: '📣', desc: 'App enquiries & conversions', stat: 'newAdmissions' },
   ] },
   { title: 'Courses & Learning', items: [
@@ -61,6 +62,7 @@ export const LMS_GROUPS: LmsGroup[] = [
     { href: '/admin/users', label: 'All Users', icon: '👥', desc: 'Roles & password resets' },
     { href: '/admin/audit', label: 'Audit Log', icon: '🛡️', desc: 'Who changed what' },
     { href: '/admin/ai-reports', label: 'AI Reports', icon: '🚩', desc: 'Flagged AI answers' },
+    { href: '/admin/account', label: 'My Account', icon: '🔐', desc: 'Your LMS admin password' },
   ] },
 ];
 

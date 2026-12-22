@@ -2,9 +2,17 @@ import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import ManagedPageBanner from '@/components/ManagedPageBanner';
+import JsonLd from '@/components/JsonLd';
 import { getFaculty } from '@/lib/getData';
+import { breadcrumbLd, listLd, pageMeta } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata = pageMeta({
+  title: 'CLAT Faculty in Patna — Advocates & NLU Alumni | CLATians',
+  description: 'Meet the CLATians faculty: advocates, NLU alumni and subject experts teaching legal reasoning, current affairs, English, logical reasoning and quant.',
+  path: '/faculty',
+});
 
 function getInitials(name: string) {
   return name
@@ -21,6 +29,7 @@ export default async function FacultyListPage() {
 
   return (
     <>
+      <JsonLd graph={[breadcrumbLd([['Faculty', '/faculty']]), listLd('CLATians faculty', faculty.map((f) => ({ name: f.name, path: `/faculty/${f.slug}` })))]} />
       <Navbar />
       <ManagedPageBanner pageKey="faculty" />
       <main style={{ background: '#F2F3F8' }}>

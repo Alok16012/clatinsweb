@@ -2,7 +2,7 @@
 
 import { useRef, useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { facultyMembers as defaultFaculty, type FacultyMember } from '@/data/faculty';
+import type { FacultyMember } from '@/data/faculty';
 import { defaultHomeContent, type HomeSectionHeader } from '@/data/homeContent';
 
 /**
@@ -11,14 +11,8 @@ import { defaultHomeContent, type HomeSectionHeader } from '@/data/homeContent';
  * a scrollable horizontal slider of faculty avatars with prev/next controls.
  */
 export default function FacultyStrip({ faculty, header = defaultHomeContent.facultyStrip }: { faculty: FacultyMember[]; header?: HomeSectionHeader }) {
-  // Ensure at least the default 8 teachers are available to slide through
-  const seen = new Set(faculty.map((f) => f.slug));
-  const merged =
-    faculty.length >= 6
-      ? faculty
-      : [...faculty, ...defaultFaculty.filter((f) => !seen.has(f.slug))];
-
-  const people = merged.slice(0, 10);
+  // Only teachers with a real profile page — no placeholder names.
+  const people = faculty.slice(0, 10);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(true);

@@ -2,6 +2,8 @@ import { notFound } from 'next/navigation';
 import { getExamBySlug, getExams } from '@/lib/getData';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import JsonLd from '@/components/JsonLd';
+import { breadcrumbLd, examYear, faqLd, pageMeta } from '@/lib/seo';
 import type { Metadata } from 'next';
 
 export const dynamic = 'force-dynamic';
@@ -15,10 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const exam = await getExamBySlug(slug);
   if (!exam) return { title: 'Exam Not Found' };
-  return {
-    title: `${exam.code} 2026 – ${exam.fullName} | CLATians`,
-    description: exam.overview.slice(0, 155),
-  };
+  return pageMeta({ title: `${[exam.code, examYear(exam)].filter(Boolean).join(' ')}: Syllabus, Pattern, Dates & Eligibility | CLATians`, description: exam.overview, path: `/exams/${exam.slug}` });
 }
 
 export default async function ExamPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -27,10 +26,12 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
   if (!exam) notFound();
 
   const exams = await getExams();
+  const examName = [exam.code, examYear(exam)].filter(Boolean).join(' ');
   const otherExams = exams.filter((e) => e.slug !== slug).slice(0, 4);
 
   return (
     <>
+      <JsonLd graph={[breadcrumbLd([['Exams', '/exams'], [exam.code, `/exams/${exam.slug}`]]), faqLd(exam.faqs ?? [])]} />
       <Navbar />
       <main className="pb-20 md:pb-0">
 
@@ -54,7 +55,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                 <div className="flex items-center gap-3 mb-4">
                   <span className="text-5xl">{exam.icon}</span>
                   <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-white text-[#07133B] border border-[#DCE4F5]">
-                    {exam.code} 2026
+                    {examName}
                   </span>
                 </div>
                 <h1 className="text-3xl md:text-5xl font-bold text-[#07133B] leading-tight">
@@ -79,7 +80,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                 </div>
 
                 <div className="flex flex-wrap gap-3 mt-6">
-                  <a href="/courses/offline"
+                  <a href="/courses?cat=offline"
                     className="px-6 py-3 rounded-lg font-semibold text-white text-sm transition hover:-translate-y-0.5" style={{ background: '#0056D2', boxShadow: '0 7px 16px rgba(36,88,206,0.3)' }}>
                     Enroll Now →
                   </a>
@@ -132,7 +133,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
         {/* Mobile: quick enroll strip */}
         <div className="md:hidden px-4 py-4" style={{ background: '#F2F3F8', borderBottom: '1px solid #E5E9F2' }}>
           <div className="flex gap-3">
-            <a href="/courses/offline"
+            <a href="/courses?cat=offline"
               style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '12px 0', borderRadius: '16px', fontWeight: 700, fontSize: '13px', color: 'white', textDecoration: 'none', background: exam.color }}>
               Enroll Now →
             </a>
@@ -388,7 +389,7 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                     </h2>
                   </div>
                   <p className="text-gray-500 text-sm mb-5 ml-11">
-                    {exam.nluList.length} {exam.nluList.length === 1 ? 'institution' : 'institutions'} accepting {exam.code} scores for 2026 admission
+                    {exam.nluList.length} {exam.nluList.length === 1 ? 'institution' : 'institutions'} accepting {exam.code} scores admission
                   </p>
                   <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-sm">
                     <table className="w-full text-sm">
@@ -503,15 +504,15 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
               <div className="rounded-2xl p-6 flex flex-col gap-4"
                 style={{ background: `linear-gradient(135deg, #07133B, #0056D2)` }}>
                 <div>
-                  <h3 className="text-white font-bold text-xl mb-1">Ready to Crack {exam.code} 2026?</h3>
+                  <h3 className="text-white font-bold text-xl mb-1">Ready to Crack {examName}?</h3>
                   <p className="text-white/70 text-sm">Join 15,000+ students who trusted CLATians.</p>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-3">
-                  <a href="/courses/offline"
+                  <a href="/courses?cat=offline"
                     className="flex-1 text-center px-5 py-2.5 rounded-xl font-bold text-white text-sm bg-white/20 border border-white/30">
                     Offline Course →
                   </a>
-                  <a href="/courses/online"
+                  <a href="/courses?cat=online"
                     className="flex-1 text-center px-5 py-2.5 rounded-xl font-bold text-sm"
                     style={{ background: '#fff', color: '#0056D2' }}>
                     Online Course →
@@ -527,17 +528,17 @@ export default async function ExamPage({ params }: { params: Promise<{ slug: str
                 {/* Enroll CTA */}
                 <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
                   <h3 className="font-bold text-lg mb-1" style={{ color: '#07133B' }}>
-                    Crack {exam.code} 2026
+                    Crack {examName}
                   </h3>
                   <p className="text-sm text-gray-500 mb-4">
                     Expert guidance for {exam.code} preparation by India&apos;s top CLAT institute.
                   </p>
-                  <a href="/courses/offline"
+                  <a href="/courses?cat=offline"
                     className="block text-center py-3 rounded-xl font-bold text-white text-sm mb-2"
                     style={{ background: exam.color }}>
                     Enroll in Offline Course
                   </a>
-                  <a href="/courses/online"
+                  <a href="/courses?cat=online"
                     className="block text-center py-3 rounded-xl font-bold text-sm border-2 hover:opacity-80 transition-opacity"
                     style={{ borderColor: exam.color, color: exam.color }}>
                     Join Online Course

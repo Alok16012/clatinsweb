@@ -58,7 +58,7 @@ const services = [
     desc: 'Daily offline doubt sessions at Patna center + weekly live doubt clearing for online students.',
     stat: 7, statSuffix: 'x/week', statLabel: 'Sessions',
     tags: ['Offline + Online', 'WhatsApp Support', 'NLU Mentors'],
-    link: '/courses/offline',
+    link: '/courses?cat=offline',
   },
 ];
 

@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { isAuthenticated } from '@/lib/auth';
+import { isAuthenticated, usingDefaultPassword } from '@/lib/auth';
 
 const modules = [
   {
@@ -12,7 +12,7 @@ const modules = [
   {
     key: 'crm', href: '/admin/crm', icon: '💼', title: 'CRM', tag: 'Sales & Fees',
     desc: 'Leads, follow-ups, invoices and fee payments.',
-    points: ['Website & walk-in leads', 'Follow-up reminders', 'Invoices & payments'],
+    points: ['Website & walk-in leads', 'Follow-up reminders', 'Quotations, invoices & payments'],
   },
   {
     key: 'lms', href: '/admin/lms', icon: '📚', title: 'LMS', tag: 'Learning',
@@ -26,6 +26,11 @@ export default async function AdminHome() {
 
   return (
     <div className="max-w-5xl mx-auto py-4 md:py-10">
+      {usingDefaultPassword() && (
+        <p role="alert" className="mb-8 rounded-xl px-4 py-3 text-sm font-semibold" style={{ background: '#FEE4E2', color: '#B42318' }}>
+          This admin still uses the default password from the source code. Set ADMIN_PASSWORD in the hosting settings (Netlify → Environment variables) and redeploy.
+        </p>
+      )}
       <div className="text-center mb-10">
         <span className="chip">● Admin Panel</span>
         <h1 className="section-title mt-3">What do you want to manage?</h1>

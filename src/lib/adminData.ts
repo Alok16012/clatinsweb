@@ -1,15 +1,16 @@
-import { listInvoices, listLeads, StoreError } from './crmStore';
-import type { CrmLead, Invoice } from './crm';
+import { listInvoices, listLeads, listQuotations } from './crmStore';
+import type { CrmLead, Invoice, Quotation } from './crm';
 
 /** Loads CRM data for server pages without crashing when the DB isn't ready. */
-export async function loadCrm<K extends 'leads' | 'invoices'>(...keys: K[]) {
-  const out: { leads: CrmLead[]; invoices: Invoice[]; warning?: string } = { leads: [], invoices: [] };
+export async function loadCrm(...keys: ('leads' | 'invoices' | 'quotations')[]) {
+  const out: { leads: CrmLead[]; invoices: Invoice[]; quotations: Quotation[]; warning?: string } = { leads: [], invoices: [], quotations: [] };
   await Promise.all(keys.map(async (k) => {
     try {
       if (k === 'leads') out.leads = await listLeads();
       if (k === 'invoices') out.invoices = await listInvoices();
+      if (k === 'quotations') out.quotations = await listQuotations();
     } catch (e) {
-      out.warning = e instanceof StoreError || e instanceof Error ? e.message : 'Could not load data';
+      out.warning = e instanceof Error ? e.message : 'Could not load data';
     }
   }));
   return out;

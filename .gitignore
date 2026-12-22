@@ -55,3 +55,6 @@ next-env.d.ts
 src/data/db/leads.json
 src/data/db/students.json
 src/data/db/invoices.json
+src/data/db/quotations.json
+src/data/db/crm_activities.json
+src/data/db/crm-settings.json

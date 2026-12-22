@@ -1,43 +1,29 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { adminFetch } from '@/lib/adminFetch';
-import { fmtDate, LEAD_STATUSES, statusMeta, todayISO, type CrmLead } from '@/lib/crm';
+import { adminApi } from '@/lib/adminApi';
+import { downloadCsv } from '@/lib/csv';
+import { fmtDate, LEAD_SOURCES, LEAD_STATUSES, statusMeta, todayISO, waLink, type CrmLead, type Invoice, type Quotation } from '@/lib/crm';
+import LeadTimeline from './LeadTimeline';
 import Modal from '@/components/admin/Modal';
 import { Badge, btnGhost, btnPrimary, btnSecondary, inputCls, labelCls } from '@/components/admin/AdminUI';
 
-const SOURCES: Record<string, string> = {
-  contact: '📞 Contact form', admission: '📝 Admission form', 'clat-navigator': '🧭 CLAT Navigator',
-  'walk-in': '🚶 Walk-in', phone: '☎️ Phone call', referral: '🤝 Referral', whatsapp: '💬 WhatsApp', social: '📱 Social media',
-};
 const MANUAL_SOURCES = ['walk-in', 'phone', 'whatsapp', 'referral', 'social'];
-const blankLead = { name: '', phone: '', email: '', city: '', program: '', exam: 'CLAT', source: 'walk-in', status: 'new', notes: '', follow_up: '', message: '' };
+const blankLead = { name: '', phone: '', email: '', city: '', program: '', exam: 'CLAT', source: 'walk-in', status: 'new', notes: '', follow_up: '', message: '', assigned_to: '', allow_duplicate: false };
 
-async function api<T>(url: string, method: string, body?: unknown): Promise<T> {
-  const res = await adminFetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Request failed');
-  return data as T;
-}
-
-export default function LeadsClient({ initialLeads, lmsStudentsHref }: { initialLeads: CrmLead[]; lmsStudentsHref: string }) {
+export default function LeadsClient({ initialLeads, invoices, quotations, lmsStudentsHref }: { initialLeads: CrmLead[]; invoices: Invoice[]; quotations: Quotation[]; lmsStudentsHref: string }) {
   const router = useRouter();
   const params = useSearchParams();
   const [leads, setLeads] = useState(initialLeads);
   const [q, setQ] = useState('');
   const [tab, setTab] = useState<string>(params.get('view') === 'followups' ? 'followups' : params.get('status') || 'all');
   const [source, setSource] = useState('all');
-  const [editing, setEditing] = useState<CrmLead | null>(null);
+  const [editing, setEditing] = useState<CrmLead | null>(() => initialLeads.find((l) => l.id === Number(params.get('lead'))) ?? null);
   const [adding, setAdding] = useState(params.get('add') === '1');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const today = todayISO();
-
-  useEffect(() => {
-    const id = Number(params.get('lead'));
-    if (id) { const l = initialLeads.find((x) => x.id === id); if (l) setEditing(l); }
-  }, [params, initialLeads]);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: leads.length, followups: 0 };
@@ -56,7 +42,7 @@ export default function LeadsClient({ initialLeads, lmsStudentsHref }: { initial
     if (source !== 'all' && l.source !== source) return false;
     if (q) {
       const s = q.toLowerCase();
-      if (![l.name, l.phone, l.email, l.program, l.city, l.notes].some((v) => v?.toLowerCase().includes(s))) return false;
+      if (![l.name, l.phone, l.email, l.program, l.city, l.notes, l.assigned_to].some((v) => v?.toLowerCase().includes(s))) return false;
     }
     return true;
   });
@@ -67,7 +53,7 @@ export default function LeadsClient({ initialLeads, lmsStudentsHref }: { initial
 
   async function quickStatus(l: CrmLead, status: string) {
     upsert({ ...l, status });
-    try { upsert((await api<{ lead: CrmLead }>(`/api/admin/leads/${l.id}`, 'PATCH', { status })).lead); }
+    try { upsert((await adminApi<{ lead: CrmLead }>(`/api/admin/leads/${l.id}`, 'PATCH', { status })).lead); }
     catch (e) { upsert(l); alert((e as Error).message); }
   }
 
@@ -75,8 +61,8 @@ export default function LeadsClient({ initialLeads, lmsStudentsHref }: { initial
     setBusy(true); setErr('');
     try {
       const res = isNew
-        ? await api<{ lead: CrmLead }>('/api/admin/crm/leads', 'POST', l)
-        : await api<{ lead: CrmLead }>(`/api/admin/leads/${(l as CrmLead).id}`, 'PATCH', l);
+        ? await adminApi<{ lead: CrmLead }>('/api/admin/crm/leads', 'POST', l)
+        : await adminApi<{ lead: CrmLead }>(`/api/admin/leads/${(l as CrmLead).id}`, 'PATCH', l);
       upsert(res.lead); setEditing(null); setAdding(false);
       router.replace('/admin/leads', { scroll: false });
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
@@ -84,21 +70,16 @@ export default function LeadsClient({ initialLeads, lmsStudentsHref }: { initial
 
   async function remove(l: CrmLead) {
     if (!confirm(`Delete lead "${l.name}"? This cannot be undone.`)) return;
-    try { await api(`/api/admin/leads/${l.id}`, 'DELETE'); setLeads((p) => p.filter((x) => x.id !== l.id)); setEditing(null); }
+    try { await adminApi(`/api/admin/leads/${l.id}`, 'DELETE'); setLeads((p) => p.filter((x) => x.id !== l.id)); setEditing(null); }
     catch (e) { alert((e as Error).message); }
   }
 
   function exportCsv() {
-    const head = ['ID', 'Date', 'Name', 'Phone', 'Email', 'City', 'Program', 'Exam', 'Source', 'Status', 'Follow-up', 'Notes', 'Message'];
-    const rows = shown.map((l) => [l.id, l.created_at, l.name, l.phone, l.email, l.city, l.program, l.exam, l.source, l.status, l.follow_up, l.notes, l.message]);
-    const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    a.download = `clatians-leads-${today}.csv`;
-    a.click();
+    downloadCsv(`clatians-leads-${today}`, ['ID', 'Date', 'Name', 'Phone', 'Email', 'City', 'Program', 'Exam', 'Source', 'Status', 'Assigned to', 'Follow-up', 'Notes', 'Message'],
+      shown.map((l) => [l.id, fmtDate(l.created_at), l.name, l.phone, l.email, l.city, l.program, l.exam, LEAD_SOURCES[l.source] ?? l.source, statusMeta(LEAD_STATUSES, l.status).label, l.assigned_to, l.follow_up, l.notes, l.message]));
   }
 
-  const tabs = [{ value: 'all', label: 'All' }, ...LEAD_STATUSES, { value: 'followups', label: '⏰ Follow-ups due' }];
+  const tabs = [{ value: 'all', label: 'All' }, ...LEAD_STATUSES, { value: 'followups', label: 'Follow-ups due' }];
 
   return (
     <div>
@@ -109,7 +90,7 @@ export default function LeadsClient({ initialLeads, lmsStudentsHref }: { initial
           <p className="text-sm text-gray-500 mt-1">Website enquiries and offline walk-ins in one pipeline.</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={exportCsv} className={btnSecondary}>⬇ Export CSV</button>
+          <button onClick={exportCsv} className={btnSecondary}>Export CSV</button>
           <button onClick={() => { setAdding(true); setErr(''); }} className={btnPrimary}>+ Add lead</button>
         </div>
       </div>
@@ -131,7 +112,7 @@ export default function LeadsClient({ initialLeads, lmsStudentsHref }: { initial
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, phone, email, notes…" className={`${inputCls} sm:max-w-sm`} />
         <select value={source} onChange={(e) => setSource(e.target.value)} className={`${inputCls} sm:max-w-[200px]`}>
           <option value="all">All sources</option>
-          {sources.map((s) => <option key={s} value={s}>{SOURCES[s] ?? s}</option>)}
+          {sources.map((s) => <option key={s} value={s}>{LEAD_SOURCES[s] ?? s}</option>)}
         </select>
       </div>
 
@@ -160,11 +141,11 @@ export default function LeadsClient({ initialLeads, lmsStudentsHref }: { initial
                     <button onClick={() => setEditing(l)} className="font-semibold text-gray-900 hover:text-[#0056D2] text-left">{l.name}</button>
                     <div className="flex items-center gap-2 text-xs text-gray-500 mt-0.5">
                       <a href={`tel:${l.phone}`} className="hover:text-[#0056D2]">{l.phone}</a>
-                      <a href={`https://wa.me/91${l.phone.replace(/\D/g, '').slice(-10)}`} target="_blank" rel="noopener noreferrer" className="text-[#0F7A4E] font-semibold">WhatsApp</a>
+                      <a href={waLink(l.phone)} target="_blank" rel="noopener noreferrer" className="text-[#0F7A4E] font-semibold">WhatsApp</a>
                     </div>
                   </td>
                   <td className="px-4 py-3 text-gray-700">{l.program || '—'}{l.exam ? <span className="text-gray-400"> · {l.exam}</span> : null}</td>
-                  <td className="px-4 py-3 text-xs text-gray-600 whitespace-nowrap">{SOURCES[l.source] ?? l.source}</td>
+                  <td className="px-4 py-3 text-xs text-gray-600 whitespace-nowrap">{LEAD_SOURCES[l.source] ?? l.source}</td>
                   <td className="px-4 py-3">
                     <select value={l.status} onChange={(e) => quickStatus(l, e.target.value)} aria-label="Status"
                       className="text-xs font-semibold rounded-full px-2.5 py-1 border-0 cursor-pointer focus:ring-2 focus:ring-[#B8D0FF]"
@@ -172,7 +153,7 @@ export default function LeadsClient({ initialLeads, lmsStudentsHref }: { initial
                       {LEAD_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                     </select>
                   </td>
-                  <td className="px-4 py-3 text-xs whitespace-nowrap" style={{ color: due ? '#B42318' : '#4B5563', fontWeight: due ? 600 : 400 }}>{l.follow_up ? fmtDate(l.follow_up) : '—'}</td>
+                  <td className="px-4 py-3 text-xs whitespace-nowrap" style={{ color: due ? '#B42318' : '#4B5563', fontWeight: due ? 600 : 400 }}>{l.follow_up ? fmtDate(l.follow_up) : '—'}{l.assigned_to && <div className="font-normal text-gray-500">{l.assigned_to}</div>}</td>
                   <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{fmtDate(l.created_at)}</td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     <button onClick={() => setEditing(l)} className={btnGhost}>Open</button>
@@ -195,6 +176,8 @@ export default function LeadsClient({ initialLeads, lmsStudentsHref }: { initial
           onSave={(l) => save(l, !editing)}
           onDelete={editing ? () => remove(editing) : undefined}
           lmsStudentsHref={lmsStudentsHref}
+          invoices={invoices.filter((i) => i.lead_id === editing?.id)}
+          quotations={quotations.filter((q) => q.lead_id === editing?.id)}
         />
       )}
 
@@ -202,12 +185,13 @@ export default function LeadsClient({ initialLeads, lmsStudentsHref }: { initial
   );
 }
 
-function LeadModal({ lead, busy, error, onClose, onSave, onDelete, lmsStudentsHref }: {
+function LeadModal({ lead, busy, error, onClose, onSave, onDelete, lmsStudentsHref, invoices, quotations }: {
+  invoices: Invoice[]; quotations: Quotation[];
   lead: CrmLead | null; busy: boolean; error: string; onClose: () => void;
   onSave: (l: CrmLead | typeof blankLead) => void; onDelete?: () => void; lmsStudentsHref: string;
 }) {
   const [f, setF] = useState<CrmLead | typeof blankLead>(lead ?? blankLead);
-  const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
+  const set = (k: string, v: string | boolean) => setF((p) => ({ ...p, [k]: v }));
   const isNew = !lead;
 
   return (
@@ -217,12 +201,14 @@ function LeadModal({ lead, busy, error, onClose, onSave, onDelete, lmsStudentsHr
       wide
       footer={<>
         {onDelete && <button onClick={onDelete} className="mr-auto text-sm font-semibold text-red-600 hover:underline">Delete</button>}
-        {!isNew && <Link href={`/admin/crm/invoices/new?lead=${lead.id}`} className={btnSecondary}>🧾 Create invoice</Link>}
-        {!isNew && <a href={lmsStudentsHref} target="_blank" rel="noopener noreferrer" className={btnSecondary} title="Create the student account in the LMS, then mark this lead Converted">🎓 Enroll in LMS ↗</a>}
+        {!isNew && <Link href={`/admin/crm/invoices/new?lead=${lead.id}`} className={btnSecondary}>Create invoice</Link>}
+        {!isNew && <Link href={`/admin/crm/quotations/new?lead=${lead.id}`} className={btnSecondary}>Create quotation</Link>}
+        {!isNew && <a href={lmsStudentsHref} target="_blank" rel="noopener noreferrer" className={btnSecondary} title="Create the student account in the LMS, then mark this lead Converted">Enroll in LMS ↗</a>}
         <button onClick={() => onSave(f)} disabled={busy} className={btnPrimary}>{busy ? 'Saving…' : isNew ? 'Add lead' : 'Save changes'}</button>
       </>}
     >
-      {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
+      {isNew && error.includes('already a lead') && <label className="mb-3 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" onChange={(e) => set('allow_duplicate', e.target.checked)} /> Add anyway</label>}
       <div className="grid sm:grid-cols-2 gap-3">
         <div><label className={labelCls}>Name *</label><input className={inputCls} value={f.name} onChange={(e) => set('name', e.target.value)} /></div>
         <div><label className={labelCls}>Phone *</label><input className={inputCls} value={f.phone} onChange={(e) => set('phone', e.target.value)} /></div>
@@ -233,7 +219,7 @@ function LeadModal({ lead, busy, error, onClose, onSave, onDelete, lmsStudentsHr
         <div>
           <label className={labelCls}>Source</label>
           <select className={inputCls} value={f.source} onChange={(e) => set('source', e.target.value)}>
-            {Array.from(new Set([f.source, ...MANUAL_SOURCES, 'contact', 'admission'])).map((s) => <option key={s} value={s}>{SOURCES[s] ?? s}</option>)}
+            {Array.from(new Set([f.source, ...MANUAL_SOURCES, 'contact', 'admission'])).map((s) => <option key={s} value={s}>{LEAD_SOURCES[s] ?? s}</option>)}
           </select>
         </div>
         <div>
@@ -243,11 +229,13 @@ function LeadModal({ lead, busy, error, onClose, onSave, onDelete, lmsStudentsHr
           </select>
         </div>
         <div><label className={labelCls}>Next follow-up</label><input type="date" className={inputCls} value={f.follow_up} onChange={(e) => set('follow_up', e.target.value)} /></div>
+        <div><label className={labelCls}>Assigned to</label><input className={inputCls} value={f.assigned_to} onChange={(e) => set('assigned_to', e.target.value)} placeholder="Counsellor name" /></div>
         <div className="sm:col-span-2"><label className={labelCls}>Notes (call summary, fee discussed…)</label><textarea rows={3} className={inputCls} value={f.notes} onChange={(e) => set('notes', e.target.value)} /></div>
         {!isNew && f.message && (
           <div className="sm:col-span-2 rounded-lg bg-[#F2F3F8] px-3 py-2 text-sm text-gray-700"><span className="text-xs font-semibold text-gray-500 block mb-0.5">Message from form</span>{f.message}</div>
         )}
       </div>
+      {lead && <LeadTimeline leadId={lead.id} invoices={invoices} quotations={quotations} />}
     </Modal>
   );
 }

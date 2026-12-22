@@ -16,7 +16,7 @@ export default function ManagedPageBanner({ pageKey }: { pageKey: string }) {
             <span className="w-1.5 h-1.5 rounded-full" style={{ background: '#FFC531' }} />
             <span className="text-xs font-bold uppercase tracking-wider" style={{ color: '#1043E9' }}>{banner.eyebrow}</span>
           </div>
-          <h1 className="text-2xl md:text-4xl font-bold text-[#07133B] leading-tight">{banner.title}</h1>
+          <h2 className="text-2xl md:text-4xl font-bold text-[#07133B] leading-tight">{banner.title}</h2>
           <p className="text-sm md:text-base mt-2 max-w-2xl" style={{ color: '#4B5563' }}>{banner.subtitle}</p>
         </div>
         {banner.ctaLabel && banner.ctaHref && (

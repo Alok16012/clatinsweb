@@ -9,15 +9,19 @@ import TestimonialsSection from '@/components/TestimonialsSection';
 import FAQSection from '@/components/FAQSection';
 import CollegePredictorSection, { StartPreparationCta } from '@/components/CollegePredictorSection';
 import Footer from '@/components/Footer';
-import { getExams, getFaculty, getHomeContent } from '@/lib/getData';
+import JsonLd from '@/components/JsonLd';
+import { getBatches, getBlogs, getCourses, getExams, getFaculty, getHomeContent } from '@/lib/getData';
+import { faqLd, websiteLd } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { alternates: { canonical: '/' } };
 
 export default async function Home() {
-  const [faculty, homeContent, exams] = await Promise.all([getFaculty(), getHomeContent(), getExams()]);
+  const [faculty, homeContent, exams, courses, batches, blogs] = await Promise.all([getFaculty(), getHomeContent(), getExams(), getCourses(), getBatches(), getBlogs()]);
 
   return (
     <main>
+      <JsonLd graph={[websiteLd(), faqLd(homeContent.faq.items)]} />
       <Navbar />
       {/* 1. Attention */}
       <HeroSection content={homeContent.hero} banners={homeContent.banners} />
@@ -57,7 +61,7 @@ export default async function Home() {
           </div>
 
           <div className="md:px-10">
-            <CourseTabsSection />
+            <CourseTabsSection courses={courses} batches={batches} />
           </div>
         </div>
       </section>
@@ -68,7 +72,7 @@ export default async function Home() {
       {/* 7. Free tool — engagement & lead capture */}
       <CollegePredictorSection content={homeContent.predictor} />
       {/* 8. Content — trust & SEO */}
-      <BlogsScrollSection header={homeContent.blogsHeader} />
+      <BlogsScrollSection blogs={blogs.slice(0, 30)} header={homeContent.blogsHeader} />
       {/* 9. Last doubts */}
       <FAQSection content={homeContent.faq} />
       {/* 10. Closing call to action */}

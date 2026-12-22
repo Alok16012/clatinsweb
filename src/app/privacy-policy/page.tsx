@@ -1,9 +1,10 @@
-import React from 'react';
+import { pageMeta } from '@/lib/seo';
 
-export const metadata = {
+export const metadata = pageMeta({
+  path: '/privacy-policy',
   title: 'Privacy Policy - CLATians',
   description: 'Privacy Policy for CLATians Mobile Application and related services.',
-};
+});
 
 export default function PrivacyPolicyPage() {
   return (

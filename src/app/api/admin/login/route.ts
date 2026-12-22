@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { checkPassword, SESSION_COOKIE, SESSION_VALUE } from '@/lib/auth';
+import { checkPassword, createSessionToken, SESSION_COOKIE, SESSION_SECONDS } from '@/lib/auth';
 
 export async function POST(request: NextRequest) {
-  const { password } = await request.json();
+  const { password } = await request.json().catch(() => ({}));
 
   if (!checkPassword(password)) {
     return NextResponse.json({ error: 'Invalid password' }, { status: 401 });
@@ -10,12 +10,13 @@ export async function POST(request: NextRequest) {
 
   // Include the token in the response body so the client can persist it
   // in localStorage and send it as X-Admin-Token on subsequent API calls.
-  const response = NextResponse.json({ success: true, token: SESSION_VALUE });
-  response.cookies.set(SESSION_COOKIE, SESSION_VALUE, {
+  const token = createSessionToken();
+  const response = NextResponse.json({ success: true, token });
+  response.cookies.set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: 60 * 60 * 24 * 7, // 7 days
+    maxAge: SESSION_SECONDS,
     path: '/',
   });
   return response;

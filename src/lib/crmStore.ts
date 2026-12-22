@@ -1,14 +1,15 @@
 import { readJSON, writeJSON } from './dataStore';
 import { isSupabaseConfigured, supabaseAdmin } from './supabase';
-import type { CrmLead, Invoice } from './crm';
-import { invoiceTotals } from './crm';
+import type { Activity, CrmLead, CrmSettings, Invoice, InvoicePayment, Quotation } from './crm';
+import { billTotals, DEFAULT_SETTINGS, invoiceTotals, inr, QUOTE_STATUSES, todayISO } from './crm';
 
 /**
  * Storage for CRM / LMS records.
  * Production: Supabase tables (see supabase/migrations/create_crm_lms.sql).
  * Local dev without Supabase env: JSON files in src/data/db.
  */
-type Table = 'leads' | 'invoices';
+type Table = 'leads' | 'invoices' | 'quotations' | 'crm_activities';
+const HAS_UPDATED_AT: Table[] = ['invoices', 'quotations'];
 type Row = Record<string, unknown> & { id: number };
 
 export class StoreError extends Error {
@@ -27,9 +28,16 @@ const fileOf = (t: Table) => `${t}.json`;
 
 export async function listRows<T>(table: Table): Promise<T[]> {
   if (isSupabaseConfigured()) {
-    const { data, error } = await supabaseAdmin().from(table).select('*').order('created_at', { ascending: false });
-    wrap(error);
-    return (data ?? []) as T[];
+    // Supabase returns at most 1000 rows per request, so read page by page.
+    const PAGE = 1000;
+    const all: T[] = [];
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await supabaseAdmin().from(table).select('*')
+        .order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, from + PAGE - 1);
+      wrap(error);
+      all.push(...((data ?? []) as T[]));
+      if ((data?.length ?? 0) < PAGE) return all;
+    }
   }
   const rows = readJSON<Row[]>(fileOf(table), []);
   return [...rows].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))) as unknown as T[];
@@ -60,7 +68,7 @@ export async function insertRow<T>(table: Table, row: Record<string, unknown>): 
 
 export async function updateRow<T>(table: Table, id: number, patch: Record<string, unknown>): Promise<T> {
   const now = new Date().toISOString();
-  const withTime = table === 'leads' ? patch : { ...patch, updated_at: now };
+  const withTime = HAS_UPDATED_AT.includes(table) ? { ...patch, updated_at: now } : patch;
   if (isSupabaseConfigured()) {
     const { data, error } = await supabaseAdmin().from(table).update(withTime).eq('id', id).select('*').maybeSingle();
     wrap(error);
@@ -101,6 +109,7 @@ export function normalizeLead(r: Record<string, unknown>): CrmLead {
     notes: String(r.notes ?? ''),
     follow_up: String(r.follow_up ?? ''),
     city: String(r.city ?? ''),
+    assigned_to: String(r.assigned_to ?? ''),
   };
 }
 
@@ -112,52 +121,166 @@ export async function listInvoices(): Promise<Invoice[]> {
   return (await listRows<Invoice>('invoices')).map(normalizeInvoice);
 }
 
-export function normalizeInvoice(i: Invoice): Invoice {
-  return {
-    ...i,
-    items: Array.isArray(i.items) ? i.items : [],
-    payments: Array.isArray(i.payments) ? i.payments : [],
-    discount: Number(i.discount) || 0,
-    tax_percent: Number(i.tax_percent) || 0,
-    total: Number(i.total) || 0,
-    paid: Number(i.paid) || 0,
-  };
+export async function listQuotations(): Promise<Quotation[]> {
+  return (await listRows<Quotation>('quotations')).map(normalizeQuotation);
 }
 
-/** Builds the stored invoice row: recomputes totals and status from items + payments. */
-export function invoiceRow(body: Partial<Invoice>) {
+const text = (v: unknown) => String(v ?? '').trim();
+const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+
+const normalizeBill = (d: Partial<Invoice & Quotation>) => ({
+  lead_id: d.lead_id ? Number(d.lead_id) : null,
+  bill_guardian: d.bill_guardian ?? '', bill_state: d.bill_state ?? '', bill_gstin: d.bill_gstin ?? '', terms: d.terms ?? '',
+  items: Array.isArray(d.items) ? d.items : [],
+  discount: num(d.discount), tax_percent: num(d.tax_percent), total: num(d.total),
+});
+
+export const normalizeInvoice = (i: Invoice): Invoice => ({
+  ...i, ...normalizeBill(i),
+  quotation_id: i.quotation_id ? Number(i.quotation_id) : null,
+  payments: Array.isArray(i.payments) ? i.payments : [],
+  paid: num(i.paid),
+});
+
+export const normalizeQuotation = (q: Quotation): Quotation => ({
+  ...q, ...normalizeBill(q), subject: q.subject ?? '', valid_until: q.valid_until ?? '',
+  invoice_id: q.invoice_id ? Number(q.invoice_id) : null,
+});
+
+/** Fields shared by both documents, cleaned and checked. */
+function billRow(body: Partial<Invoice & Quotation>) {
   const items = (body.items ?? [])
-    .map((it) => ({ description: String(it.description ?? '').trim(), qty: Number(it.qty) || 0, rate: Number(it.rate) || 0 }))
+    .map((it) => ({ description: text(it.description), qty: num(it.qty), rate: num(it.rate), ...(text(it.sac) ? { sac: text(it.sac) } : {}) }))
     .filter((it) => it.description || it.rate);
-  const payments = (body.payments ?? [])
-    .map((p) => ({ date: String(p.date ?? ''), amount: Number(p.amount) || 0, mode: String(p.mode ?? 'Cash'), reference: String(p.reference ?? '') }))
-    .filter((p) => p.amount > 0);
-  const base = {
-    date: String(body.date ?? ''),
-    due_date: String(body.due_date ?? ''),
-    student_id: body.student_id ? Number(body.student_id) : null,
-    bill_name: String(body.bill_name ?? '').trim(),
-    bill_phone: String(body.bill_phone ?? '').trim(),
-    bill_email: String(body.bill_email ?? '').trim(),
-    bill_address: String(body.bill_address ?? '').trim(),
-    items,
-    discount: Number(body.discount) || 0,
-    tax_percent: Number(body.tax_percent) || 0,
-    payments,
-    notes: String(body.notes ?? ''),
+  const row = {
+    date: text(body.date) || todayISO(),
+    bill_name: text(body.bill_name), bill_phone: text(body.bill_phone), bill_email: text(body.bill_email), bill_address: text(body.bill_address),
+    items, discount: num(body.discount), tax_percent: num(body.tax_percent), notes: text(body.notes),
+    lead_id: body.lead_id ? Number(body.lead_id) : null,
+    bill_guardian: text(body.bill_guardian), bill_state: text(body.bill_state), bill_gstin: text(body.bill_gstin).toUpperCase(), terms: text(body.terms),
   };
-  const t = invoiceTotals({ ...base, status: String(body.status ?? '') });
-  return { ...base, total: t.total, paid: t.paid, status: t.status };
+  if (!row.bill_name) throw new StoreError('Student / customer name is required', 400);
+  if (!items.length) throw new StoreError('Add at least one item', 400);
+  if (items.some((it) => !it.description)) throw new StoreError('Every item needs a description', 400);
+  if (items.some((it) => it.qty <= 0 || it.rate < 0)) throw new StoreError('Quantity must be above 0 and the rate cannot be negative', 400);
+  if (row.discount < 0) throw new StoreError('Discount cannot be negative', 400);
+  if (row.tax_percent < 0 || row.tax_percent > 100) throw new StoreError('Tax must be between 0 and 100%', 400);
+  if (row.discount > billTotals(row).subtotal) throw new StoreError('Discount cannot be more than the subtotal', 400);
+  return row;
 }
 
-/** Next invoice number for the year, e.g. CLT-2026-0007. */
-export async function nextInvoiceNumber(): Promise<string> {
-  const year = new Date().getFullYear();
-  const prefix = `CLT-${year}-`;
-  const all = await listRows<{ number: string }>('invoices');
-  const max = all.reduce((m, r) => {
+/** Builds the stored invoice: totals and status come from items + payments, never from the browser. */
+export function invoiceRow(body: Partial<Invoice> & { receipt_seq?: number }, number: string, previous: InvoicePayment[] = []) {
+  const bill = billRow(body);
+  const cleaned = (body.payments ?? [])
+    .map((p) => ({ date: text(p.date) || todayISO(), amount: num(p.amount), mode: text(p.mode) || 'Cash', reference: text(p.reference), receipt: text(p.receipt) }))
+    .filter((p) => p.amount !== 0);
+  if (cleaned.some((p) => p.amount < 0)) throw new StoreError('A payment cannot be negative', 400);
+  // Only receipt numbers this invoice already issued are kept; new payments get the next one.
+  const seq = (r?: string) => Number(r?.match(/-R(\d+)$/)?.[1] ?? 0);
+  const issued = new Set(previous.map((p) => p.receipt).filter(Boolean));
+  let next = Math.max(0, ...previous.map((p) => seq(p.receipt)), num(body.receipt_seq));
+  const payments: InvoicePayment[] = cleaned.map((p) => {
+    if (p.receipt && issued.delete(p.receipt)) return p;
+    return { ...p, receipt: `${number}-R${++next}` };
+  });
+  const t = invoiceTotals({ ...bill, payments, status: text(body.status) });
+  if (t.balance < 0) throw new StoreError(`Payments (${inr(t.paid)}) are more than the invoice total (${inr(t.total)})`, 400);
+  return {
+    ...bill, payments, due_date: text(body.due_date), receipt_seq: next,
+    student_id: body.student_id ? Number(body.student_id) : null,
+    quotation_id: body.quotation_id ? Number(body.quotation_id) : null,
+    total: t.total, paid: t.paid, status: t.status,
+  };
+}
+
+export function quotationRow(body: Partial<Quotation>) {
+  const bill = billRow(body);
+  const status = QUOTE_STATUSES.some((s) => s.value === body.status) && body.status !== 'expired' ? String(body.status) : 'draft';
+  return { ...bill, status, subject: text(body.subject), valid_until: text(body.valid_until), invoice_id: body.invoice_id ? Number(body.invoice_id) : null, total: billTotals(bill).total };
+}
+
+/** Next number for the year, e.g. CLT-2026-0007 or QTN-2026-0003. */
+async function nextNumber(table: 'invoices' | 'quotations'): Promise<string> {
+  const prefix = `${table === 'invoices' ? 'CLT' : 'QTN'}-${todayISO().slice(0, 4)}-`;
+  const max = (await listRows<{ number: string }>(table)).reduce((m, r) => {
     const n = r.number?.startsWith(prefix) ? Number(r.number.slice(prefix.length)) : 0;
     return Number.isFinite(n) ? Math.max(m, n) : m;
   }, 0);
   return prefix + String(max + 1).padStart(4, '0');
+}
+
+/** Saves a new document under the next free number, retrying if someone else took it first. */
+export async function insertNumbered<T>(table: 'invoices' | 'quotations', build: (number: string) => Record<string, unknown>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    const number = await nextNumber(table);
+    try {
+      return await insertRow<T>(table, { ...build(number), number });
+    } catch (e) {
+      if (attempt >= 4 || !(e instanceof Error) || !/duplicate|unique/i.test(e.message)) throw e;
+    }
+  }
+}
+
+/* ── Lead timeline ───────────────────────────────────────────────────────── */
+
+/** Adds to a lead's timeline. A failed log never undoes the action it describes. */
+export async function logActivity(leadId: number | null | undefined, type: string, message: string): Promise<Activity | null> {
+  if (!leadId) return null;
+  try {
+    return await insertRow<Activity>('crm_activities', { lead_id: leadId, type, text: message });
+  } catch (e) {
+    console.error('[crm] could not log activity:', e);
+    return null;
+  }
+}
+
+/** Removes a deleted lead's timeline along with it. */
+export async function deleteTimeline(leadId: number): Promise<void> {
+  if (isSupabaseConfigured()) {
+    const { error } = await supabaseAdmin().from('crm_activities').delete().eq('lead_id', leadId);
+    if (error) console.error('[crm] timeline not deleted:', error.message);
+    return;
+  }
+  writeJSON('crm_activities.json', readJSON<Activity[]>('crm_activities.json', []).filter((a) => a.lead_id !== leadId));
+}
+
+/** First payment on a lead's invoice means they joined: mark the lead converted. */
+export async function leadPaid(leadId: number | null): Promise<void> {
+  if (!leadId) return;
+  const lead = await getRow<{ status: string }>('leads', leadId);
+  if (!lead || lead.status === 'converted') return;
+  await updateRow('leads', leadId, { status: 'converted' });
+  await logActivity(leadId, 'Status', 'Converted automatically: first payment received');
+}
+
+/* ── Settings ────────────────────────────────────────────────────────────── */
+
+export async function getSettings(): Promise<CrmSettings> {
+  if (isSupabaseConfigured()) {
+    const { data, error } = await supabaseAdmin().from('crm_settings').select('content').eq('id', 'main').maybeSingle();
+    wrap(error);
+    return { ...DEFAULT_SETTINGS, ...((data?.content as Partial<CrmSettings>) ?? {}) };
+  }
+  return { ...DEFAULT_SETTINGS, ...readJSON<Partial<CrmSettings>>('crm-settings.json', {}) };
+}
+
+/** Settings for printing: defaults rather than an error page if the table isn't there yet. */
+export const settingsOrDefault = () => getSettings().catch(() => DEFAULT_SETTINGS);
+
+export async function saveSettings(body: Record<string, unknown>): Promise<CrmSettings> {
+  const next = { ...DEFAULT_SETTINGS } as Record<string, unknown>;
+  for (const [k, d] of Object.entries(DEFAULT_SETTINGS)) {
+    if (k in body) next[k] = typeof d === 'number' ? Math.max(0, num(body[k])) : text(body[k]);
+  }
+  next.gstin = String(next.gstin).toUpperCase(); next.pan = String(next.pan).toUpperCase(); next.ifsc = String(next.ifsc).toUpperCase();
+  if (!next.name) throw new StoreError('Institute name is required', 400);
+  if (next.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(String(next.gstin))) throw new StoreError('GSTIN should be 15 characters, like 10ABCDE1234F1Z5', 400);
+  if (next.ifsc && !/^[A-Z]{4}0[A-Z\d]{6}$/.test(String(next.ifsc))) throw new StoreError('IFSC should be 11 characters, like SBIN0001234', 400);
+  if (next.upi_id && !/^[\w.-]+@[\w.-]+$/.test(String(next.upi_id))) throw new StoreError('UPI ID should look like name@bank', 400);
+  if (isSupabaseConfigured()) {
+    const { error } = await supabaseAdmin().from('crm_settings').upsert({ id: 'main', content: next, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+    wrap(error);
+  } else writeJSON('crm-settings.json', next);
+  return next as CrmSettings;
 }

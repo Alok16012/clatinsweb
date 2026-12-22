@@ -16,10 +16,10 @@ const PROGRAMS = [
 
 const EXAMS = [
   'Select exam',
-  'CLAT 2026',
-  'AILET 2026',
-  'MH-CET Law 2026',
-  'CUET 2026',
+  'CLAT',
+  'AILET',
+  'MH-CET Law',
+  'CUET',
   'All of the above',
 ];
 

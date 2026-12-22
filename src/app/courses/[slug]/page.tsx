@@ -1,7 +1,9 @@
-import { notFound } from 'next/navigation';
-import { getCourses, getCourseBySlug, getBatchesByCourse } from '@/lib/getData';
+import { notFound, permanentRedirect } from 'next/navigation';
+import { getCourseCategories, getCourses, getCourseBySlug, getBatchesByCourse } from '@/lib/getData';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import JsonLd from '@/components/JsonLd';
+import { breadcrumbLd, courseLd, courseTitle, pageMeta } from '@/lib/seo';
 import type { Metadata } from 'next';
 
 // Always render fresh so admin edits to courses/batches show immediately.
@@ -11,16 +13,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const course = await getCourseBySlug(slug);
   if (!course) return { title: 'Course Not Found' };
-  return {
-    title: `${course.title} – CLAT Coaching | CLATians`,
-    description: course.overview.slice(0, 155),
-  };
+  return pageMeta({ title: courseTitle(course), description: course.overview || course.tagline, path: `/courses/${course.slug}` });
 }
 
 export default async function CoursePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const course = await getCourseBySlug(slug);
-  if (!course) notFound();
+  if (!course) {
+    // Old links used the category as the course: /courses/offline, /courses/online.
+    if ((await getCourseCategories()).some((c) => c.key === slug)) permanentRedirect(`/courses?cat=${slug}`);
+    notFound();
+  }
 
   const allCourses = await getCourses();
   const otherCourses = allCourses.filter((c) => c.slug !== slug);
@@ -28,6 +31,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
 
   return (
     <>
+      <JsonLd graph={[breadcrumbLd([['Courses', '/courses'], [course.title, `/courses/${slug}`]]), courseLd({ name: course.title, description: course.overview || course.tagline, path: `/courses/${slug}`, mode: course.mode || course.category, fees: courseBatches.length ? courseBatches.map((b) => b.fee) : [course.fee] })]} />
       <Navbar />
       <main className="pb-20 md:pb-0">
 

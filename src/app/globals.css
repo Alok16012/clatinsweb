@@ -294,3 +294,12 @@ body {
 .blog-content table { border-collapse: collapse; margin: 1rem 0; font-size: 0.9rem; display: block; width: max-content !important; max-width: 100% !important; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .blog-content th, .blog-content td { border: 1px solid #e5e7eb; padding: 0.5rem 0.75rem; text-align: left; }
 .blog-content th { background: #f3f4f6; font-weight: 700; }
+
+/* CRM documents (quotation, invoice, receipt): clean A4 print with brand colours kept. */
+@media print {
+  @page { size: A4; margin: 10mm; }
+  .crm-sheet, .crm-sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* A usual invoice with payments, bank details and terms fits one page. */
+  .crm-sheet { zoom: 0.84; max-width: none; }
+  .crm-sheet > div:last-child { padding: 6mm 2mm 0; }
+}

@@ -2,13 +2,15 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import AdmissionPage from '@/components/AdmissionPage';
 import ManagedPageBanner from '@/components/ManagedPageBanner';
-import type { Metadata } from 'next';
+import JsonLd from '@/components/JsonLd';
+import { breadcrumbLd, faqLd, pageMeta } from '@/lib/seo';
 import { getBatches, getCourseCategories, getCourses, getHomeContent } from '@/lib/getData';
 
-export const metadata: Metadata = {
-  title: 'Admission 2026 – Enroll in CLATians CLAT Coaching',
-  description: 'Apply for CLATians 2026 batch. Offline, Online, Mentorship programs. Limited seats. Call 8507700177.',
-};
+export const metadata = pageMeta({
+  title: 'Admission & Fees — CLAT Coaching in Patna and Online | CLATians',
+  description: 'Admission to CLATians: compare batches and fees, see the scholarship test and apply online. Offline in Patna, online and mentorship. Call 8507700177.',
+  path: '/admission',
+});
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +24,7 @@ export default async function Admission() {
 
   return (
     <>
+      <JsonLd graph={[breadcrumbLd([['Admission', '/admission']]), faqLd(homeContent.admission.faq.items)]} />
       <Navbar />
       <ManagedPageBanner pageKey="admission" />
       <AdmissionPage

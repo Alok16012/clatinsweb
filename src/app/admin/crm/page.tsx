@@ -3,26 +3,33 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { isAuthenticated } from '@/lib/auth';
 import { loadCrm } from '@/lib/adminData';
-import { fmtDate, inr, INVOICE_STATUSES, LEAD_STATUSES, statusMeta } from '@/lib/crm';
+import { fmtDate, inr, INVOICE_STATUSES, isOverdue, LEAD_SOURCES, LEAD_STATUSES, quoteStatus, statusMeta, todayISO } from '@/lib/crm';
 import { Badge, btnPrimary, btnSecondary, DbNotice, HubLink, PageHeader, Panel, StatCard } from '@/components/admin/AdminUI';
 
 export default async function CrmHub() {
   if (!(await isAuthenticated())) redirect('/admin/login');
-  const { leads, invoices, warning } = await loadCrm('leads', 'invoices');
+  const { leads, invoices, quotations, warning } = await loadCrm('leads', 'invoices', 'quotations');
 
   const live = invoices.filter((i) => i.status !== 'cancelled');
   const billed = live.reduce((s, i) => s + i.total, 0);
   const collected = live.reduce((s, i) => s + i.paid, 0);
-  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10);
+  const monthStart = `${todayISO().slice(0, 7)}-01`;
   const thisMonth = live.flatMap((i) => i.payments).filter((p) => p.date >= monthStart).reduce((s, p) => s + p.amount, 0);
+  const today = todayISO(), soon = todayISO(3);
+  const todo = [
+    ...leads.filter((l) => l.follow_up && l.follow_up <= today && !['converted', 'lost'].includes(l.status)).map((l) => ({ key: `l${l.id}`, date: l.follow_up, href: `/admin/leads?lead=${l.id}`, what: 'Follow up', who: l.name, note: l.phone })),
+    ...invoices.filter(isOverdue).map((i) => ({ key: `i${i.id}`, date: i.due_date, href: `/admin/crm/invoices/${i.id}`, what: 'Overdue fee', who: i.bill_name, note: `${i.number} · ${inr(i.total - i.paid)}` })),
+    ...quotations.filter((q) => quoteStatus(q) === 'sent' && q.valid_until && q.valid_until <= soon).map((q) => ({ key: `q${q.id}`, date: q.valid_until, href: `/admin/crm/quotations/${q.id}`, what: 'Quotation expiring', who: q.bill_name, note: `${q.number} · ${inr(q.total)}` })),
+  ].sort((a, b) => a.date.localeCompare(b.date));
+  const sources = Object.entries(Object.groupBy(leads, (l) => l.source || 'other')).map(([key, list]) => ({ key, n: list!.length, won: list!.filter((l) => l.status === 'converted').length })).sort((a, b) => b.n - a.n);
   const converted = leads.filter((l) => l.status === 'converted').length;
 
   return (
     <div className="max-w-6xl">
       <PageHeader
-        eyebrow="CRM · Sales & Fees" title="Leads, invoices & payments"
+        eyebrow="CRM · Sales & Fees" title="Leads, quotations & invoices"
         subtitle="Track every enquiry — website or walk-in — and collect fees online or offline."
-        actions={<><Link href="/admin/leads?add=1" className={btnSecondary}>+ Add lead</Link><Link href="/admin/crm/invoices/new" className={btnPrimary}>+ New invoice</Link></>}
+        actions={<><Link href="/admin/leads?add=1" className={btnSecondary}>+ Add lead</Link><Link href="/admin/crm/quotations/new" className={btnSecondary}>+ New quotation</Link><Link href="/admin/crm/invoices/new" className={btnPrimary}>+ New invoice</Link></>}
       />
       <DbNotice message={warning} />
 
@@ -43,9 +50,31 @@ export default async function CrmHub() {
         <StatCard label="Collected this month" value={inr(thisMonth)} hint={`Conversion: ${leads.length ? Math.round((converted / leads.length) * 100) : 0}% of leads`} tone="#6D28D9" />
       </div>
 
+      <div className="grid lg:grid-cols-[3fr_2fr] gap-4 mb-6 items-start">
+        <Panel title={`To do today${todo.length ? ` (${todo.length})` : ''}`}>
+          {todo.length === 0 ? <p className="px-5 py-8 text-sm text-gray-500 text-center">Nothing is due.</p> : (
+            <div className="divide-y divide-gray-50">{todo.slice(0, 10).map((t) => (
+              <Link key={t.key} href={t.href} className="px-5 py-3 flex items-center gap-3 hover:bg-gray-50">
+                <span className="w-32 shrink-0 text-xs font-semibold text-[#B42318]">{t.what}</span>
+                <span className="flex-1 min-w-0"><span className="block text-sm font-semibold text-gray-900 truncate">{t.who}</span><span className="block text-xs text-gray-500">{t.note}</span></span>
+                <span className="text-xs text-gray-500 whitespace-nowrap">{fmtDate(t.date)}</span>
+              </Link>
+            ))}</div>
+          )}
+        </Panel>
+        <Panel title="Where leads come from">
+          {sources.length === 0 ? <p className="px-5 py-8 text-sm text-gray-500 text-center">No leads yet.</p> : (
+            <table className="w-full text-sm"><thead><tr className="text-xs text-gray-500 text-right"><th className="text-left px-5 py-2 font-semibold">Source</th><th className="font-semibold">Leads</th><th className="px-5 font-semibold">Converted</th></tr></thead>
+              <tbody className="divide-y divide-gray-50">{sources.map((s) => <tr key={s.key} className="text-right"><td className="text-left px-5 py-2">{LEAD_SOURCES[s.key] ?? s.key}</td><td>{s.n}</td><td className="px-5">{s.won} ({Math.round((s.won / s.n) * 100)}%)</td></tr>)}</tbody></table>
+          )}
+        </Panel>
+      </div>
+
       <div className="grid sm:grid-cols-2 gap-4 mb-6">
         <HubLink href="/admin/leads" icon="📋" title="Leads" desc="Status, notes, follow-ups, convert to student" count={leads.length} />
         <HubLink href="/admin/crm/invoices" icon="🧾" title="Invoices & Payments" desc="Create invoices, record cash/UPI/cheque payments, print" count={invoices.length} />
+        <HubLink href="/admin/crm/quotations" icon="📄" title="Quotations" desc="Fee proposals you can send and convert to invoices" count={quotations.length} />
+        <HubLink href="/admin/crm/settings" icon="⚙️" title="Billing settings" desc="Institute details, GST, bank, UPI and terms" />
       </div>
 
       <Panel title="Recent invoices" action={<Link href="/admin/crm/invoices" className="text-sm font-semibold text-[#0056D2]">View all →</Link>}>

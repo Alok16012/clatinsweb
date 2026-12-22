@@ -31,17 +31,21 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ supabase: false, tables: {} });
   }
 
-  const [blogs, courses, batches, categories, invoices, leadStatus] = await Promise.all([
+  const [blogs, courses, batches, categories, invoices, leadStatus, quotations, activities, settings, invoiceGst] = await Promise.all([
     tableExists('blogs'),
     tableExists('courses'),
     tableExists('batches'),
     tableExists('blog_categories'),
     tableExists('invoices'),
     columnExists('leads', 'status'),
+    tableExists('quotations'),
+    tableExists('crm_activities'),
+    tableExists('crm_settings'),
+    columnExists('invoices', 'receipt_seq'),
   ]);
 
   return NextResponse.json({
     supabase: true,
-    tables: { blogs, courses, batches, blog_categories: categories, invoices, lead_pipeline: leadStatus },
+    tables: { blogs, courses, batches, blog_categories: categories, invoices, lead_pipeline: leadStatus, invoice_gst_and_receipts: invoiceGst, quotations, crm_activities: activities, crm_settings: settings },
   });
 }

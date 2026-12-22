@@ -3,6 +3,8 @@ import { getBlogs, getBlogBySlug } from '@/lib/getData';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import BlogShare from './BlogShare';
+import JsonLd from '@/components/JsonLd';
+import { articleLd, blogPath, breadcrumbLd, isoDate, pageMeta } from '@/lib/seo';
 import type { Metadata } from 'next';
 
 export const dynamic = 'force-dynamic';
@@ -11,10 +13,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const blog = await getBlogBySlug(slug);
   if (!blog) return { title: 'Blog Not Found' };
-  return {
-    title: `${blog.title} | CLATians Blog`,
-    description: blog.excerpt,
-  };
+  return pageMeta({ title: `${blog.title} | CLATians`, description: blog.excerpt, path: blogPath(blog.slug), type: 'article', publishedTime: isoDate(blog.date) });
 }
 
 function isHtmlContent(content: string): boolean {
@@ -107,6 +106,8 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
 
   return (
     <>
+      {/* Some posts carry their own Article markup in the body — don't describe them twice. */}
+      <JsonLd graph={[breadcrumbLd([['Journal', '/blogs'], [blog.title, blogPath(blog.slug)]]), /"@type":\s*"(Blog|News)?(Article|Posting)"/.test(blog.content) ? null : articleLd(blog)]} />
       <Navbar />
       <main className="pb-20 md:pb-0">
 
@@ -176,7 +177,7 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
                   Expert coaching, 150+ mock tests, and personalized mentorship. Join 5000+ successful students.
                 </p>
                 <div className="flex gap-3 flex-wrap">
-                  <a href="/courses/online" style={{ background: '#0056D2' }}
+                  <a href="/courses?cat=online" style={{ background: '#0056D2' }}
                     className="px-6 py-2.5 rounded-xl font-bold text-white text-sm">
                     Enroll Now →
                   </a>
@@ -198,11 +199,11 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
                     Start CLAT Prep Today
                   </h3>
                   <div className="space-y-2">
-                    <a href="/courses/offline" style={{ background: '#07133B' }}
+                    <a href="/courses?cat=offline" style={{ background: '#07133B' }}
                       className="block text-center py-3 rounded-xl font-bold text-white text-sm">
                       Offline Course
                     </a>
-                    <a href="/courses/online" style={{ background: '#0056D2' }}
+                    <a href="/courses?cat=online" style={{ background: '#0056D2' }}
                       className="block text-center py-3 rounded-xl font-bold text-white text-sm">
                       Online Course
                     </a>

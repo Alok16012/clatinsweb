@@ -4,14 +4,16 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import ManagedPageBanner from '@/components/ManagedPageBanner';
 import BlogsList from './BlogsList';
-import type { Metadata } from 'next';
+import JsonLd from '@/components/JsonLd';
+import { breadcrumbLd, pageMeta } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: 'The CLATians Journal | Expert CLAT Prep Insights',
+export const metadata = pageMeta({
+  title: 'The CLATians Journal: Daily Current Affairs & CLAT Prep',
+  path: '/blogs',
   description: 'Expert articles on CLAT, AILET, MH-CET preparation strategy, NLU cutoffs, legal reasoning tips and more from CLATians faculty.',
-};
+});
 
 export default async function BlogsPage() {
   const blogs = await getBlogs();
@@ -29,6 +31,7 @@ export default async function BlogsPage() {
 
   return (
     <>
+      <JsonLd graph={[breadcrumbLd([['Journal', '/blogs']])]} />
       <Navbar />
       <ManagedPageBanner pageKey="blogs" />
       <main className="pb-20 md:pb-0">

@@ -427,7 +427,7 @@ export const defaultHomeContent: HomeContent = {
       },
       {
         label: 'Exams',
-        href: '/exams/clat',
+        href: '/exams',
         children: [
           { label: '🏛️ CLAT', href: '/exams/clat' },
           { label: '⚖️ AILET', href: '/exams/ailet' },
@@ -459,7 +459,7 @@ export const defaultHomeContent: HomeContent = {
     ],
     desktopCtas: [
       { label: 'College Predictor', href: '/college-predictor' },
-      { label: 'Admission 2026', href: '/admission' },
+      { label: 'Admission', href: '/admission' },
     ],
     mobilePredictorLabel: '🔮 Predictor',
     mobilePredictorHref: '/college-predictor',
@@ -472,7 +472,7 @@ export const defaultHomeContent: HomeContent = {
     footerCourses: [
       { label: 'Offline Course', href: '/courses?cat=offline' },
       { label: 'Online Course', href: '/courses?cat=online' },
-      { label: 'CLAT Navigator™', href: '/courses/clat-mentorship-program/clat-navigator' },
+      { label: 'CLAT Navigator™', href: '/courses?cat=mentorship' },
       { label: 'Mock Tests', href: '/courses?cat=mock' },
     ],
     footerExams: [
@@ -923,7 +923,7 @@ export const defaultHomeContent: HomeContent = {
       'Curated by expert faculty',
     ],
     bannerCtaLabel: 'View All Courses →',
-    bannerCtaLink: '/courses/offline',
+    bannerCtaLink: '/courses?cat=offline',
     eyebrow: 'AI-Powered Tool',
     title: 'NLU College Predictor',
     description: 'Enter your expected CLAT rank and get instant admission chances across all 23 NLUs. Based on previous year cutoffs and category-wise seat data.',

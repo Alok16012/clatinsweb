@@ -2,12 +2,14 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { fmtDate, inr, INVOICE_STATUSES, statusMeta, todayISO, type Invoice } from '@/lib/crm';
-import { Badge, inputCls } from '@/components/admin/AdminUI';
+import { fmtDate, inr, INVOICE_STATUSES, invoiceTotals, isOverdue, statusMeta, todayISO, type Invoice } from '@/lib/crm';
+import { downloadCsv } from '@/lib/csv';
+import { Badge, btnSecondary, inputCls } from '@/components/admin/AdminUI';
 
 const TABS = [
   { value: 'all', label: 'All' },
   { value: 'due', label: 'Due (unpaid + partial)' },
+  { value: 'overdue', label: 'Overdue' },
   { value: 'paid', label: 'Paid' },
   { value: 'cancelled', label: 'Cancelled' },
 ];
@@ -16,10 +18,10 @@ export default function InvoicesList({ invoices }: { invoices: Invoice[] }) {
   const params = useSearchParams();
   const [tab, setTab] = useState(params.get('status') || 'all');
   const [q, setQ] = useState('');
-  const today = todayISO();
 
   const shown = invoices.filter((i) => {
     if (tab === 'due' && !['unpaid', 'partial'].includes(i.status)) return false;
+    if (tab === 'overdue' && !isOverdue(i)) return false;
     if (tab === 'paid' && i.status !== 'paid') return false;
     if (tab === 'cancelled' && i.status !== 'cancelled') return false;
     if (q) {
@@ -28,6 +30,9 @@ export default function InvoicesList({ invoices }: { invoices: Invoice[] }) {
     }
     return true;
   });
+
+  const exportCsv = () => downloadCsv(`clatians-invoices-${todayISO()}`, ['Number', 'Date', 'Due', 'Name', 'Phone', 'Email', 'GSTIN', 'Items', 'Taxable value', 'Tax', 'Total', 'Paid', 'Balance', 'Status', 'Receipts'],
+    shown.map((i) => { const t = invoiceTotals(i); return [i.number, i.date, i.due_date, i.bill_name, i.bill_phone, i.bill_email, i.bill_gstin, i.items.map((it) => it.description).join('; '), t.taxable, t.tax, t.total, t.paid, i.status === 'cancelled' ? 0 : t.balance, statusMeta(INVOICE_STATUSES, i.status).label, i.payments.map((p) => `${p.receipt ?? ''} ${p.date} ${p.mode} ${p.amount}`.trim()).join('; ')]; }));
 
   return (
     <div>
@@ -42,6 +47,7 @@ export default function InvoicesList({ invoices }: { invoices: Invoice[] }) {
           ))}
         </div>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search invoice no., name, phone…" className={`${inputCls} sm:max-w-xs sm:ml-auto`} />
+        <button className={btnSecondary} onClick={exportCsv}>Export CSV</button>
       </div>
 
       <div className="bg-white rounded-xl border border-gray-100 overflow-x-auto">
@@ -61,7 +67,7 @@ export default function InvoicesList({ invoices }: { invoices: Invoice[] }) {
             {shown.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-500">No invoices here yet.</td></tr>}
             {shown.map((i) => {
               const bal = i.status === 'cancelled' ? 0 : i.total - i.paid;
-              const overdue = bal > 0 && i.due_date && i.due_date < today;
+              const overdue = isOverdue(i);
               return (
                 <tr key={i.id} className="hover:bg-gray-50/60">
                   <td className="px-4 py-3"><Link href={`/admin/crm/invoices/${i.id}`} className="font-semibold text-[#0056D2] hover:underline">{i.number}</Link></td>

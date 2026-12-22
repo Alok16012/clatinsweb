@@ -1,7 +1,6 @@
 import { adminHandler } from '@/lib/apiHelpers';
-import { insertRow, invoiceRow, listInvoices, nextInvoiceNumber, normalizeInvoice, StoreError } from '@/lib/crmStore';
-import type { Invoice } from '@/lib/crm';
-import { todayISO } from '@/lib/crm';
+import { insertNumbered, invoiceRow, listInvoices, logActivity, normalizeInvoice } from '@/lib/crmStore';
+import { inr, type Invoice } from '@/lib/crm';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,17 +11,9 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   return adminHandler(req, async () => {
     const b = (await req.json()) as Partial<Invoice>;
-    const row = invoiceRow({ ...b, date: b.date || todayISO() });
-    if (!row.bill_name) throw new StoreError('Bill-to name is required', 400);
-    if (!row.items.length) throw new StoreError('Add at least one item', 400);
-    // Retry once on a number collision (two invoices saved at the same moment).
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const created = await insertRow<Invoice>('invoices', { ...row, number: await nextInvoiceNumber() });
-        return { invoice: normalizeInvoice(created) };
-      } catch (e) {
-        if (attempt === 1 || !(e instanceof Error) || !/duplicate|unique/i.test(e.message)) throw e;
-      }
-    }
+    // Payments are recorded on the saved invoice, one at a time (see [id]/payments).
+    const inv = normalizeInvoice(await insertNumbered<Invoice>('invoices', (number) => invoiceRow({ ...b, payments: [], status: '' }, number)));
+    await logActivity(inv.lead_id, 'Invoice', `Invoice ${inv.number} created for ${inr(inv.total)}`);
+    return { invoice: inv };
   });
 }

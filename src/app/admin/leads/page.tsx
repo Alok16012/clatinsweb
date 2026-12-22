@@ -10,13 +10,13 @@ export const dynamic = 'force-dynamic';
 
 export default async function AdminLeadsPage() {
   if (!(await isAuthenticated())) redirect('/admin/login');
-  const { leads, warning } = await loadCrm('leads');
+  const { leads, invoices, quotations, warning } = await loadCrm('leads', 'invoices', 'quotations');
 
   return (
     <div className="max-w-7xl">
       <DbNotice message={warning} />
       <Suspense>
-        <LeadsClient initialLeads={leads} lmsStudentsHref={lmsLink('/admin/students')} />
+        <LeadsClient initialLeads={leads} invoices={invoices} quotations={quotations} lmsStudentsHref={lmsLink('/admin/students')} />
       </Suspense>
     </div>
   );

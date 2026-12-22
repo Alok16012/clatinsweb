@@ -34,63 +34,158 @@ export type CrmLead = {
   notes: string;
   follow_up: string;
   city: string;
+  assigned_to: string;
 };
 
-export type InvoiceItem = { description: string; qty: number; rate: number };
-export type InvoicePayment = { date: string; amount: number; mode: string; reference: string };
+export const QUOTE_STATUSES = [
+  { value: 'draft',     label: 'Draft',     color: '#6B7280', bg: '#F3F4F6' },
+  { value: 'sent',      label: 'Sent',      color: '#0056D2', bg: '#E7EEFF' },
+  { value: 'accepted',  label: 'Accepted',  color: '#0F7A4E', bg: '#CAF4DE' },
+  { value: 'rejected',  label: 'Declined',  color: '#B42318', bg: '#FEE4E2' },
+  { value: 'expired',   label: 'Expired',   color: '#A1450F', bg: '#FDF0DC' },
+  { value: 'converted', label: 'Invoiced',  color: '#7C3AED', bg: '#EDE9FE' },
+] as const;
 
-export type Invoice = {
+export const LEAD_SOURCES: Record<string, string> = {
+  contact: 'Contact form', admission: 'Admission form', 'clat-navigator': 'CLAT Navigator',
+  'walk-in': 'Walk-in', phone: 'Phone call', referral: 'Referral', whatsapp: 'WhatsApp', social: 'Social media',
+};
+
+/** One entry in a lead's timeline. */
+export type Activity = { id: number; created_at: string; lead_id: number; type: string; text: string };
+export const ACTIVITY_TYPES = ['Call', 'WhatsApp', 'Meeting', 'Email', 'Note'] as const;
+
+export type InvoiceItem = { description: string; qty: number; rate: number; sac?: string };
+/** `receipt` is given once by the server and never reused, so printed receipts stay valid. */
+export type InvoicePayment = { date: string; amount: number; mode: string; reference: string; receipt?: string };
+
+/** What an invoice and a quotation have in common. */
+type BillDoc = {
   id: number;
   created_at: string;
   number: string;
   date: string;
-  due_date: string;
-  student_id: number | null;
+  lead_id: number | null;
   bill_name: string;
+  bill_guardian: string;
   bill_phone: string;
   bill_email: string;
   bill_address: string;
+  bill_state: string;
+  bill_gstin: string;
   items: InvoiceItem[];
   discount: number;
   tax_percent: number;
   total: number;
-  paid: number;
   status: string;
-  payments: InvoicePayment[];
   notes: string;
+  terms: string;
 };
 
-/** Institute details printed on invoices. Edit here to change the invoice header. */
-export const INSTITUTE = {
-  name: 'IEE CLATians',
-  address: '2nd Floor, Bengali Palace, Boring Road, Patna, Bihar 800001',
-  phone: '8507700177',
-  email: '',
-  gstin: '',
+export type Invoice = BillDoc & {
+  due_date: string;
+  student_id: number | null;
+  quotation_id: number | null;
+  paid: number;
+  payments: InvoicePayment[];
 };
+
+export type Quotation = BillDoc & {
+  valid_until: string;
+  subject: string;
+  invoice_id: number | null;
+};
+
+/** Institute details printed on every document (Admin → CRM → Settings). */
+export type CrmSettings = {
+  name: string; address: string; state: string; phone: string; email: string; website: string;
+  gstin: string; pan: string; sac: string; tax_percent: number;
+  account_name: string; bank_name: string; account_number: string; ifsc: string; upi_id: string;
+  signatory: string; quote_valid_days: number; invoice_due_days: number;
+  invoice_terms: string; quote_terms: string;
+};
+
+export const DEFAULT_SETTINGS: CrmSettings = {
+  name: 'IEE CLATians',
+  address: '2nd Floor, Gangotri Palace, Boring Road, Patna, Bihar 800001',
+  state: 'Bihar', phone: '8507700177', email: '', website: 'clatians.com',
+  gstin: '', pan: '', sac: '999293', tax_percent: 0,
+  account_name: '', bank_name: '', account_number: '', ifsc: '', upi_id: '',
+  signatory: '', quote_valid_days: 15, invoice_due_days: 7,
+  invoice_terms: '1. Please quote the invoice number with every payment.\n2. Keep the receipt issued for each payment.\n3. Subject to Patna jurisdiction.',
+  quote_terms: '1. Fees are valid until the date shown above.\n2. A seat is confirmed only after the first payment is received.\n3. Batch timing and start date may change; enrolled students are informed in advance.',
+};
+
+export const INDIAN_STATES = ['Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Andaman and Nicobar Islands', 'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry'];
+
+const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+/** Subtotal, discount, tax and total — the same sums for quotations and invoices. */
+export function billTotals(d: Pick<BillDoc, 'items' | 'discount' | 'tax_percent'>) {
+  const subtotal = r2((d.items ?? []).reduce((s, it) => s + r2((Number(it.qty) || 0) * (Number(it.rate) || 0)), 0));
+  const discount = r2(Math.min(Math.max(Number(d.discount) || 0, 0), subtotal));
+  const taxable = r2(subtotal - discount);
+  const tax = r2((taxable * Math.max(Number(d.tax_percent) || 0, 0)) / 100);
+  return { subtotal, discount, taxable, tax, total: r2(taxable + tax) };
+}
+
+/** GST split: same state → CGST + SGST, another state → IGST. */
+export function taxLines(tax: number, percent: number, billState: string, homeState: string): { label: string; amount: number }[] {
+  if (tax <= 0) return [];
+  if (billState && homeState && billState !== homeState) return [{ label: `IGST @ ${percent}%`, amount: tax }];
+  const half = r2(tax / 2);
+  return [{ label: `CGST @ ${percent / 2}%`, amount: half }, { label: `SGST @ ${percent / 2}%`, amount: r2(tax - half) }];
+}
 
 export function invoiceTotals(inv: Pick<Invoice, 'items' | 'discount' | 'tax_percent' | 'payments' | 'status'>) {
-  const subtotal = (inv.items ?? []).reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.rate) || 0), 0);
-  const discount = Math.min(Math.max(Number(inv.discount) || 0, 0), subtotal);
-  const taxable = subtotal - discount;
-  const tax = Math.round(taxable * (Number(inv.tax_percent) || 0)) / 100;
-  const total = Math.round((taxable + tax) * 100) / 100;
-  const paid = Math.round((inv.payments ?? []).reduce((s, p) => s + (Number(p.amount) || 0), 0) * 100) / 100;
-  const balance = Math.round((total - paid) * 100) / 100;
-  const status = inv.status === 'cancelled' ? 'cancelled' : paid <= 0 ? 'unpaid' : balance > 0 ? 'partial' : 'paid';
-  return { subtotal, discount, tax, total, paid, balance, status };
+  const t = billTotals(inv);
+  const paid = r2((inv.payments ?? []).reduce((s, p) => s + (Number(p.amount) || 0), 0));
+  const balance = r2(t.total - paid);
+  const status = inv.status === 'cancelled' ? 'cancelled' : balance <= 0 && t.total > 0 ? 'paid' : paid > 0 ? 'partial' : 'unpaid';
+  return { ...t, paid, balance, status };
+}
+
+/** A sent quotation past its date shows as expired without anyone editing it. */
+export const quoteStatus = (q: Pick<Quotation, 'status' | 'valid_until'>) =>
+  ['draft', 'sent'].includes(q.status) && q.valid_until && q.valid_until < todayISO() ? 'expired' : q.status;
+
+export const isOverdue = (i: Pick<Invoice, 'status' | 'due_date'>) =>
+  ['unpaid', 'partial'].includes(i.status) && !!i.due_date && i.due_date < todayISO();
+
+const ONES = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+const TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+function words(n: number): string {
+  if (n < 20) return ONES[n];
+  if (n < 100) return `${TENS[Math.floor(n / 10)]} ${ONES[n % 10]}`.trim();
+  for (const [size, name] of [[1e7, 'Crore'], [1e5, 'Lakh'], [1000, 'Thousand'], [100, 'Hundred']] as const) {
+    if (n >= size) return `${words(Math.floor(n / size))} ${name} ${words(n % size)}`.trim();
+  }
+  return '';
+}
+/** 118000.5 → "Rupees One Lakh Eighteen Thousand and Fifty Paise Only" */
+export function amountInWords(amount: number): string {
+  const paise = Math.round((Number(amount) || 0) * 100);
+  const rupees = Math.floor(paise / 100), p = paise % 100;
+  return `Rupees ${words(rupees) || 'Zero'}${p ? ` and ${words(p)} Paise` : ''} Only`;
+}
+
+/** WhatsApp chat link; numbers without a country code are Indian. */
+export function waLink(phone: string, text = '') {
+  const d = phone.replace(/\D/g, '').replace(/^0+/, '');
+  return `https://wa.me/${d.length === 10 ? `91${d}` : d}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
 }
 
 export const inr = (n: number) =>
   '₹' + (Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
-export const todayISO = () => new Date().toISOString().slice(0, 10);
+/** Calendar day in India, YYYY-MM-DD (the server runs on UTC). */
+export const todayISO = (addDays = 0) => new Date(Date.now() + 5.5 * 3600e3 + addDays * 864e5).toISOString().slice(0, 10);
 
 export function fmtDate(v?: string) {
   if (!v) return '—';
   const d = new Date(v);
   if (Number.isNaN(d.getTime())) return v;
-  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 }
 
 export function statusMeta(list: readonly { value: string; label: string; color: string; bg: string }[], value: string) {

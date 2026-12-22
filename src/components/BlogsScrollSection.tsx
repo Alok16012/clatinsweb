@@ -1,7 +1,6 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
-import { blogs as staticBlogs, type Blog } from '@/data/blogs';
-import { sortBlogsNewestFirst } from '@/lib/blogDate';
+import { useMemo, useState } from 'react';
+import type { Blog } from '@/data/blogs';
 import { defaultHomeContent, type HomeSectionHeader } from '@/data/homeContent';
 
 /**
@@ -9,16 +8,9 @@ import { defaultHomeContent, type HomeSectionHeader } from '@/data/homeContent';
  * articles listed on the right, with category filters on top.
  * On mobile the list turns into a swipeable row of cards.
  */
-export default function BlogsScrollSection({ header = defaultHomeContent.blogsHeader }: { header?: HomeSectionHeader }) {
-  const [blogs, setBlogs] = useState<Blog[]>(() => sortBlogsNewestFirst(staticBlogs));
+export default function BlogsScrollSection({ blogs, header = defaultHomeContent.blogsHeader }: { blogs: Blog[]; header?: HomeSectionHeader }) {
   const [cat, setCat] = useState('All');
 
-  useEffect(() => {
-    fetch('/api/blogs', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((data: Blog[]) => { if (Array.isArray(data) && data.length) setBlogs(sortBlogsNewestFirst(data)); })
-      .catch(() => {});
-  }, []);
 
   const categories = useMemo(() => {
     const seen = new Set<string>();

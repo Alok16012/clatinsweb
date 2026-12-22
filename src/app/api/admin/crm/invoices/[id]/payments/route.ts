@@ -1,0 +1,45 @@
+import { adminHandler, str } from '@/lib/apiHelpers';
+import { getRow, invoiceRow, leadPaid, logActivity, normalizeInvoice, StoreError, updateRow } from '@/lib/crmStore';
+import { inr, type Invoice, type InvoicePayment } from '@/lib/crm';
+
+type Ctx = { params: Promise<{ id: string }> };
+
+async function change(params: Ctx['params'], edit: (inv: Invoice) => InvoicePayment[]) {
+  const raw = await getRow<Invoice>('invoices', Number((await params).id));
+  if (!raw) throw new StoreError('Invoice not found', 404);
+  const current = normalizeInvoice(raw);
+  if (current.status === 'cancelled') throw new StoreError('This invoice is cancelled. Restore it to change payments.', 409);
+  const row = invoiceRow({ ...current, payments: edit(current) }, current.number, current.payments);
+  return normalizeInvoice(await updateRow<Invoice>('invoices', current.id, row));
+}
+
+/** Record one payment; the server gives it a receipt number. */
+export async function POST(req: Request, { params }: Ctx) {
+  return adminHandler(req, async () => {
+    const b = await req.json();
+    const amount = Number(b.amount);
+    if (!(amount > 0)) throw new StoreError('Enter the amount received', 400);
+    const inv = await change(params, (i) => [...i.payments, { date: str(b.date), amount, mode: str(b.mode), reference: str(b.reference) }]);
+    const p = inv.payments[inv.payments.length - 1];
+    await logActivity(inv.lead_id, 'Payment', `${inr(p.amount)} received by ${p.mode} (${p.receipt})`);
+    await leadPaid(inv.lead_id).catch((e) => console.error('[crm] lead not marked converted:', e));
+    return { invoice: inv, receipt: p.receipt };
+  });
+}
+
+/** Remove a payment entered by mistake: DELETE ?receipt=CLT-2026-0001-R1 */
+export async function DELETE(req: Request, { params }: Ctx) {
+  return adminHandler(req, async () => {
+    const receipt = new URL(req.url).searchParams.get('receipt') ?? '';
+    // Payments saved before receipts existed have none; they are addressed by position.
+    const index = Number(new URL(req.url).searchParams.get('index') ?? -1);
+    let removed: InvoicePayment | undefined;
+    const inv = await change(params, (i) => {
+      removed = receipt ? i.payments.find((p) => p.receipt === receipt) : i.payments[index];
+      if (!removed) throw new StoreError('Payment not found', 404);
+      return i.payments.filter((p) => p !== removed);
+    });
+    await logActivity(inv.lead_id, 'Payment', `Payment of ${inr(removed!.amount)} removed (${receipt || inv.number})`);
+    return { invoice: inv };
+  });
+}

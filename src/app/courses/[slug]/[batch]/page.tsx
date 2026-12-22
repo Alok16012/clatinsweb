@@ -1,8 +1,10 @@
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect, redirect } from 'next/navigation';
 import { getCourseBySlug, getBatchBySlug, getBatchesByCourse } from '@/lib/getData';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import BatchStrategy from './BatchStrategy';
+import JsonLd from '@/components/JsonLd';
+import { batchPath, breadcrumbLd, courseLd, faqLd, pageMeta } from '@/lib/seo';
 import type { Metadata } from 'next';
 
 // Always render with fresh data so admin edits (fee, offer, etc.) show
@@ -13,10 +15,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { batch: batchSlug } = await params;
   const batch = await getBatchBySlug(batchSlug);
   if (!batch) return { title: 'Batch Not Found' };
-  return {
-    title: `${batch.name} – CLATians`,
-    description: batch.description.slice(0, 155),
-  };
+  return pageMeta({
+    title: `${batch.name} | CLATians`,
+    description: batch.description || [batch.name, batch.mode, batch.schedule, batch.startDate && `Starts ${batch.startDate}`].filter(Boolean).join('. '),
+    path: batchPath(batch),
+  });
 }
 
 const cardPalettes: Record<string, { from: string; to: string; accent: string }> = {
@@ -49,6 +52,9 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
   const { slug, batch: batchSlug } = await params;
   const course = await getCourseBySlug(slug);
   const batch  = await getBatchBySlug(batchSlug);
+  // A batch lives under one course; a renamed or removed batch falls back to its course.
+  if (batch && batch.courseSlug !== slug && (await getCourseBySlug(batch.courseSlug))) permanentRedirect(batchPath(batch));
+  if (course && !batch) redirect(`/courses/${slug}`);
   if (!course || !batch) notFound();
 
   const allBatches   = await getBatchesByCourse(slug);
@@ -80,6 +86,11 @@ export default async function BatchPage({ params }: { params: Promise<{ slug: st
 
   return (
     <>
+      <JsonLd graph={[
+        breadcrumbLd([['Courses', '/courses'], [course.title, `/courses/${slug}`], [batch.name, batchPath(batch)]]),
+        courseLd({ name: batch.name, description: batch.description || course.overview, path: batchPath(batch), mode: batch.mode, fees: [batch.fee] }),
+        faqLd((batch.details?.faqs ?? []).map((f) => ({ q: f.question, a: f.answer }))),
+      ]} />
       <Navbar />
       <main className="pb-20 md:pb-0" style={{ background: '#F2F3F8' }}>
 

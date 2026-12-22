@@ -303,7 +303,12 @@ function Label({ text }: { text: string }) {
 }
 
 /* ─── Main ──────────────────────────────────────────── */
-export default function AboutPage() {
+export default function AboutPage({ facultySlugs }: { facultySlugs: string[] }) {
+  /** Profile page when this person has one, else the faculty list. */
+  const profileHref = (name: string) => {
+    const slug = name.toLowerCase().replace(/[\s.]/g, '-').replace(/--+/g, '-').replace(/-$/, '');
+    return facultySlugs.includes(slug) ? `/faculty/${slug}` : '/faculty';
+  };
   return (
     <>
       <style>{`
@@ -541,7 +546,7 @@ export default function AboutPage() {
             <div className="hidden md:grid grid-cols-4 gap-4 mb-5">
               {team.map((t, i) => (
                 <Reveal key={t.name} delay={i * 0.1}>
-                  <a href={`/faculty/${t.name.toLowerCase().replace(/[\s.]/g, '-').replace(/--+/g, '-').replace(/-$/, '')}`}
+                  <a href={profileHref(t.name)}
                     className="group bg-white rounded-2xl overflow-hidden text-center block card-lift"
                     style={{ border: '1.5px solid #E5E9F2', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
                     <div className="h-1.5 transition-all group-hover:h-2.5"
@@ -566,7 +571,7 @@ export default function AboutPage() {
             <div className="md:hidden -mx-4 mb-5">
               <div className="flex gap-3 overflow-x-auto px-4 pb-3 scrollbar-none">
                 {team.map((t) => (
-                  <a key={t.name} href={`/faculty/${t.name.toLowerCase().replace(/[\s.]/g, '-').replace(/--+/g, '-').replace(/-$/, '')}`}
+                  <a key={t.name} href={profileHref(t.name)}
                     style={{ flexShrink: 0, width: '150px', background: 'white', borderRadius: '20px', overflow: 'hidden', border: '1.5px solid #F0F0F0', boxShadow: '0 2px 12px rgba(0,0,0,0.06)', display: 'block', textDecoration: 'none' }}>
                     <div style={{ height: '4px', background: `linear-gradient(90deg,${t.color},${t.color}88)` }} />
                     <div style={{ padding: '14px 12px', textAlign: 'center' }}>
@@ -580,7 +585,7 @@ export default function AboutPage() {
               </div>
             </div>
             <div className="text-center">
-              <a href="/#faculty"
+              <a href="/faculty"
                 className="inline-flex items-center gap-2 font-semibold text-sm px-6 py-2.5 rounded-xl border-2 transition-all hover:bg-green-50"
                 style={{ borderColor: '#0056D2', color: '#0056D2' }}>
                 View All 20+ Faculty Members →

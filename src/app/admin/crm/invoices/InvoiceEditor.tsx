@@ -1,163 +1,134 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { adminFetch } from '@/lib/adminFetch';
-import { inr, invoiceTotals, INVOICE_STATUSES, PAYMENT_MODES, statusMeta, todayISO, type Invoice, type InvoiceItem, type InvoicePayment } from '@/lib/crm';
+import { adminApi } from '@/lib/adminApi';
+import { fmtDate, inr, invoiceTotals, INVOICE_STATUSES, isOverdue, PAYMENT_MODES, statusMeta, todayISO, type Invoice } from '@/lib/crm';
 import { Badge, btnGhost, btnPrimary, btnSecondary, inputCls, labelCls } from '@/components/admin/AdminUI';
+import BillFields, { NumInput, ShareButtons, Summary, type CatalogItem } from '@/components/crm/BillFields';
 
 export type InvoiceDraft = Omit<Invoice, 'id' | 'created_at' | 'number' | 'total' | 'paid'> & { id?: number; number?: string };
+const card = 'bg-white rounded-2xl border border-[#E5E9F2] p-5';
 
-const blankItem: InvoiceItem = { description: '', qty: 1, rate: 0 };
-const blankPayment = (): InvoicePayment => ({ date: todayISO(), amount: 0, mode: 'Cash', reference: '' });
-
-export default function InvoiceEditor({ initial }: { initial: InvoiceDraft }) {
+export default function InvoiceEditor({ initial, catalog, homeState, instituteName, sharePath }: { initial: InvoiceDraft; catalog: CatalogItem[]; homeState: string; instituteName: string; sharePath?: string }) {
   const router = useRouter();
-  const [inv, setInv] = useState<InvoiceDraft>(initial);
+  const [inv, setInv] = useState(initial);
+  const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const [saved, setSaved] = useState('');
-  const isNew = !inv.id;
-  const t = useMemo(() => invoiceTotals(inv), [inv]);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pay, setPay] = useState({ date: todayISO(), amount: 0, mode: 'Cash', reference: '' });
+  const url = `/api/admin/crm/invoices/${inv.id}`;
+  const t = invoiceTotals(inv);
+  const cancelled = inv.status === 'cancelled';
 
-  const set = <K extends keyof InvoiceDraft>(k: K, v: InvoiceDraft[K]) => { setInv((p) => ({ ...p, [k]: v })); setSaved(''); };
-  const setItem = (i: number, patch: Partial<InvoiceItem>) => set('items', inv.items.map((it, j) => (j === i ? { ...it, ...patch } : it)));
-  const setPay = (i: number, patch: Partial<InvoicePayment>) => set('payments', inv.payments.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+  const set = (patch: Partial<InvoiceDraft>) => { setInv((p) => ({ ...p, ...patch })); setDirty(true); setMsg(null); };
 
-  async function save(extra?: Partial<InvoiceDraft>) {
-    setBusy(true); setErr('');
-    const body = { ...inv, ...extra };
-    try {
-      const res = await adminFetch(isNew ? '/api/admin/crm/invoices' : `/api/admin/crm/invoices/${inv.id}`, {
-        method: isNew ? 'POST' : 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Could not save');
-      const saved: Invoice = data.invoice;
-      if (isNew) { router.replace(`/admin/crm/invoices/${saved.id}`); router.refresh(); return; }
-      setInv({ ...saved }); setSaved('Saved ✓'); router.refresh();
-    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  async function run(fn: () => Promise<string | void>) {
+    setBusy(true); setMsg(null);
+    try { const text = await fn(); if (text) setMsg({ ok: true, text }); router.refresh(); }
+    catch (e) { setMsg({ ok: false, text: (e as Error).message }); } finally { setBusy(false); }
   }
-
-  async function remove() {
-    if (!inv.id || !confirm(`Delete invoice ${inv.number}? This cannot be undone. Use “Cancel invoice” to keep a record instead.`)) return;
-    const res = await adminFetch(`/api/admin/crm/invoices/${inv.id}`, { method: 'DELETE' });
-    if (res.ok) { router.push('/admin/crm/invoices'); router.refresh(); } else alert('Could not delete');
-  }
-
-  const st = statusMeta(INVOICE_STATUSES, t.status);
+  const save = (extra: Partial<InvoiceDraft> = {}, done = 'Saved') => run(async () => {
+    const { invoice } = await adminApi<{ invoice: Invoice }>(inv.id ? url : '/api/admin/crm/invoices', inv.id ? 'PATCH' : 'POST', { ...inv, ...extra });
+    setDirty(false);
+    if (!inv.id) { router.replace(`/admin/crm/invoices/${invoice.id}`); return; }
+    setInv(invoice);
+    return done;
+  });
+  const addPayment = () => run(async () => {
+    const { invoice, receipt } = await adminApi<{ invoice: Invoice; receipt: string }>(`${url}/payments`, 'POST', pay);
+    setInv((p) => ({ ...p, payments: invoice.payments, status: invoice.status }));
+    setPay({ date: todayISO(), amount: 0, mode: pay.mode, reference: '' });
+    return `Payment recorded. Receipt ${receipt} is ready.`;
+  });
+  const removePayment = (receipt: string | undefined, index: number, amount: number) => {
+    if (!confirm(`Remove the payment of ${inr(amount)}? Do this only if it was entered by mistake.`)) return;
+    run(async () => {
+      const { invoice } = await adminApi<{ invoice: Invoice }>(`${url}/payments?${receipt ? `receipt=${encodeURIComponent(receipt)}` : `index=${index}`}`, 'DELETE');
+      setInv((p) => ({ ...p, payments: invoice.payments, status: invoice.status }));
+      return 'Payment removed';
+    });
+  };
+  const remove = () => {
+    if (!confirm(`Delete invoice ${inv.number}? This cannot be undone.`)) return;
+    run(async () => { await adminApi(url, 'DELETE'); router.push('/admin/crm/invoices'); });
+  };
 
   return (
-    <div className="max-w-5xl">
+    <div className="max-w-6xl">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
         <div>
           <Link href="/admin/crm/invoices" className="text-xs font-semibold text-gray-500 hover:text-[#0056D2]">← Invoices</Link>
-          <h1 style={{ color: '#1043E9' }} className="text-2xl font-bold mt-1 flex items-center gap-3">
-            {isNew ? 'New invoice' : inv.number}
-            {!isNew && <Badge {...st} />}
-          </h1>
+          <h1 style={{ color: '#1043E9' }} className="text-2xl font-bold mt-1 flex items-center gap-3">{inv.id ? inv.number : 'New invoice'}{inv.id && <Badge {...statusMeta(INVOICE_STATUSES, t.status)} />}</h1>
+          {inv.id && isOverdue({ status: t.status, due_date: inv.due_date }) && <p className="text-sm font-semibold text-[#B42318] mt-1">Overdue since {fmtDate(inv.due_date)}</p>}
         </div>
-        <div className="flex flex-wrap gap-2 items-center">
-          {saved && <span className="text-sm font-semibold text-[#0F7A4E]">{saved}</span>}
-          {!isNew && <Link href={`/admin/crm/invoices/${inv.id}/print`} target="_blank" className={btnSecondary}>🖨 Print / PDF</Link>}
-          <button onClick={() => save()} disabled={busy} className={btnPrimary}>{busy ? 'Saving…' : isNew ? 'Create invoice' : 'Save'}</button>
+        <div className="flex flex-wrap gap-2">
+          {inv.id && <Link href={`/admin/crm/invoices/${inv.id}/print`} target="_blank" className={btnSecondary}>View / Print</Link>}
+          <button onClick={() => save()} disabled={busy || cancelled} className={btnPrimary}>{busy ? 'Saving…' : inv.id ? 'Save changes' : 'Create invoice'}</button>
         </div>
       </div>
+      {msg && <div role="status" className={`mb-4 rounded-xl px-4 py-2.5 text-sm border ${msg.ok ? 'bg-green-50 text-[#0F7A4E] border-green-100' : 'bg-red-50 text-red-700 border-red-100'}`}>{msg.text}</div>}
 
-      {err && <div className="mb-4 rounded-lg px-4 py-2.5 text-sm bg-red-50 text-red-700 border border-red-100">{err}</div>}
-
-      <div className="grid xl:grid-cols-[1fr_300px] gap-5 items-start">
-        <div className="space-y-5">
-          {/* Bill to */}
-          <section className="bg-white rounded-xl border border-gray-100 p-5">
-            <h2 className="font-semibold text-gray-900 mb-3">Bill to</h2>
-            <div className="grid sm:grid-cols-2 gap-3">
-              <div><label className={labelCls}>Name *</label><input className={inputCls} value={inv.bill_name} onChange={(e) => set('bill_name', e.target.value)} /></div>
-              <div><label className={labelCls}>Phone</label><input className={inputCls} value={inv.bill_phone} onChange={(e) => set('bill_phone', e.target.value)} /></div>
-              <div><label className={labelCls}>Email</label><input className={inputCls} value={inv.bill_email} onChange={(e) => set('bill_email', e.target.value)} /></div>
-              <div><label className={labelCls}>Address / City</label><input className={inputCls} value={inv.bill_address} onChange={(e) => set('bill_address', e.target.value)} /></div>
-            </div>
-          </section>
-
-          {/* Items */}
-          <section className="bg-white rounded-xl border border-gray-100 p-5">
-            <h2 className="font-semibold text-gray-900 mb-3">Items</h2>
-            <div className="hidden sm:grid grid-cols-[1fr_80px_130px_110px_32px] gap-2 text-xs font-semibold text-gray-500 mb-1.5 px-0.5">
-              <span>Description</span><span>Qty</span><span>Rate (₹)</span><span className="text-right">Amount</span><span />
-            </div>
-            <div className="space-y-2">
-              {inv.items.map((it, i) => (
-                <div key={i} className="grid grid-cols-[1fr_32px] sm:grid-cols-[1fr_80px_130px_110px_32px] gap-2 items-center">
-                  <input className={inputCls} value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} placeholder="e.g. Target Batch CLAT 2027 — 1st instalment" />
-                  <input type="number" min={0} className={`${inputCls} hidden sm:block`} value={it.qty} onChange={(e) => setItem(i, { qty: Number(e.target.value) })} aria-label="Quantity" />
-                  <input type="number" min={0} className={`${inputCls} col-start-1 sm:col-start-auto`} value={it.rate} onChange={(e) => setItem(i, { rate: Number(e.target.value) })} aria-label="Rate" />
-                  <span className="hidden sm:block text-right text-sm font-semibold text-gray-900">{inr((Number(it.qty) || 0) * (Number(it.rate) || 0))}</span>
-                  <button onClick={() => set('items', inv.items.filter((_, j) => j !== i))} className="row-start-1 col-start-2 sm:row-start-auto sm:col-start-auto w-8 h-8 rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600" aria-label="Remove item">×</button>
-                </div>
-              ))}
-            </div>
-            <button onClick={() => set('items', [...inv.items, { ...blankItem }])} className={`${btnGhost} mt-3`}>+ Add item</button>
-
-            <div className="grid sm:grid-cols-2 gap-3 mt-4 pt-4 border-t border-gray-100">
-              <div><label className={labelCls}>Discount / scholarship (₹)</label><input type="number" min={0} className={inputCls} value={inv.discount} onChange={(e) => set('discount', Number(e.target.value))} /></div>
-              <div><label className={labelCls}>GST / tax (%)</label><input type="number" min={0} step="0.01" className={inputCls} value={inv.tax_percent} onChange={(e) => set('tax_percent', Number(e.target.value))} /></div>
-            </div>
-          </section>
-
-          {/* Payments */}
-          <section className="bg-white rounded-xl border border-gray-100 p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="font-semibold text-gray-900">Payments received</h2>
-              <span className="text-xs text-gray-500">Record cash, UPI, cheque or bank payments</span>
-            </div>
-            {inv.payments.length === 0 && <p className="text-sm text-gray-500 mb-2">No payment recorded yet.</p>}
-            <div className="space-y-2">
-              {inv.payments.map((p, i) => (
-                <div key={i} className="grid grid-cols-2 sm:grid-cols-[140px_120px_150px_1fr_32px] gap-2 items-center">
-                  <input type="date" className={inputCls} value={p.date} onChange={(e) => setPay(i, { date: e.target.value })} aria-label="Payment date" />
-                  <input type="number" min={0} className={inputCls} value={p.amount} onChange={(e) => setPay(i, { amount: Number(e.target.value) })} aria-label="Amount" placeholder="Amount" />
-                  <select className={inputCls} value={p.mode} onChange={(e) => setPay(i, { mode: e.target.value })} aria-label="Mode">
-                    {PAYMENT_MODES.map((m) => <option key={m}>{m}</option>)}
-                  </select>
-                  <input className={inputCls} value={p.reference} onChange={(e) => setPay(i, { reference: e.target.value })} placeholder="Receipt / UTR / cheque no." aria-label="Reference" />
-                  <button onClick={() => set('payments', inv.payments.filter((_, j) => j !== i))} className="w-8 h-8 rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600" aria-label="Remove payment">×</button>
-                </div>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-2 mt-3">
-              <button onClick={() => set('payments', [...inv.payments, blankPayment()])} className={btnGhost}>+ Record payment</button>
-              {t.balance > 0 && <button onClick={() => set('payments', [...inv.payments, { ...blankPayment(), amount: t.balance }])} className={btnGhost}>+ Full balance ({inr(t.balance)})</button>}
-            </div>
-          </section>
-
-          <section className="bg-white rounded-xl border border-gray-100 p-5">
-            <label className={labelCls}>Notes on invoice (terms, instalment plan…)</label>
-            <textarea rows={3} className={inputCls} value={inv.notes} onChange={(e) => set('notes', e.target.value)} />
-          </section>
+      <div className="grid xl:grid-cols-[1fr_320px] gap-5 items-start">
+        <div className="space-y-5 min-w-0">
+          {inv.id && (
+            <section className={card}>
+              <h2 className="font-bold text-[#07133B] mb-3">Payments</h2>
+              {inv.payments.length === 0 && <p className="text-sm text-gray-500 mb-3">No payment yet.</p>}
+              <ul className="divide-y divide-gray-100 mb-3">
+                {inv.payments.map((p, i) => (
+                  <li key={p.receipt ?? i} className="py-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                    <b className="text-[#0F7A4E]">{inr(p.amount)}</b><span className="text-gray-600">{fmtDate(p.date)} · {[p.mode, p.reference].filter(Boolean).join(' · ')}</span>
+                    <span className="ml-auto flex gap-1">
+                      {p.receipt && <Link target="_blank" href={`/admin/crm/invoices/${inv.id}/print?receipt=${encodeURIComponent(p.receipt)}`} className={btnGhost}>Receipt {p.receipt.split('-').at(-1)}</Link>}
+                      {!cancelled && <button type="button" disabled={busy} onClick={() => removePayment(p.receipt, i, p.amount)} className={`${btnGhost} hover:!text-red-600`}>Remove</button>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {!cancelled && t.balance > 0 && (dirty
+                ? <p className="text-sm text-[#A1450F]">Save your changes before recording a payment.</p>
+                : (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end rounded-xl bg-[#F7F9FB] p-3">
+                    <label className="block"><span className={labelCls}>Amount (₹)</span><NumInput label="Payment amount" value={pay.amount} onChange={(amount) => setPay({ ...pay, amount })} /></label>
+                    <label className="block"><span className={labelCls}>Date</span><input type="date" className={inputCls} value={pay.date} onChange={(e) => setPay({ ...pay, date: e.target.value })} /></label>
+                    <label className="block"><span className={labelCls}>Mode</span><select className={inputCls} value={pay.mode} onChange={(e) => setPay({ ...pay, mode: e.target.value })}>{PAYMENT_MODES.map((m) => <option key={m}>{m}</option>)}</select></label>
+                    <label className="block"><span className={labelCls}>UTR / cheque no.</span><input className={inputCls} value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} /></label>
+                    <button type="button" onClick={addPayment} disabled={busy || !(pay.amount > 0)} className={`${btnPrimary} col-span-2`}>Record payment</button>
+                    <button type="button" onClick={() => setPay({ ...pay, amount: t.balance })} className="col-span-2 text-left text-xs font-semibold text-[#0056D2]">Use full balance: {inr(t.balance)}</button>
+                  </div>
+                ))}
+            </section>
+          )}
+          <BillFields d={inv} set={set} catalog={catalog} disabled={cancelled} />
         </div>
 
-        {/* Summary */}
         <aside className="xl:sticky xl:top-4 space-y-4">
-          <div className="bg-white rounded-xl border border-gray-100 p-5">
+          <div className={card}>
             <div className="grid grid-cols-2 gap-3 mb-4">
-              <div><label className={labelCls}>Invoice date</label><input type="date" className={inputCls} value={inv.date} onChange={(e) => set('date', e.target.value)} /></div>
-              <div><label className={labelCls}>Due date</label><input type="date" className={inputCls} value={inv.due_date} onChange={(e) => set('due_date', e.target.value)} /></div>
+              <label className="block"><span className={labelCls}>Invoice date</span><input type="date" disabled={cancelled} className={inputCls} value={inv.date} onChange={(e) => set({ date: e.target.value })} /></label>
+              <label className="block"><span className={labelCls}>Due date</span><input type="date" disabled={cancelled} className={inputCls} value={inv.due_date} onChange={(e) => set({ due_date: e.target.value })} /></label>
             </div>
-            <dl className="text-sm space-y-1.5">
-              <div className="flex justify-between"><dt className="text-gray-500">Subtotal</dt><dd>{inr(t.subtotal)}</dd></div>
-              {t.discount > 0 && <div className="flex justify-between"><dt className="text-gray-500">Discount</dt><dd>− {inr(t.discount)}</dd></div>}
-              {t.tax > 0 && <div className="flex justify-between"><dt className="text-gray-500">GST ({inv.tax_percent}%)</dt><dd>{inr(t.tax)}</dd></div>}
-              <div className="flex justify-between pt-2 border-t border-gray-100 font-bold text-gray-900"><dt>Total</dt><dd>{inr(t.total)}</dd></div>
+            <Summary d={inv} homeState={homeState}>
               <div className="flex justify-between text-[#0F7A4E]"><dt>Paid</dt><dd>{inr(t.paid)}</dd></div>
-              <div className="flex justify-between font-bold" style={{ color: t.balance > 0 ? '#B42318' : '#0F7A4E' }}><dt>Balance due</dt><dd>{inr(Math.max(t.balance, 0))}</dd></div>
-            </dl>
+              <div className="flex justify-between font-bold" style={{ color: t.balance > 0 ? '#B42318' : '#0F7A4E' }}><dt>Balance due</dt><dd>{inr(t.balance)}</dd></div>
+            </Summary>
           </div>
-          {!isNew && (
-            <div className="bg-white rounded-xl border border-gray-100 p-4 space-y-2">
-              {inv.status !== 'cancelled'
-                ? <button onClick={() => save({ status: 'cancelled' })} disabled={busy} className={`${btnSecondary} w-full`}>Cancel invoice</button>
-                : <button onClick={() => save({ status: '' })} disabled={busy} className={`${btnSecondary} w-full`}>Restore invoice</button>}
-              <button onClick={remove} className="w-full text-sm font-semibold text-red-600 py-2 hover:underline">Delete invoice</button>
+          {sharePath && inv.id && !cancelled && (
+            <div className={card}>
+              <h2 className="font-bold text-[#07133B] mb-2 text-sm">Send to customer</h2>
+              {dirty ? <p className="text-sm text-[#A1450F]">Save your changes first.</p> : (
+                <ShareButtons path={sharePath} phone={inv.bill_phone} email={inv.bill_email} subject={`Invoice ${inv.number} from ${instituteName}`}
+                  message={`Dear ${inv.bill_name}, here is your invoice ${inv.number} from ${instituteName} for ${inr(t.total)}.${t.balance > 0 ? ` Balance due: ${inr(t.balance)}${inv.due_date ? ` by ${fmtDate(inv.due_date)}` : ''}.` : ' It is fully paid. Thank you!'}`} />
+              )}
+            </div>
+          )}
+          {inv.id && (
+            <div className={`${card} space-y-2 text-sm`}>
+              {inv.lead_id && <Link className="block font-semibold text-[#0056D2]" href={`/admin/leads?lead=${inv.lead_id}`}>Open the lead →</Link>}
+              {inv.quotation_id && <Link className="block font-semibold text-[#0056D2]" href={`/admin/crm/quotations/${inv.quotation_id}`}>Open the quotation →</Link>}
+              <button onClick={() => (cancelled ? save({ status: '' }, 'Invoice restored') : confirm(`Cancel invoice ${inv.number}? It stays on record but is no longer due.`) && save({ status: 'cancelled' }, 'Invoice cancelled'))} disabled={busy} className={`${btnSecondary} w-full`}>{cancelled ? 'Restore invoice' : 'Cancel invoice'}</button>
+              {inv.payments.length === 0 && <button onClick={remove} disabled={busy} className="w-full font-semibold text-red-600 py-1 hover:underline">Delete invoice</button>}
             </div>
           )}
         </aside>
