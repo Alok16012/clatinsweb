@@ -23,14 +23,11 @@ const modules = [
 
 export default async function AdminHome() {
   if (!(await isAuthenticated())) redirect('/admin/login');
+  // For the developer only (hosting logs), never shown on the page.
+  if (usingDefaultPassword()) console.warn('[admin] ADMIN_PASSWORD is not set: the default password is in use.');
 
   return (
     <div className="max-w-5xl mx-auto py-4 md:py-10">
-      {usingDefaultPassword() && (
-        <p role="alert" className="mb-8 rounded-xl px-4 py-3 text-sm font-semibold" style={{ background: '#FEE4E2', color: '#B42318' }}>
-          This admin still uses the default password from the source code. Set ADMIN_PASSWORD in the hosting settings (Netlify → Environment variables) and redeploy.
-        </p>
-      )}
       <div className="text-center mb-10">
         <span className="chip">● Admin Panel</span>
         <h1 className="section-title mt-3">What do you want to manage?</h1>
