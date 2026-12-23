@@ -34,3 +34,27 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Blog API token (daily blog automation)
+
+A token that can only create, read and update blogs. Any other admin route answers 403.
+
+**Setup**
+1. Supabase → SQL Editor: run `supabase/migrations/create_blog_api_log.sql`.
+2. Run `node scripts/new-blog-token.mjs`. It prints a token and its hash.
+3. Hosting → environment variables: set `BLOG_API_TOKEN_HASH` to the hash, then redeploy.
+4. Give the token (not the hash) to the automation. Never commit it.
+
+**Change it:** put both hashes in the variable (`new,old`), move the automation to the new token, then remove the old hash.
+**Turn it off:** remove the hash. Both need a redeploy to take effect.
+
+**Use**
+```
+POST /api/admin/blogs            create (title and content required)
+GET  /api/admin/blogs/<slug>     read
+PUT  /api/admin/blogs/<slug>     update (fields left out stay as they are)
+Authorization: Bearer <token>
+```
+Fields: `slug, title, excerpt, content (HTML), category, categoryColor, author, authorAvatar, date, readTime, tags[]`. Scripts, iframes and event handlers are removed from `content`.
+
+Limit: 20 requests per rolling hour (429 after that). Accepted tokens' requests are logged in the `blog_api_log` table; 401 and 403 attempts go to the hosting log.

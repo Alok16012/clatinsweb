@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ supabase: false, tables: {} });
   }
 
-  const [blogs, courses, batches, categories, invoices, leadStatus, quotations, activities, settings, invoiceGst] = await Promise.all([
+  const [blogs, courses, batches, categories, invoices, leadStatus, quotations, activities, settings, invoiceGst, blogApiLog] = await Promise.all([
     tableExists('blogs'),
     tableExists('courses'),
     tableExists('batches'),
@@ -42,10 +42,11 @@ export async function GET(req: NextRequest) {
     tableExists('crm_activities'),
     tableExists('crm_settings'),
     columnExists('invoices', 'receipt_seq'),
+    tableExists('blog_api_log'),
   ]);
 
   return NextResponse.json({
     supabase: true,
-    tables: { blogs, courses, batches, blog_categories: categories, invoices, lead_pipeline: leadStatus, invoice_gst_and_receipts: invoiceGst, quotations, crm_activities: activities, crm_settings: settings },
+    tables: { blogs, courses, batches, blog_categories: categories, invoices, lead_pipeline: leadStatus, invoice_gst_and_receipts: invoiceGst, quotations, crm_activities: activities, crm_settings: settings, blog_api_log: blogApiLog },
   });
 }

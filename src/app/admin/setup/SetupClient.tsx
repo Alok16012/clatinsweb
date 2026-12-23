@@ -167,6 +167,20 @@ create table if not exists public.crm_settings (
 alter table public.quotations enable row level security;
 alter table public.crm_activities enable row level security;
 alter table public.crm_settings enable row level security;
+
+-- ── Blog API token: request log and rate limit ───────────────────────────────
+create table if not exists public.blog_api_log (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  token_id text not null,
+  method text not null,
+  path text not null,
+  status integer not null default 0, -- 0 = still running or crashed
+  ip text not null default '',
+  user_agent text not null default ''
+);
+create index if not exists blog_api_log_created_idx on public.blog_api_log (created_at desc);
+alter table public.blog_api_log enable row level security;
 `;
 
 interface Status {
