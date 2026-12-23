@@ -21,7 +21,15 @@ export default async function CrmHub() {
     ...invoices.filter(isOverdue).map((i) => ({ key: `i${i.id}`, date: i.due_date, href: `/admin/crm/invoices/${i.id}`, what: 'Overdue fee', who: i.bill_name, note: `${i.number} · ${inr(i.total - i.paid)}` })),
     ...quotations.filter((q) => quoteStatus(q) === 'sent' && q.valid_until && q.valid_until <= soon).map((q) => ({ key: `q${q.id}`, date: q.valid_until, href: `/admin/crm/quotations/${q.id}`, what: 'Quotation expiring', who: q.bill_name, note: `${q.number} · ${inr(q.total)}` })),
   ].sort((a, b) => a.date.localeCompare(b.date));
-  const sources = Object.entries(Object.groupBy(leads, (l) => l.source || 'other')).map(([key, list]) => ({ key, n: list!.length, won: list!.filter((l) => l.status === 'converted').length })).sort((a, b) => b.n - a.n);
+  const bySource = new Map<string, { key: string; n: number; won: number }>();
+  for (const l of leads) {
+    const key = l.source || 'other';
+    const row = bySource.get(key) ?? { key, n: 0, won: 0 };
+    row.n += 1;
+    if (l.status === 'converted') row.won += 1;
+    bySource.set(key, row);
+  }
+  const sources = [...bySource.values()].sort((x, y) => y.n - x.n);
   const converted = leads.filter((l) => l.status === 'converted').length;
 
   return (
