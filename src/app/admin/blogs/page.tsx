@@ -1,6 +1,5 @@
 export const dynamic = 'force-dynamic';
-import { isAuthenticated } from '@/lib/auth';
-import { redirect } from 'next/navigation';
+import { requirePage } from '@/lib/auth';
 import { getBlogs } from '@/lib/getData';
 import { supabaseAdmin, CATEGORY_COLUMNS } from '@/lib/supabase';
 import BlogsAdminClient from './BlogsAdminClient';
@@ -12,7 +11,7 @@ const FALLBACK_CATEGORIES = [
 ];
 
 export default async function AdminBlogs() {
-  if (!(await isAuthenticated())) redirect('/admin/login');
+  await requirePage('website');
 
   const blogs = await getBlogs();
 

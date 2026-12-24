@@ -1,5 +1,5 @@
 import { adminHandler, str } from '@/lib/apiHelpers';
-import { insertRow, listRows, StoreError } from '@/lib/crmStore';
+import { activityRow, insertRow, listRows, StoreError } from '@/lib/crmStore';
 import { ACTIVITY_TYPES, type Activity } from '@/lib/crm';
 
 export const dynamic = 'force-dynamic';
@@ -16,6 +16,6 @@ export async function POST(req: Request) {
     const b = await req.json();
     const type = ACTIVITY_TYPES.find((t) => t === b.type) ?? 'Note';
     if (!Number(b.lead_id) || !str(b.text)) throw new StoreError('Write what happened first', 400);
-    return { activity: await insertRow<Activity>('crm_activities', { lead_id: Number(b.lead_id), type, text: str(b.text) }) };
+    return { activity: await insertRow<Activity>('crm_activities', activityRow(Number(b.lead_id), type, str(b.text))) };
   });
 }

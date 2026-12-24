@@ -1,0 +1,111 @@
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
+import { AREAS, type Session } from './access';
+import { deleteRow, getRow, insertRow, listRows, StoreError, updateRow } from './crmStore';
+import { isDate, type Attendance, type Entry, type Member, type MemberRow, type StaffName } from './office';
+
+/** Team members: staff records, with an optional login of their own. */
+
+const derive = promisify(scrypt) as (password: string, salt: string, length: number) => Promise<Buffer>;
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16).toString('hex');
+  return `${salt}:${(await derive(password, salt, 32)).toString('hex')}`;
+}
+
+export async function passwordMatches(password: string, stored: string): Promise<boolean> {
+  const [salt, hash] = stored.split(':');
+  const given = await derive(password, salt || 'none', 32);
+  const expected = Buffer.from(hash ?? '', 'hex');
+  return expected.length === given.length && timingSafeEqual(given, expected);
+}
+
+/** What the admin screen may see: everything but the password hash. */
+export const toMember = (r: MemberRow): Member => ({
+  id: r.id, name: r.name, phone: r.phone ?? '', designation: r.designation ?? '', joined: r.joined ?? '', salary: Number(r.salary) || 0, active: !!r.active,
+  can_login: !!r.can_login, username: r.username ?? '', is_admin: !!r.is_admin, areas: Array.isArray(r.areas) ? r.areas : [], last_login: r.last_login ?? '',
+});
+const byNameOrder = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+
+export const listMembers = async (): Promise<Member[]> => (await listRows<MemberRow>('team_members')).map(toMember).sort(byNameOrder);
+/** Names only, for screens used by people who must not see phones, salaries or logins. */
+export const listStaffNames = async (): Promise<StaffName[]> =>
+  (await listMembers()).map(({ id, name, designation, joined, active }) => ({ id, name, designation, joined, active }));
+
+/* ── Login ───────────────────────────────────────────────────────────────── */
+
+const MAX_FAILS = 8, LOCK_MINUTES = 15;
+
+export async function memberLogin(username: string, password: unknown): Promise<{ member: MemberRow } | { error: string; status: number }> {
+  const wrong = { error: 'Login ID or password is not correct', status: 401 };
+  const id = username.trim().toLowerCase();
+  const row = (await listRows<MemberRow>('team_members')).find((m) => m.username === id && m.can_login && m.active);
+  if (typeof password !== 'string' || password.length > 200) return wrong;
+  if (row?.locked_until && row.locked_until > new Date().toISOString()) {
+    return { error: `Too many wrong passwords. Try again after ${LOCK_MINUTES} minutes, or ask the admin for a new password.`, status: 429 };
+  }
+  // The same work is done for unknown IDs, so timing does not reveal who exists.
+  const ok = await passwordMatches(password, row?.password_hash ?? '');
+  if (!row) return wrong;
+  if (!ok) {
+    const fails = (Number(row.login_fails) || 0) + 1;
+    const lock = fails >= MAX_FAILS;
+    await updateRow('team_members', row.id, { login_fails: lock ? 0 : fails, ...(lock ? { locked_until: new Date(Date.now() + LOCK_MINUTES * 60_000).toISOString() } : {}) });
+    return wrong;
+  }
+  return { member: await updateRow<MemberRow>('team_members', row.id, { login_fails: 0, locked_until: '', last_login: new Date().toISOString() }) };
+}
+
+export function checkNewPassword(password: unknown): string {
+  if (typeof password !== 'string' || password.length < 8 || password.length > 200) throw new StoreError('Password must be at least 8 characters', 400);
+  return password;
+}
+
+export async function changeOwnPassword(who: Session, current: unknown, next: unknown): Promise<MemberRow> {
+  if (!who.id) throw new StoreError('The main admin password is changed in the hosting settings (ADMIN_PASSWORD).', 400);
+  const row = await getRow<MemberRow>('team_members', who.id);
+  if (!row || typeof current !== 'string' || !(await passwordMatches(current.slice(0, 200), row.password_hash))) throw new StoreError('Your current password is not correct', 400);
+  return updateRow<MemberRow>('team_members', row.id, { password_hash: await hashPassword(checkNewPassword(next)) });
+}
+
+/* ── Add, edit, delete ───────────────────────────────────────────────────── */
+
+const text = (v: unknown, max = 120) => String(v ?? '').trim().slice(0, max);
+
+export async function saveMember(who: Session, id: number | null, b: Record<string, unknown>): Promise<Member> {
+  const all = await listRows<MemberRow>('team_members');
+  const current = id === null ? null : all.find((m) => m.id === id);
+  if (current === undefined) throw new StoreError('Team member not found', 404);
+
+  const salary = Number(b.salary) || 0;
+  const areas = AREAS.map((a) => a.value).filter((a) => Array.isArray(b.areas) && b.areas.includes(a));
+  const row: Record<string, unknown> = {
+    name: text(b.name), phone: text(b.phone, 20), designation: text(b.designation), joined: text(b.joined, 10), salary, active: b.active !== false,
+    can_login: b.can_login === true, username: text(b.username, 60).toLowerCase(), is_admin: b.is_admin === true, areas,
+  };
+  if (!row.name) throw new StoreError('Name is required', 400);
+  if (row.joined && !isDate(row.joined)) throw new StoreError('Joining date is not valid', 400);
+  if (salary < 0) throw new StoreError('Salary cannot be negative', 400);
+  if (row.can_login) {
+    if (!/^[a-z0-9][a-z0-9._@+-]{2,59}$/.test(String(row.username))) throw new StoreError('Login ID needs at least 3 letters or numbers, without spaces', 400);
+    if (!row.is_admin && !areas.length) throw new StoreError('Tick at least one section this person can open', 400);
+    if (!b.password && !current?.password_hash) throw new StoreError('Set a password for this login', 400);
+  }
+  if (row.username && all.some((m) => m.username === row.username && m.id !== id)) throw new StoreError('This login ID is already taken', 409);
+  if (b.password) Object.assign(row, { password_hash: await hashPassword(checkNewPassword(b.password)), login_fails: 0, locked_until: '' });
+  if (current && who.id === current.id && !(row.active && row.can_login && row.is_admin)) {
+    throw new StoreError('You cannot remove your own access. Ask the owner or another admin.', 400);
+  }
+  return toMember(current ? await updateRow<MemberRow>('team_members', current.id, row) : await insertRow<MemberRow>('team_members', row));
+}
+
+export async function deleteMember(who: Session, id: number): Promise<void> {
+  if (who.id === id) throw new StoreError('You cannot delete yourself', 400);
+  if (!(await getRow('team_members', id))) throw new StoreError('Team member not found', 404);
+  const [attendance, entries] = await Promise.all([listRows<Attendance>('staff_attendance'), listRows<Entry>('account_entries')]);
+  if (attendance.some((a) => Number(a.member_id) === id) || entries.some((e) => Number(e.member_id) === id)) {
+    throw new StoreError('This person has attendance or salary records. Untick “Working here” instead, which also stops their login.', 409);
+  }
+  await deleteRow('team_members', id);
+}
+

@@ -1,6 +1,5 @@
 export const dynamic = "force-dynamic";
-import { isAuthenticated } from '@/lib/auth';
-import { redirect } from 'next/navigation';
+import { requirePage } from '@/lib/auth';
 import ExamForm from '../ExamForm';
 import type { Exam } from '@/data/exams';
 
@@ -14,6 +13,6 @@ const emptyExam: Exam = {
 };
 
 export default async function NewExamPage() {
-  if (!(await isAuthenticated())) redirect('/admin/login');
+  await requirePage('website');
   return <ExamForm exam={emptyExam} isNew={true} />;
 }

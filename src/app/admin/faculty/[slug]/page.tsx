@@ -1,11 +1,11 @@
 export const dynamic = "force-dynamic";
-import { isAuthenticated } from '@/lib/auth';
+import { requirePage } from '@/lib/auth';
 import { redirect, notFound } from 'next/navigation';
 import { getFaculty } from '@/lib/getData';
 import FacultyForm from '../FacultyForm';
 
 export default async function EditFacultyPage({ params }: { params: Promise<{ slug: string }> }) {
-  if (!(await isAuthenticated())) redirect('/admin/login');
+  await requirePage('lms');
   const { slug } = await params;
   const faculty = await getFaculty();
   const member = faculty.find((f) => f.slug === slug);

@@ -1,11 +1,10 @@
 export const dynamic = "force-dynamic";
 import Link from 'next/link';
-import { isAuthenticated } from '@/lib/auth';
-import { redirect } from 'next/navigation';
+import { requirePage } from '@/lib/auth';
 import { getExams } from '@/lib/getData';
 
 export default async function AdminExams() {
-  if (!(await isAuthenticated())) redirect('/admin/login');
+  await requirePage('website');
   const exams = await getExams();
 
   return (

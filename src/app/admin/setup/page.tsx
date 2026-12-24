@@ -1,10 +1,9 @@
-import { isAuthenticated } from '@/lib/auth';
-import { redirect } from 'next/navigation';
+import { requirePage } from '@/lib/auth';
 import SetupClient from './SetupClient';
 
 export const dynamic = 'force-dynamic';
 
 export default async function SetupPage() {
-  if (!(await isAuthenticated())) redirect('/admin/login');
+  await requirePage('admin');
   return <SetupClient />;
 }

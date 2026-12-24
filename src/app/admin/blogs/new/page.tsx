@@ -1,6 +1,5 @@
 export const dynamic = "force-dynamic";
-import { isAuthenticated } from '@/lib/auth';
-import { redirect } from 'next/navigation';
+import { requirePage } from '@/lib/auth';
 import BlogForm from '../BlogForm';
 import type { Blog } from '@/data/blogs';
 
@@ -19,6 +18,6 @@ const emptyBlog: Blog = {
 };
 
 export default async function NewBlogPage() {
-  if (!(await isAuthenticated())) redirect('/admin/login');
+  await requirePage('website');
   return <BlogForm blog={emptyBlog} isNew={true} />;
 }

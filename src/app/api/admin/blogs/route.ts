@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isAuthenticatedRequest } from '@/lib/auth';
-import { adminOrBlogToken, cleanBlogInput } from '@/lib/blogToken';
+import { denied } from '@/lib/auth';
+import { adminOrBlogToken, cleanBlogInput, safeForMember } from '@/lib/blogToken';
 import { refreshesSite } from '@/lib/refreshSite';
 import { generateSlug } from '@/lib/dataStore';
 import { supabaseAdmin, BLOG_COLUMNS, BLOG_LIST_COLUMNS, blogToRow } from '@/lib/supabase';
 
 export async function GET(req: NextRequest) {
-  if (!isAuthenticatedRequest(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const no = await denied(req);
+  if (no) return no;
   const { data, error } = await supabaseAdmin()
     .from('blogs')
     .select(BLOG_LIST_COLUMNS)
@@ -24,6 +25,7 @@ async function create(request: NextRequest, _ctx: unknown, viaToken: boolean) {
     if (!body.title || !body.content) return NextResponse.json({ error: 'title and content are required' }, { status: 400 });
   }
   if (!body) return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+  if (!viaToken) await safeForMember(request, body);
   // Always sanitize slug to be URL-safe
   body.slug = generateSlug(body.slug || body.title);
   if (viaToken && !body.slug) {

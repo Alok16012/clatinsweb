@@ -1,11 +1,10 @@
 export const dynamic = 'force-dynamic';
-import { redirect } from 'next/navigation';
-import { isAuthenticated } from '@/lib/auth';
+import { requirePage } from '@/lib/auth';
 import { getBlogs, getExams } from '@/lib/getData';
 import { HubLink, PageHeader } from '@/components/admin/AdminUI';
 
 export default async function CmsHub() {
-  if (!(await isAuthenticated())) redirect('/admin/login');
+  await requirePage('website');
   const [blogs, exams] = await Promise.all([getBlogs(), getExams()]);
 
   return (

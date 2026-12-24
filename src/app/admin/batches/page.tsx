@@ -1,12 +1,11 @@
 export const dynamic = "force-dynamic";
 import Link from 'next/link';
-import { isAuthenticated } from '@/lib/auth';
-import { redirect } from 'next/navigation';
+import { requirePage } from '@/lib/auth';
 import { getBatches } from '@/lib/getData';
 import BatchesListClient from './BatchesListClient';
 
 export default async function AdminBatches() {
-  if (!(await isAuthenticated())) redirect('/admin/login');
+  await requirePage('lms');
   const batches = await getBatches();
 
   return (

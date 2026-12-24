@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 /** Where to go after login: only this site's admin pages, or the LMS hand-over. */
 function nextPage() {
@@ -8,10 +8,24 @@ function nextPage() {
 }
 
 export default function AdminLogin() {
+  const [team, setTeam] = useState(false);
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [show, setShow] = useState(false);
+
+  // Team members get their own form again on the next visit (or from /admin/login?team=1).
+  useEffect(() => {
+    let wasTeam = new URLSearchParams(window.location.search).has('team');
+    try { wasTeam ||= localStorage.getItem('admin_login_as') === 'team'; } catch { /* ignore */ }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the browser's memory is only readable after load
+    if (wasTeam) setTeam(true);
+  }, []);
+  function switchTo(next: boolean) {
+    setTeam(next); setError(''); setPassword('');
+    try { if (next) localStorage.setItem('admin_login_as', 'team'); else localStorage.removeItem('admin_login_as'); } catch { /* ignore */ }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -22,7 +36,7 @@ export default function AdminLogin() {
       res = await fetch('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify(team ? { username, password } : { password }),
       });
     } catch {
       setError('Could not reach the server. Check your internet and try again.');
@@ -35,12 +49,14 @@ export default function AdminLogin() {
       try {
         const body = await res.json().catch(() => ({}));
         if (body.token) localStorage.setItem('admin_token', body.token);
+        if (team) localStorage.setItem('admin_login_as', 'team');
       } catch { /* ignore */ }
       // A full load, so nothing remembered from before the login is shown.
       window.location.assign(nextPage());
       return;
     }
-    setError(res.status === 401 ? 'This password is not correct. Capital and small letters matter.' : `The server had a problem (error ${res.status}). Please try again in a minute.`);
+    const reason = team ? (await res.json().catch(() => ({}))).error : '';
+    setError(reason ? reason : res.status === 401 ? 'This password is not correct. Capital and small letters matter.' : `The server had a problem (error ${res.status}). Please try again in a minute.`);
     setLoading(false);
   }
 
@@ -50,11 +66,18 @@ export default function AdminLogin() {
         <div className="bg-white rounded-2xl p-8 border border-[#E5E9F2]" style={{ boxShadow: '0 10px 30px rgba(16,67,233,0.12)' }}>
           <div className="text-center mb-8">
             <img src="/logo.png" alt="CLATians" className="h-12 mx-auto mb-4 object-contain" />
-            <h1 className="text-2xl font-bold" style={{ color: '#1043E9' }}>Admin Panel</h1>
-            <p className="text-gray-500 text-sm mt-1">Enter your password to continue</p>
+            <h1 className="text-2xl font-bold" style={{ color: '#1043E9' }}>{team ? 'Team Login' : 'Admin Panel'}</h1>
+            <p className="text-gray-500 text-sm mt-1">{team ? 'Use the login ID and password your admin gave you' : 'Enter your password to continue'}</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            {team && (
+              <label className="block">
+                <span className="block text-sm font-semibold text-gray-700 mb-1.5">Login ID</span>
+                <input value={username} onChange={(e) => setUsername(e.target.value)} required autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:border-transparent" style={{ '--tw-ring-color': '#0056D2' } as React.CSSProperties} />
+              </label>
+            )}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1.5">Password</label>
               <div className="relative">
@@ -65,7 +88,7 @@ export default function AdminLogin() {
                 autoCorrect="off"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter admin password"
+                placeholder={team ? 'Your password' : 'Enter admin password'}
                 required
                 className="w-full pl-4 pr-16 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:border-transparent"
                 style={{ '--tw-ring-color': '#0056D2' } as React.CSSProperties}
@@ -92,6 +115,9 @@ export default function AdminLogin() {
             </button>
           </form>
 
+          <button type="button" onClick={() => switchTo(!team)} className="block mx-auto mt-5 text-sm font-semibold text-[#0056D2] hover:underline">
+            {team ? 'Log in as main admin' : 'Team member? Log in with your ID'}
+          </button>
           <p className="text-center text-xs text-gray-400 mt-6">
             CLATians Admin — Secure Access Only
           </p>

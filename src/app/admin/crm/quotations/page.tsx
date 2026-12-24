@@ -1,15 +1,14 @@
 export const dynamic = 'force-dynamic';
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { isAuthenticated } from '@/lib/auth';
+import { requirePage } from '@/lib/auth';
 import { loadCrm } from '@/lib/adminData';
 import { inr, quoteStatus } from '@/lib/crm';
 import { btnPrimary, DbNotice, PageHeader, StatCard } from '@/components/admin/AdminUI';
 import QuotationsList from './QuotationsList';
 
 export default async function QuotationsPage() {
-  if (!(await isAuthenticated())) redirect('/admin/login');
+  await requirePage('billing');
   const { quotations, warning } = await loadCrm('quotations');
   const by = (...s: string[]) => quotations.filter((q) => s.includes(quoteStatus(q)));
   const won = by('accepted', 'converted'), decided = won.length + by('rejected', 'expired').length;

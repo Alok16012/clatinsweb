@@ -1,6 +1,5 @@
 export const dynamic = "force-dynamic";
-import { isAuthenticated } from '@/lib/auth';
-import { redirect } from 'next/navigation';
+import { requirePage } from '@/lib/auth';
 import FacultyForm from '../FacultyForm';
 import type { FacultyMember } from '@/data/faculty';
 
@@ -12,6 +11,6 @@ const emptyMember: FacultyMember = {
 };
 
 export default async function NewFacultyPage() {
-  if (!(await isAuthenticated())) redirect('/admin/login');
+  await requirePage('lms');
   return <FacultyForm member={emptyMember} isNew={true} />;
 }

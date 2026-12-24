@@ -1,13 +1,12 @@
 export const dynamic = 'force-dynamic';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { isAuthenticated } from '@/lib/auth';
+import { requirePage } from '@/lib/auth';
 import { getBatches, getCourses, getFaculty } from '@/lib/getData';
 import { getLmsStats, LMS_GROUPS, LMS_URL, lmsLink } from '@/lib/lms';
 import { btnPrimary, HubLink, PageHeader, StatCard } from '@/components/admin/AdminUI';
 
 export default async function LmsHub() {
-  if (!(await isAuthenticated())) redirect('/admin/login');
+  await requirePage('lms');
   const [courses, batches, faculty, stats] = await Promise.all([getCourses(), getBatches(), getFaculty(), getLmsStats()]);
 
   return (

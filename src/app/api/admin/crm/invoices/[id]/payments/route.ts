@@ -1,3 +1,4 @@
+import { byName } from '@/lib/actor';
 import { adminHandler, str } from '@/lib/apiHelpers';
 import { getRow, invoiceRow, leadPaid, logActivity, normalizeInvoice, StoreError, updateRow } from '@/lib/crmStore';
 import { inr, type Invoice, type InvoicePayment } from '@/lib/crm';
@@ -19,7 +20,7 @@ export async function POST(req: Request, { params }: Ctx) {
     const b = await req.json();
     const amount = Number(b.amount);
     if (!(amount > 0)) throw new StoreError('Enter the amount received', 400);
-    const inv = await change(params, (i) => [...i.payments, { date: str(b.date), amount, mode: str(b.mode), reference: str(b.reference) }]);
+    const inv = await change(params, (i) => [...i.payments, { date: str(b.date), amount, mode: str(b.mode), reference: str(b.reference), by: byName() }]);
     const p = inv.payments[inv.payments.length - 1];
     await logActivity(inv.lead_id, 'Payment', `${inr(p.amount)} received by ${p.mode} (${p.receipt})`);
     await leadPaid(inv.lead_id).catch((e) => console.error('[crm] lead not marked converted:', e));

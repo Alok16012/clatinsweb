@@ -1,11 +1,11 @@
 export const dynamic = "force-dynamic";
-import { isAuthenticated } from '@/lib/auth';
+import { requirePage } from '@/lib/auth';
 import { redirect, notFound } from 'next/navigation';
 import { getBatches, getCourses } from '@/lib/getData';
 import BatchForm from '../BatchForm';
 
 export default async function EditBatchPage({ params }: { params: Promise<{ slug: string }> }) {
-  if (!(await isAuthenticated())) redirect('/admin/login');
+  await requirePage('lms');
   const { slug } = await params;
   const [batches, courses] = await Promise.all([getBatches(), getCourses()]);
   const batch = batches.find((b) => b.slug === slug);

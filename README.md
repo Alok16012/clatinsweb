@@ -58,3 +58,12 @@ Authorization: Bearer <token>
 Fields: `slug, title, excerpt, content (HTML), category, categoryColor, author, authorAvatar, date, readTime, tags[]`. Scripts, iframes and event handlers are removed from `content`.
 
 Limit: 20 requests per rolling hour (429 after that). Accepted tokens' requests are logged in the `blog_api_log` table; 401 and 403 attempts go to the hosting log.
+
+## CRM team logins, accounts and attendance
+
+Run `supabase/migrations/create_team_accounts.sql` once in the Supabase SQL editor. Until then the main admin login works as before and the new pages show a notice.
+
+- **Logins:** the owner uses `ADMIN_PASSWORD`. Team members are added in CRM → Team & Access and log in at `/admin/login?team=1`.
+- **Access rules** live in `src/lib/access.ts`. Pages call `requirePage(area)`; every admin API checks `canCallApi`. An API address not listed there is open to admins only, so add new routes to the list.
+- **Accounts** reads fee payments from invoices and adds the entries in `account_entries`. Each payment mode lands in one money account.
+- **Salaries** = monthly salary less absent days, half of half days, and days before joining.

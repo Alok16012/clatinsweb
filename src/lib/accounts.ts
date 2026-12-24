@@ -1,0 +1,160 @@
+import { byName } from './actor';
+import { inr, PAYMENT_MODES, todayISO } from './crm';
+import { deleteRow, getRow, insertRow, listInvoices, listRows, StoreError, updateRow } from './crmStore';
+import { readJSON, writeJSON } from './dataStore';
+import { ACCOUNT_KINDS, ENTRY_KINDS, isDate, isMonth, monthLabel, type Attendance, type AttendanceStatus, type Entry, type MemberRow, type MoneyAccount, ATTENDANCE } from './office';
+import { isSupabaseConfigured, supabaseAdmin } from './supabase';
+
+const text = (v: unknown, max = 200) => String(v ?? '').trim().slice(0, max);
+const money = (v: unknown) => Math.round((Number(v) || 0) * 100) / 100;
+
+/* ── Cash and bank accounts ──────────────────────────────────────────────── */
+
+const toAccount = (a: MoneyAccount): MoneyAccount => ({
+  id: Number(a.id), name: a.name, kind: a.kind, opening_balance: Number(a.opening_balance) || 0, modes: Array.isArray(a.modes) ? a.modes : [], active: a.active !== false,
+});
+
+export async function listAccounts(): Promise<MoneyAccount[]> {
+  let rows = await listRows<MoneyAccount>('money_accounts');
+  // The migration adds these two on Supabase; local development starts with the same.
+  if (!rows.length && !isSupabaseConfigured()) {
+    await insertRow('money_accounts', { name: 'Cash', kind: 'Cash', opening_balance: 0, modes: ['Cash'], active: true });
+    await insertRow('money_accounts', { name: 'Bank', kind: 'Bank', opening_balance: 0, modes: PAYMENT_MODES.filter((m) => m !== 'Cash'), active: true });
+    rows = await listRows<MoneyAccount>('money_accounts');
+  }
+  return rows.map(toAccount).sort((a, b) => a.id - b.id);
+}
+
+export async function saveAccount(id: number | null, b: Record<string, unknown>): Promise<MoneyAccount> {
+  const all = await listAccounts();
+  if (id !== null && !all.some((a) => a.id === id)) throw new StoreError('Account not found', 404);
+  const row = {
+    name: text(b.name, 60), kind: ACCOUNT_KINDS.find((k) => k === b.kind) ?? 'Bank', opening_balance: money(b.opening_balance),
+    modes: PAYMENT_MODES.filter((m) => Array.isArray(b.modes) && b.modes.includes(m)) as string[], active: b.active !== false,
+  };
+  const others = all.filter((a) => a.id !== id);
+  if (!row.name) throw new StoreError('Account name is required', 400);
+  if (others.some((a) => a.name.toLowerCase() === row.name.toLowerCase())) throw new StoreError('An account with this name already exists', 409);
+  if (!row.active && row.modes.length) throw new StoreError('Fees still come into this account. Move those payment modes to another account first.', 400);
+  // Each payment mode belongs to one account, so ticking it here takes it from the other.
+  for (const a of others) {
+    const keep = a.modes.filter((m) => !row.modes.includes(m));
+    if (keep.length !== a.modes.length) await updateRow('money_accounts', a.id, { modes: keep });
+  }
+  return toAccount(id === null ? await insertRow<MoneyAccount>('money_accounts', row) : await updateRow<MoneyAccount>('money_accounts', id, row));
+}
+
+export async function deleteAccount(id: number): Promise<void> {
+  const account = (await listAccounts()).find((a) => a.id === id);
+  if (!account) throw new StoreError('Account not found', 404);
+  if (account.modes.length) throw new StoreError('Fees come into this account. Move its payment modes to another account first.', 409);
+  if ((await listEntries()).some((e) => e.account_id === id || e.to_account_id === id)) throw new StoreError('This account has entries. Mark it closed instead.', 409);
+  await deleteRow('money_accounts', id);
+}
+
+/* ── Income, expenses, transfers ─────────────────────────────────────────── */
+
+const toEntry = (e: Entry): Entry => ({
+  ...e, id: Number(e.id), amount: Number(e.amount) || 0, account_id: Number(e.account_id), to_account_id: e.to_account_id ? Number(e.to_account_id) : null,
+  member_id: e.member_id ? Number(e.member_id) : null, salary_month: e.salary_month ?? '', by_name: e.by_name ?? '', updated_by: e.updated_by ?? '',
+});
+export const listEntries = async (): Promise<Entry[]> => (await listRows<Entry>('account_entries')).map(toEntry);
+
+/** The account book: every fee payment and entry, with the accounts they belong to. */
+export async function loadBook() {
+  const [accounts, entries, invoices] = await Promise.all([listAccounts(), listEntries(), listInvoices()]);
+  return { accounts, entries, invoices };
+}
+
+async function entryRow(b: Record<string, unknown>, before?: Entry) {
+  const kind = ENTRY_KINDS.find((k) => k.value === b.kind)?.value;
+  const amount = money(b.amount), date = text(b.date) || todayISO();
+  if (!kind) throw new StoreError('Choose income, expense or transfer', 400);
+  if (!(amount > 0)) throw new StoreError('Enter an amount above 0', 400);
+  if (!isDate(date)) throw new StoreError('Date is not valid', 400);
+  if (date > todayISO()) throw new StoreError('The date cannot be in the future', 400);
+  const accounts = await listAccounts();
+  const usable = (id: number) => accounts.some((a) => a.id === id && (a.active || before?.account_id === id || before?.to_account_id === id));
+  const account_id = Number(b.account_id), to_account_id = kind === 'transfer' ? Number(b.to_account_id) : null;
+  if (!usable(account_id)) throw new StoreError('Choose the account', 400);
+  if (to_account_id !== null && !usable(to_account_id)) throw new StoreError('Choose the account the money went to', 400);
+  if (to_account_id === account_id) throw new StoreError('Choose two different accounts', 400);
+  const category = kind === 'transfer' ? '' : text(b.category, 60);
+  if (kind !== 'transfer' && !category) throw new StoreError('Choose a category', 400);
+  return { date, kind, amount, account_id, to_account_id, category, party: text(b.party), reference: text(b.reference), note: text(b.note, 500) };
+}
+
+export async function addEntry(b: Record<string, unknown>): Promise<Entry> {
+  return toEntry(await insertRow<Entry>('account_entries', { ...(await entryRow(b)), member_id: null, salary_month: '', by_name: byName(), updated_by: '' }));
+}
+
+export async function editEntry(id: number, b: Record<string, unknown>): Promise<Entry> {
+  const raw = await getRow<Entry>('account_entries', id);
+  if (!raw) throw new StoreError('Entry not found', 404);
+  const before = toEntry(raw);
+  // A salary stays an expense for that person and month.
+  const fixed = before.salary_month ? { kind: before.kind, category: before.category, party: before.party } : {};
+  return toEntry(await updateRow<Entry>('account_entries', id, { ...(await entryRow({ ...before, ...b, ...fixed }, before)), updated_by: byName() || 'Owner' }));
+}
+
+export async function removeEntry(id: number): Promise<void> {
+  if (!(await getRow('account_entries', id))) throw new StoreError('Entry not found', 404);
+  await deleteRow('account_entries', id);
+}
+
+/** Records one salary payment. A second one for the same person and month is refused. */
+export async function paySalary(b: Record<string, unknown>): Promise<Entry> {
+  const member = await getRow<MemberRow>('team_members', Number(b.member_id));
+  if (!member) throw new StoreError('Team member not found', 404);
+  if (!isMonth(b.month) || b.month > todayISO().slice(0, 7)) throw new StoreError('Choose a month that has started', 400);
+  const month = b.month;
+  const paid = (await listEntries()).find((e) => e.member_id === member.id && e.salary_month === month);
+  const already = (e?: Entry) => new StoreError(`${member.name}'s salary for ${monthLabel(month)} is already paid${e ? ` (${inr(e.amount)})` : ''}`, 409);
+  if (paid) throw already(paid);
+  const row = await entryRow({ ...b, kind: 'expense', category: 'Salary', party: member.name, note: text(b.note) || `Salary for ${monthLabel(month)}` });
+  try {
+    return toEntry(await insertRow<Entry>('account_entries', { ...row, member_id: member.id, salary_month: month, by_name: byName(), updated_by: '' }));
+  } catch (e) {
+    throw e instanceof StoreError && e.status === 409 ? already() : e;
+  }
+}
+
+/* ── Staff attendance ────────────────────────────────────────────────────── */
+
+export async function listAttendance(from: string, to: string): Promise<Attendance[]> {
+  return (await listRows<Attendance>('staff_attendance', { column: 'date', from, to })).map((a) => ({
+    member_id: Number(a.member_id), date: a.date, status: a.status, in_time: a.in_time ?? '', out_time: a.out_time ?? '', note: a.note ?? '',
+  }));
+}
+
+/** Saves one day. People sent with an empty status go back to "not marked". */
+export async function saveAttendance(date: unknown, input: unknown): Promise<Attendance[]> {
+  if (!isDate(date)) throw new StoreError('Date is not valid', 400);
+  if (date > todayISO()) throw new StoreError('Attendance cannot be marked for a future date', 400);
+  if (!Array.isArray(input) || input.length > 1000) throw new StoreError('Nothing to save', 400);
+  const known = new Set((await listRows<MemberRow>('team_members')).map((m) => Number(m.id)));
+  const time = (v: unknown) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(text(v)) ? text(v) : '');
+  const marked = new Map<number, Record<string, unknown>>(), cleared = new Set<number>();
+  for (const r of input as Record<string, unknown>[]) {
+    const id = Number(r?.member_id);
+    if (!known.has(id)) throw new StoreError('Team member not found', 404);
+    if (!r.status) { cleared.add(id); continue; }
+    const status = ATTENDANCE.find((s) => s.value === r.status)?.value as AttendanceStatus | undefined;
+    if (!status) throw new StoreError('Unknown attendance status', 400);
+    marked.set(id, { member_id: id, date, status, in_time: time(r.in_time), out_time: time(r.out_time), note: text(r.note), by_name: byName() });
+  }
+  if (isSupabaseConfigured()) {
+    const table = () => supabaseAdmin().from('staff_attendance');
+    const done = [
+      marked.size ? await table().upsert([...marked.values()], { onConflict: 'member_id,date' }) : null,
+      cleared.size ? await table().delete().eq('date', date).in('member_id', [...cleared]) : null,
+    ].find((r) => r?.error);
+    if (done?.error) throw new StoreError(done.error.message, 500);
+  } else {
+    const rows = readJSON<(Attendance & { id: number })[]>('staff_attendance.json', []);
+    const next = rows.filter((r) => r.date !== date || !(marked.has(r.member_id) || cleared.has(r.member_id)));
+    let id = rows.reduce((m, r) => Math.max(m, r.id), 0);
+    writeJSON('staff_attendance.json', [...next, ...[...marked.values()].map((r) => ({ ...r, id: ++id, created_at: new Date().toISOString() }))]);
+  }
+  return listAttendance(date, date);
+}

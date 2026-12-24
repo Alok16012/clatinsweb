@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { isAuthenticated } from '@/lib/auth';
+import { can } from '@/lib/access';
+import { getSession } from '@/lib/auth';
 import { LMS_URL } from '@/lib/lms';
 import { safePath, signLmsToken } from '@/lib/lmsSso';
 
@@ -12,11 +13,13 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(req: NextRequest) {
   const to = safePath(req.nextUrl.searchParams.get('to') ?? '/admin');
-  if (!(await isAuthenticated())) {
+  const who = await getSession();
+  if (!who) {
     const login = new URL('/admin/login', req.url);
     login.searchParams.set('next', `/api/admin/lms-sso?to=${encodeURIComponent(to)}`);
     return NextResponse.redirect(login);
   }
+  if (!can(who, 'lms')) return NextResponse.redirect(new URL('/admin', req.url));
   const token = signLmsToken(to);
   if (!token) return NextResponse.redirect(`${LMS_URL}${to}`); // no signing key: LMS shows its own login
 

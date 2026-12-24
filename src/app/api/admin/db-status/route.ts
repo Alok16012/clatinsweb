@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isAuthenticatedRequest } from '@/lib/auth';
+import { denied } from '@/lib/auth';
 import { supabaseAdmin, isSupabaseConfigured } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
@@ -25,13 +25,14 @@ async function columnExists(table: string, column: string): Promise<boolean> {
 }
 
 export async function GET(req: NextRequest) {
-  if (!isAuthenticatedRequest(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const no = await denied(req);
+  if (no) return no;
 
   if (!isSupabaseConfigured()) {
     return NextResponse.json({ supabase: false, tables: {} });
   }
 
-  const [blogs, courses, batches, categories, invoices, leadStatus, quotations, activities, settings, invoiceGst, blogApiLog] = await Promise.all([
+  const [blogs, courses, batches, categories, invoices, leadStatus, quotations, activities, settings, invoiceGst, blogApiLog, team, attendance, money, entries, activityNames] = await Promise.all([
     tableExists('blogs'),
     tableExists('courses'),
     tableExists('batches'),
@@ -43,10 +44,15 @@ export async function GET(req: NextRequest) {
     tableExists('crm_settings'),
     columnExists('invoices', 'receipt_seq'),
     tableExists('blog_api_log'),
+    tableExists('team_members'),
+    tableExists('staff_attendance'),
+    tableExists('money_accounts'),
+    tableExists('account_entries'),
+    columnExists('crm_activities', 'by_name'),
   ]);
 
   return NextResponse.json({
     supabase: true,
-    tables: { blogs, courses, batches, blog_categories: categories, invoices, lead_pipeline: leadStatus, invoice_gst_and_receipts: invoiceGst, quotations, crm_activities: activities, crm_settings: settings, blog_api_log: blogApiLog },
+    tables: { blogs, courses, batches, blog_categories: categories, invoices, lead_pipeline: leadStatus, invoice_gst_and_receipts: invoiceGst, quotations, crm_activities: activities, crm_settings: settings, blog_api_log: blogApiLog, team_members: team, staff_attendance: attendance, money_accounts: money, account_entries: entries, activity_names: activityNames },
   });
 }

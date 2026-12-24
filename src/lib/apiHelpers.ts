@@ -1,15 +1,20 @@
 import { NextResponse } from 'next/server';
-import { isAuthenticatedRequest } from './auth';
+import { actor } from './actor';
+import { denied, requestSession } from './auth';
+import type { Session } from './access';
 import { StoreError } from './crmStore';
 
-/** Runs an admin API handler with auth + consistent JSON errors. */
-export async function adminHandler(req: Request, fn: () => Promise<unknown>) {
-  if (!isAuthenticatedRequest(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+/** Runs an admin API handler with login + access check and consistent JSON errors. */
+export async function adminHandler(req: Request, fn: (who: Session) => Promise<unknown>) {
+  const no = await denied(req);
+  if (no) return no;
+  const who = await requestSession(req);
+  if (!who) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
-    const result = await fn();
-    return NextResponse.json(result ?? { success: true });
+    const result = await actor.run(who, () => fn(who));
+    return result instanceof Response ? result : NextResponse.json(result ?? { success: true });
   } catch (e) {
-    const status = e instanceof StoreError ? e.status : 500;
+    const status = e instanceof StoreError ? e.status : e instanceof SyntaxError ? 400 : 500;
     const message = e instanceof Error ? e.message : 'Something went wrong';
     return NextResponse.json({ error: message }, { status });
   }

@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import sanitizeHtml from 'sanitize-html';
-import { isAuthenticatedRequest } from './auth';
+import { denied, requestSession } from './auth';
 import { isSupabaseConfigured, supabaseAdmin } from './supabase';
 
 /**
@@ -34,7 +34,7 @@ export function adminOrBlogToken<C>(handler: Handler<C>) {
   return async (req: NextRequest, ctx: C): Promise<Response> => {
     const token = bearer(req);
     if (token === undefined) {
-      return isAuthenticatedRequest(req) ? handler(req, ctx, false) : json('Unauthorized', 401);
+      return (await denied(req)) ?? handler(req, ctx, false);
     }
 
     const path = req.nextUrl.pathname;
@@ -80,6 +80,28 @@ export function adminOrBlogToken<C>(handler: Handler<C>) {
       return finish(json('Something went wrong', 500));
     }
   };
+}
+
+/**
+ * Blogs share a domain with the admin panel, so a script inside one could take
+ * over an admin's login. Team members without full access get scripts removed
+ * and keep all the editor's formatting; owner and full admins are unchanged.
+ */
+export async function safeForMember(req: Request, body: unknown) {
+  const blog = body as { content?: unknown } | null;
+  if (typeof blog?.content !== 'string' || (await requestSession(req))?.admin) return;
+  blog.content = sanitizeHtml(blog.content, {
+    allowedTags: [...sanitizeHtml.defaults.allowedTags, 'img', 'del', 'ins', 'font'],
+    allowedAttributes: {
+      a: ['href', 'title', 'target', 'rel'],
+      img: ['src', 'alt', 'title', 'width', 'height', 'loading'],
+      th: ['colspan', 'rowspan', 'scope'],
+      td: ['colspan', 'rowspan'],
+      ol: ['start', 'type'],
+      font: ['color', 'size', 'face'],
+      '*': ['id', 'class', 'style', 'align'],
+    },
+  });
 }
 
 const TEXT_FIELDS = ['slug', 'title', 'excerpt', 'content', 'category', 'categoryColor', 'author', 'authorAvatar', 'date', 'readTime'];

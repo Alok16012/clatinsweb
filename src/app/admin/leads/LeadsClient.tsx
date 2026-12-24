@@ -12,13 +12,16 @@ import { Badge, btnGhost, btnPrimary, btnSecondary, inputCls, labelCls } from '@
 const MANUAL_SOURCES = ['walk-in', 'phone', 'whatsapp', 'referral', 'social'];
 const blankLead = { name: '', phone: '', email: '', city: '', program: '', exam: 'CLAT', source: 'walk-in', status: 'new', notes: '', follow_up: '', message: '', assigned_to: '', allow_duplicate: false };
 
-export default function LeadsClient({ initialLeads, invoices, quotations, lmsStudentsHref }: { initialLeads: CrmLead[]; invoices: Invoice[]; quotations: Quotation[]; lmsStudentsHref: string }) {
+type Access = { lmsStudentsHref: string; billing: boolean; team: string[] };
+
+export default function LeadsClient({ initialLeads, invoices, quotations, lmsStudentsHref, billing, team, me }: Access & { initialLeads: CrmLead[]; invoices: Invoice[]; quotations: Quotation[]; me: string }) {
   const router = useRouter();
   const params = useSearchParams();
   const [leads, setLeads] = useState(initialLeads);
   const [q, setQ] = useState('');
   const [tab, setTab] = useState<string>(params.get('view') === 'followups' ? 'followups' : params.get('status') || 'all');
   const [source, setSource] = useState('all');
+  const [person, setPerson] = useState('all');
   const [editing, setEditing] = useState<CrmLead | null>(() => initialLeads.find((l) => l.id === Number(params.get('lead'))) ?? null);
   const [adding, setAdding] = useState(params.get('add') === '1');
   const [busy, setBusy] = useState(false);
@@ -36,10 +39,13 @@ export default function LeadsClient({ initialLeads, invoices, quotations, lmsStu
 
   const sources = useMemo(() => Array.from(new Set(leads.map((l) => l.source))).filter(Boolean), [leads]);
 
+  const people = useMemo(() => Array.from(new Set([...(me ? [me] : []), ...leads.map((l) => l.assigned_to)])).filter(Boolean), [leads, me]);
+
   const shown = leads.filter((l) => {
     if (tab === 'followups') { if (!(l.follow_up && l.follow_up <= today && !['converted', 'lost'].includes(l.status))) return false; }
     else if (tab !== 'all' && l.status !== tab) return false;
     if (source !== 'all' && l.source !== source) return false;
+    if (person !== 'all' && l.assigned_to !== (person === 'none' ? '' : person.slice(1))) return false;
     if (q) {
       const s = q.toLowerCase();
       if (![l.name, l.phone, l.email, l.program, l.city, l.notes, l.assigned_to].some((v) => v?.toLowerCase().includes(s))) return false;
@@ -114,6 +120,11 @@ export default function LeadsClient({ initialLeads, invoices, quotations, lmsStu
           <option value="all">All sources</option>
           {sources.map((s) => <option key={s} value={s}>{LEAD_SOURCES[s] ?? s}</option>)}
         </select>
+        <select value={person} onChange={(e) => setPerson(e.target.value)} aria-label="Assigned to" className={`${inputCls} sm:max-w-[200px]`}>
+          <option value="all">Assigned to anyone</option>
+          <option value="none">Not assigned</option>
+          {people.map((p) => <option key={p} value={`=${p}`}>{p === me ? `Me (${p})` : p}</option>)}
+        </select>
       </div>
 
       {/* Table */}
@@ -176,6 +187,8 @@ export default function LeadsClient({ initialLeads, invoices, quotations, lmsStu
           onSave={(l) => save(l, !editing)}
           onDelete={editing ? () => remove(editing) : undefined}
           lmsStudentsHref={lmsStudentsHref}
+          billing={billing}
+          team={team}
           invoices={invoices.filter((i) => i.lead_id === editing?.id)}
           quotations={quotations.filter((q) => q.lead_id === editing?.id)}
         />
@@ -185,10 +198,10 @@ export default function LeadsClient({ initialLeads, invoices, quotations, lmsStu
   );
 }
 
-function LeadModal({ lead, busy, error, onClose, onSave, onDelete, lmsStudentsHref, invoices, quotations }: {
+function LeadModal({ lead, busy, error, onClose, onSave, onDelete, lmsStudentsHref, billing, team, invoices, quotations }: Access & {
   invoices: Invoice[]; quotations: Quotation[];
   lead: CrmLead | null; busy: boolean; error: string; onClose: () => void;
-  onSave: (l: CrmLead | typeof blankLead) => void; onDelete?: () => void; lmsStudentsHref: string;
+  onSave: (l: CrmLead | typeof blankLead) => void; onDelete?: () => void;
 }) {
   const [f, setF] = useState<CrmLead | typeof blankLead>(lead ?? blankLead);
   const set = (k: string, v: string | boolean) => setF((p) => ({ ...p, [k]: v }));
@@ -201,9 +214,9 @@ function LeadModal({ lead, busy, error, onClose, onSave, onDelete, lmsStudentsHr
       wide
       footer={<>
         {onDelete && <button onClick={onDelete} className="mr-auto text-sm font-semibold text-red-600 hover:underline">Delete</button>}
-        {!isNew && <Link href={`/admin/crm/invoices/new?lead=${lead.id}`} className={btnSecondary}>Create invoice</Link>}
-        {!isNew && <Link href={`/admin/crm/quotations/new?lead=${lead.id}`} className={btnSecondary}>Create quotation</Link>}
-        {!isNew && <a href={lmsStudentsHref} target="_blank" rel="noopener noreferrer" className={btnSecondary} title="Create the student account in the LMS, then mark this lead Converted">Enroll in LMS ↗</a>}
+        {!isNew && billing && <Link href={`/admin/crm/invoices/new?lead=${lead.id}`} className={btnSecondary}>Create invoice</Link>}
+        {!isNew && billing && <Link href={`/admin/crm/quotations/new?lead=${lead.id}`} className={btnSecondary}>Create quotation</Link>}
+        {!isNew && lmsStudentsHref && <a href={lmsStudentsHref} target="_blank" rel="noopener noreferrer" className={btnSecondary} title="Create the student account in the LMS, then mark this lead Converted">Enroll in LMS ↗</a>}
         <button onClick={() => onSave(f)} disabled={busy} className={btnPrimary}>{busy ? 'Saving…' : isNew ? 'Add lead' : 'Save changes'}</button>
       </>}
     >
@@ -229,7 +242,7 @@ function LeadModal({ lead, busy, error, onClose, onSave, onDelete, lmsStudentsHr
           </select>
         </div>
         <div><label className={labelCls}>Next follow-up</label><input type="date" className={inputCls} value={f.follow_up} onChange={(e) => set('follow_up', e.target.value)} /></div>
-        <div><label className={labelCls}>Assigned to</label><input className={inputCls} value={f.assigned_to} onChange={(e) => set('assigned_to', e.target.value)} placeholder="Counsellor name" /></div>
+        <div><label className={labelCls}>Assigned to</label><input className={inputCls} value={f.assigned_to} onChange={(e) => set('assigned_to', e.target.value)} list="team-names" placeholder="Pick or type a name" /><datalist id="team-names">{team.map((n) => <option key={n} value={n} />)}</datalist></div>
         <div className="sm:col-span-2"><label className={labelCls}>Notes (call summary, fee discussed…)</label><textarea rows={3} className={inputCls} value={f.notes} onChange={(e) => set('notes', e.target.value)} /></div>
         {!isNew && f.message && (
           <div className="sm:col-span-2 rounded-lg bg-[#F2F3F8] px-3 py-2 text-sm text-gray-700"><span className="text-xs font-semibold text-gray-500 block mb-0.5">Message from form</span>{f.message}</div>

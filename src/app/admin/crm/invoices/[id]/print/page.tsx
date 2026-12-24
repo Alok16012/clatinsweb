@@ -1,7 +1,8 @@
 export const dynamic = 'force-dynamic';
 import Link from 'next/link';
-import { notFound, redirect } from 'next/navigation';
-import { isAuthenticated } from '@/lib/auth';
+import { notFound } from 'next/navigation';
+import { getSession, requirePage } from '@/lib/auth';
+import { can } from '@/lib/access';
 import { getRow, normalizeInvoice, settingsOrDefault } from '@/lib/crmStore';
 import type { Invoice } from '@/lib/crm';
 import { InvoiceDocument, ReceiptDocument } from '@/components/crm/BillDocument';
@@ -11,13 +12,14 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ receipt?
 const load = async (id: string) => { const r = await getRow<Invoice>('invoices', Number(id)).catch(() => null); return r ? normalizeInvoice(r) : null; };
 
 export async function generateMetadata({ params, searchParams }: Props) {
-  if (!(await isAuthenticated())) return {};
+  const who = await getSession();
+  if (!who || !can(who, 'billing')) return {};
   const [inv, { receipt }] = [await load((await params).id), await searchParams];
   return { title: inv ? `${receipt ?? inv.number} ${inv.bill_name}` : 'Invoice' };
 }
 
 export default async function PrintInvoice({ params, searchParams }: Props) {
-  if (!(await isAuthenticated())) redirect('/admin/login');
+  await requirePage('billing');
   const { id } = await params;
   const { receipt } = await searchParams;
   const [inv, s] = await Promise.all([load(id), settingsOrDefault()]);

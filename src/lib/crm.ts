@@ -52,12 +52,12 @@ export const LEAD_SOURCES: Record<string, string> = {
 };
 
 /** One entry in a lead's timeline. */
-export type Activity = { id: number; created_at: string; lead_id: number; type: string; text: string };
+export type Activity = { id: number; created_at: string; lead_id: number; type: string; text: string; by_name?: string };
 export const ACTIVITY_TYPES = ['Call', 'WhatsApp', 'Meeting', 'Email', 'Note'] as const;
 
 export type InvoiceItem = { description: string; qty: number; rate: number; sac?: string };
 /** `receipt` is given once by the server and never reused, so printed receipts stay valid. */
-export type InvoicePayment = { date: string; amount: number; mode: string; reference: string; receipt?: string };
+export type InvoicePayment = { date: string; amount: number; mode: string; reference: string; receipt?: string; by?: string };
 
 /** What an invoice and a quotation have in common. */
 type BillDoc = {

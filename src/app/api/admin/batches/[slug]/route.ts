@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isAuthenticatedRequest } from '@/lib/auth';
+import { denied } from '@/lib/auth';
 import { refreshesSite } from '@/lib/refreshSite';
 import { supabaseAdmin, isSupabaseConfigured, BATCH_COLUMNS, batchToRow } from '@/lib/supabase';
 import { readJSON, writeJSON } from '@/lib/dataStore';
@@ -9,7 +9,8 @@ import type { Batch } from '@/data/batches';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
-  if (!isAuthenticatedRequest(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const no = await denied(req);
+  if (no) return no;
   const { slug } = await params;
   if (isSupabaseConfigured()) {
     try {
@@ -24,7 +25,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
 }
 
 async function update(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
-  if (!isAuthenticatedRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const no = await denied(request);
+  if (no) return no;
   const { slug } = await params;
   const body = await request.json();
   if (isSupabaseConfigured()) {
@@ -55,7 +57,8 @@ async function update(request: NextRequest, { params }: { params: Promise<{ slug
 }
 
 async function remove(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
-  if (!isAuthenticatedRequest(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const no = await denied(req);
+  if (no) return no;
   const { slug } = await params;
   if (isSupabaseConfigured()) {
     try {

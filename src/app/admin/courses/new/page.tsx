@@ -1,6 +1,5 @@
 export const dynamic = "force-dynamic";
-import { isAuthenticated } from '@/lib/auth';
-import { redirect } from 'next/navigation';
+import { requirePage } from '@/lib/auth';
 import CourseEditForm from '../CourseForm';
 import type { Course } from '@/data/courses';
 import { getCourseCategories } from '@/lib/getData';
@@ -27,7 +26,7 @@ const emptyCourse: Course = {
 };
 
 export default async function NewCoursePage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
-  if (!(await isAuthenticated())) redirect('/admin/login');
+  await requirePage('lms');
   const [categories, params] = await Promise.all([getCourseCategories(), searchParams]);
   const category = categories.some((item) => item.key === params.category) ? params.category! : categories[0]?.key || 'offline';
   return <CourseEditForm course={{ ...emptyCourse, category }} isNew={true} categories={categories} />;

@@ -1,12 +1,11 @@
 export const dynamic = "force-dynamic";
 import Link from 'next/link';
-import { isAuthenticated } from '@/lib/auth';
-import { redirect } from 'next/navigation';
+import { requirePage } from '@/lib/auth';
 import { getFaculty } from '@/lib/getData';
 import FacultyListActions from './FacultyListActions';
 
 export default async function AdminFaculty() {
-  if (!(await isAuthenticated())) redirect('/admin/login');
+  await requirePage('lms');
   const faculty = await getFaculty();
 
   return (

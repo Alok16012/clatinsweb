@@ -78,7 +78,7 @@ export default function InvoiceEditor({ initial, catalog, homeState, instituteNa
               <ul className="divide-y divide-gray-100 mb-3">
                 {inv.payments.map((p, i) => (
                   <li key={p.receipt ?? i} className="py-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                    <b className="text-[#0F7A4E]">{inr(p.amount)}</b><span className="text-gray-600">{fmtDate(p.date)} · {[p.mode, p.reference].filter(Boolean).join(' · ')}</span>
+                    <b className="text-[#0F7A4E]">{inr(p.amount)}</b><span className="text-gray-600">{fmtDate(p.date)} · {[p.mode, p.reference, p.by && `by ${p.by}`].filter(Boolean).join(' · ')}</span>
                     <span className="ml-auto flex gap-1">
                       {p.receipt && <Link target="_blank" href={`/admin/crm/invoices/${inv.id}/print?receipt=${encodeURIComponent(p.receipt)}`} className={btnGhost}>Receipt {p.receipt.split('-').at(-1)}</Link>}
                       {!cancelled && <button type="button" disabled={busy} onClick={() => removePayment(p.receipt, i, p.amount)} className={`${btnGhost} hover:!text-red-600`}>Remove</button>}

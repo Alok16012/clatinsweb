@@ -1,6 +1,6 @@
 export const dynamic = 'force-dynamic';
-import { notFound, redirect } from 'next/navigation';
-import { isAuthenticated } from '@/lib/auth';
+import { notFound } from 'next/navigation';
+import { requirePage } from '@/lib/auth';
 import { getRow, normalizeQuotation } from '@/lib/crmStore';
 import { editorData } from '@/lib/crmPage';
 import { docPath } from '@/lib/docLink';
@@ -8,7 +8,7 @@ import type { Quotation } from '@/lib/crm';
 import QuotationEditor from '../QuotationEditor';
 
 export default async function QuotationPage({ params }: { params: Promise<{ id: string }> }) {
-  if (!(await isAuthenticated())) redirect('/admin/login');
+  await requirePage('billing');
   const [raw, { props }] = await Promise.all([getRow<Quotation>('quotations', Number((await params).id)).catch(() => null), editorData()]);
   if (!raw) notFound();
   const q = normalizeQuotation(raw);

@@ -1,15 +1,14 @@
 export const dynamic = 'force-dynamic';
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { isAuthenticated } from '@/lib/auth';
+import { requirePage } from '@/lib/auth';
 import { loadCrm } from '@/lib/adminData';
 import { inr } from '@/lib/crm';
 import { btnPrimary, DbNotice, PageHeader, StatCard } from '@/components/admin/AdminUI';
 import InvoicesList from './InvoicesList';
 
 export default async function InvoicesPage() {
-  if (!(await isAuthenticated())) redirect('/admin/login');
+  await requirePage('billing');
   const { invoices, warning } = await loadCrm('invoices');
   const live = invoices.filter((i) => i.status !== 'cancelled');
   const billed = live.reduce((s, i) => s + i.total, 0);

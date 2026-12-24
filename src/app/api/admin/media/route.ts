@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isAuthenticatedRequest } from '@/lib/auth';
+import { denied } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase';
 
 const BUCKET = 'blog-images';
 
 export async function GET(req: NextRequest) {
-  if (!isAuthenticatedRequest(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const no = await denied(req);
+  if (no) return no;
   try {
     const { data, error } = await supabaseAdmin().storage.from(BUCKET).list('', { limit: 200 });
     if (error) throw error;
@@ -20,7 +21,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  if (!isAuthenticatedRequest(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const no = await denied(req);
+  if (no) return no;
 
   const formData = await req.formData();
   const file = formData.get('file') as File;
@@ -51,7 +53,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  if (!isAuthenticatedRequest(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const no = await denied(req);
+  if (no) return no;
   try {
     const { name } = await req.json();
     if (!name || name.includes('..')) return NextResponse.json({ error: 'Invalid filename' }, { status: 400 });

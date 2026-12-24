@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isAuthenticatedRequest } from '@/lib/auth';
+import { denied } from '@/lib/auth';
 import { refreshesSite } from '@/lib/refreshSite';
 import { supabaseAdmin, isSupabaseConfigured, EXAM_COLUMNS, examToRow } from '@/lib/supabase';
 import { readJSON, writeJSON, generateSlug } from '@/lib/dataStore';
@@ -20,7 +20,8 @@ function getData(): Exam[] {
 }
 
 export async function GET(req: NextRequest) {
-  if (!isAuthenticatedRequest(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const no = await denied(req);
+  if (no) return no;
   if (isSupabaseConfigured()) {
     try {
       const { data, error } = await supabaseAdmin().from('exams').select(EXAM_COLUMNS).order('created_at', { ascending: true });
@@ -31,7 +32,8 @@ export async function GET(req: NextRequest) {
 }
 
 async function create(request: NextRequest) {
-  if (!isAuthenticatedRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const no = await denied(request);
+  if (no) return no;
   const body = await request.json();
   if (!body.slug) body.slug = generateSlug(body.name);
   if (!body.slug) {

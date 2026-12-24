@@ -1,11 +1,10 @@
 export const dynamic = "force-dynamic";
-import { isAuthenticated } from '@/lib/auth';
-import { redirect } from 'next/navigation';
+import { requirePage } from '@/lib/auth';
 import { getCourses, getBatches, getCourseCategories } from '@/lib/getData';
 import CourseTabsAdmin from './CourseTabsAdmin';
 
 export default async function AdminCourses() {
-  if (!(await isAuthenticated())) redirect('/admin/login');
+  await requirePage('lms');
   const [courses, batches, categories] = await Promise.all([getCourses(), getBatches(), getCourseCategories()]);
 
   return (

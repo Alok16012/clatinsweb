@@ -49,7 +49,7 @@ export default function LeadTimeline({ leadId, invoices, quotations }: { leadId:
         {list === null && <li className="text-sm text-gray-500">Loading…</li>}
         {list?.length === 0 && !err && <li className="text-sm text-gray-500">Nothing logged yet.</li>}
         {list?.map((a) => (
-          <li key={a.id} className="text-sm flex gap-3"><span className="w-20 shrink-0 text-xs font-semibold text-[#0056D2] pt-0.5">{a.type}</span><span className="flex-1 text-gray-800">{a.text}</span>
+          <li key={a.id} className="text-sm flex gap-3"><span className="w-20 shrink-0 text-xs font-semibold text-[#0056D2] pt-0.5">{a.type}</span><span className="flex-1 text-gray-800">{a.text}{a.by_name && <span className="text-xs text-gray-500"> · {a.by_name}</span>}</span>
             <time className="text-xs text-gray-500 whitespace-nowrap pt-0.5">{fmtDate(a.created_at)}, {new Date(a.created_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</time></li>
         ))}
       </ul>

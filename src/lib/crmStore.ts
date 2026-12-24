@@ -1,5 +1,6 @@
 import { readJSON, writeJSON } from './dataStore';
 import { isSupabaseConfigured, supabaseAdmin } from './supabase';
+import { byName } from './actor';
 import type { Activity, CrmLead, CrmSettings, Invoice, InvoicePayment, Quotation } from './crm';
 import { billTotals, DEFAULT_SETTINGS, invoiceTotals, inr, QUOTE_STATUSES, todayISO } from './crm';
 
@@ -8,45 +9,51 @@ import { billTotals, DEFAULT_SETTINGS, invoiceTotals, inr, QUOTE_STATUSES, today
  * Production: Supabase tables (see supabase/migrations/create_crm_lms.sql).
  * Local dev without Supabase env: JSON files in src/data/db.
  */
-type Table = 'leads' | 'invoices' | 'quotations' | 'crm_activities';
-const HAS_UPDATED_AT: Table[] = ['invoices', 'quotations'];
+type Table = 'leads' | 'invoices' | 'quotations' | 'crm_activities' | OfficeTable;
+type OfficeTable = 'team_members' | 'staff_attendance' | 'money_accounts' | 'account_entries';
+const OFFICE_TABLES: string[] = ['team_members', 'staff_attendance', 'money_accounts', 'account_entries'] satisfies OfficeTable[];
+const HAS_UPDATED_AT: Table[] = ['invoices', 'quotations', 'team_members', 'account_entries'];
 type Row = Record<string, unknown> & { id: number };
 
 export class StoreError extends Error {
   constructor(message: string, public status = 500) { super(message); }
 }
 
-const MISSING_HINT = 'Database table/column missing — run supabase/migrations/create_crm_lms.sql in the Supabase SQL editor (Admin → Setup shows it).';
+const missingHint = (table: Table | 'crm_settings') =>
+  `Database table/column missing — run supabase/migrations/${OFFICE_TABLES.includes(table) ? 'create_team_accounts.sql' : 'create_crm_lms.sql'} in the Supabase SQL editor (Admin → Setup shows it).`;
 
-function wrap(error: { code?: string; message?: string } | null) {
+function wrap(error: { code?: string; message?: string } | null, table: Table | 'crm_settings') {
   if (!error) return;
   const missing = error.code === '42P01' || error.code === '42703' || error.code === 'PGRST204' || /schema cache|does not exist/i.test(error.message ?? '');
-  throw new StoreError(missing ? MISSING_HINT : error.message || 'Database error', missing ? 503 : 500);
+  throw new StoreError(missing ? missingHint(table) : error.message || 'Database error', missing ? 503 : error.code === '23505' ? 409 : 500);
 }
 
 const fileOf = (t: Table) => `${t}.json`;
 
-export async function listRows<T>(table: Table): Promise<T[]> {
+/** `range` keeps only rows whose text column (such as a date) is between two values, both included. */
+export async function listRows<T>(table: Table, range?: { column: string; from: string; to: string }): Promise<T[]> {
   if (isSupabaseConfigured()) {
     // Supabase returns at most 1000 rows per request, so read page by page.
     const PAGE = 1000;
     const all: T[] = [];
     for (let from = 0; ; from += PAGE) {
-      const { data, error } = await supabaseAdmin().from(table).select('*')
+      let query = supabaseAdmin().from(table).select('*');
+      if (range) query = query.gte(range.column, range.from).lte(range.column, range.to);
+      const { data, error } = await query
         .order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, from + PAGE - 1);
-      wrap(error);
+      wrap(error, table);
       all.push(...((data ?? []) as T[]));
       if ((data?.length ?? 0) < PAGE) return all;
     }
   }
-  const rows = readJSON<Row[]>(fileOf(table), []);
-  return [...rows].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))) as unknown as T[];
+  const rows = readJSON<Row[]>(fileOf(table), []).filter((r) => !range || (String(r[range.column]) >= range.from && String(r[range.column]) <= range.to));
+  return rows.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))) as unknown as T[];
 }
 
 export async function getRow<T>(table: Table, id: number): Promise<T | null> {
   if (isSupabaseConfigured()) {
     const { data, error } = await supabaseAdmin().from(table).select('*').eq('id', id).maybeSingle();
-    wrap(error);
+    wrap(error, table);
     return (data ?? null) as T | null;
   }
   return (readJSON<Row[]>(fileOf(table), []).find((r) => r.id === id) ?? null) as T | null;
@@ -56,7 +63,7 @@ export async function insertRow<T>(table: Table, row: Record<string, unknown>): 
   const now = new Date().toISOString();
   if (isSupabaseConfigured()) {
     const { data, error } = await supabaseAdmin().from(table).insert(row).select('*').single();
-    wrap(error);
+    wrap(error, table);
     return data as T;
   }
   const rows = readJSON<Row[]>(fileOf(table), []);
@@ -71,7 +78,7 @@ export async function updateRow<T>(table: Table, id: number, patch: Record<strin
   const withTime = HAS_UPDATED_AT.includes(table) ? { ...patch, updated_at: now } : patch;
   if (isSupabaseConfigured()) {
     const { data, error } = await supabaseAdmin().from(table).update(withTime).eq('id', id).select('*').maybeSingle();
-    wrap(error);
+    wrap(error, table);
     if (!data) throw new StoreError('Not found', 404);
     return data as T;
   }
@@ -86,7 +93,7 @@ export async function updateRow<T>(table: Table, id: number, patch: Record<strin
 export async function deleteRow(table: Table, id: number): Promise<void> {
   if (isSupabaseConfigured()) {
     const { error } = await supabaseAdmin().from(table).delete().eq('id', id);
-    wrap(error);
+    wrap(error, table);
     return;
   }
   writeJSON(fileOf(table), readJSON<Row[]>(fileOf(table), []).filter((r) => r.id !== id));
@@ -173,7 +180,7 @@ function billRow(body: Partial<Invoice & Quotation>) {
 export function invoiceRow(body: Partial<Invoice> & { receipt_seq?: number }, number: string, previous: InvoicePayment[] = []) {
   const bill = billRow(body);
   const cleaned = (body.payments ?? [])
-    .map((p) => ({ date: text(p.date) || todayISO(), amount: num(p.amount), mode: text(p.mode) || 'Cash', reference: text(p.reference), receipt: text(p.receipt) }))
+    .map((p) => ({ date: text(p.date) || todayISO(), amount: num(p.amount), mode: text(p.mode) || 'Cash', reference: text(p.reference), receipt: text(p.receipt), ...(text(p.by) ? { by: text(p.by) } : {}) }))
     .filter((p) => p.amount !== 0);
   if (cleaned.some((p) => p.amount < 0)) throw new StoreError('A payment cannot be negative', 400);
   // Only receipt numbers this invoice already issued are kept; new payments get the next one.
@@ -224,11 +231,14 @@ export async function insertNumbered<T>(table: 'invoices' | 'quotations', build:
 
 /* ── Lead timeline ───────────────────────────────────────────────────────── */
 
+/** The name is left out for the owner, so databases without the by_name column keep working. */
+export const activityRow = (leadId: number, type: string, message: string) => ({ lead_id: leadId, type, text: message, ...(byName() ? { by_name: byName() } : {}) });
+
 /** Adds to a lead's timeline. A failed log never undoes the action it describes. */
 export async function logActivity(leadId: number | null | undefined, type: string, message: string): Promise<Activity | null> {
   if (!leadId) return null;
   try {
-    return await insertRow<Activity>('crm_activities', { lead_id: leadId, type, text: message });
+    return await insertRow<Activity>('crm_activities', activityRow(leadId, type, message));
   } catch (e) {
     console.error('[crm] could not log activity:', e);
     return null;
@@ -259,7 +269,7 @@ export async function leadPaid(leadId: number | null): Promise<void> {
 export async function getSettings(): Promise<CrmSettings> {
   if (isSupabaseConfigured()) {
     const { data, error } = await supabaseAdmin().from('crm_settings').select('content').eq('id', 'main').maybeSingle();
-    wrap(error);
+    wrap(error, 'crm_settings');
     return { ...DEFAULT_SETTINGS, ...((data?.content as Partial<CrmSettings>) ?? {}) };
   }
   return { ...DEFAULT_SETTINGS, ...readJSON<Partial<CrmSettings>>('crm-settings.json', {}) };
@@ -280,7 +290,7 @@ export async function saveSettings(body: Record<string, unknown>): Promise<CrmSe
   if (next.upi_id && !/^[\w.-]+@[\w.-]+$/.test(String(next.upi_id))) throw new StoreError('UPI ID should look like name@bank', 400);
   if (isSupabaseConfigured()) {
     const { error } = await supabaseAdmin().from('crm_settings').upsert({ id: 'main', content: next, updated_at: new Date().toISOString() }, { onConflict: 'id' });
-    wrap(error);
+    wrap(error, 'crm_settings');
   } else writeJSON('crm-settings.json', next);
   return next as CrmSettings;
 }

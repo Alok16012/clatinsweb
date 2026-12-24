@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isAuthenticatedRequest } from '@/lib/auth';
+import { denied } from '@/lib/auth';
 import { refreshesSite } from '@/lib/refreshSite';
 import { supabaseAdmin, CATEGORY_COLUMNS } from '@/lib/supabase';
 
@@ -23,7 +23,8 @@ export async function GET() {
 }
 
 async function create(request: NextRequest) {
-  if (!isAuthenticatedRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const no = await denied(request);
+  if (no) return no;
   const { name, color } = await request.json();
   if (!name?.trim()) return NextResponse.json({ error: 'Name required' }, { status: 400 });
   const { data, error } = await supabaseAdmin()

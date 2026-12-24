@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isAuthenticatedRequest } from '@/lib/auth';
-import { adminOrBlogToken, cleanBlogInput } from '@/lib/blogToken';
+import { denied } from '@/lib/auth';
+import { adminOrBlogToken, cleanBlogInput, safeForMember } from '@/lib/blogToken';
 import { refreshesSite } from '@/lib/refreshSite';
 import { generateSlug } from '@/lib/dataStore';
 import { supabaseAdmin, BLOG_COLUMNS, blogToRow } from '@/lib/supabase';
@@ -34,6 +34,7 @@ async function update(request: NextRequest, { params }: Ctx, viaToken: boolean) 
     body = { ...current, ...clean.blog };
   }
   if (!body) return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+  if (!viaToken) await safeForMember(request, body);
   // Always sanitize the new slug
   // An old slug that generateSlug would alter must not change by itself.
   const newSlug = viaToken && body.slug === decodedSlug ? decodedSlug : generateSlug(body.slug ?? decodedSlug);
@@ -53,7 +54,8 @@ async function update(request: NextRequest, { params }: Ctx, viaToken: boolean) 
 }
 
 async function remove(req: NextRequest, { params }: Ctx) {
-  if (!isAuthenticatedRequest(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const no = await denied(req);
+  if (no) return no;
   const { slug } = await params;
   const decodedSlug = decodeURIComponent(slug);
   const { error } = await supabaseAdmin().from('blogs').delete().eq('slug', decodedSlug);

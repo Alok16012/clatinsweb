@@ -1,6 +1,5 @@
 export const dynamic = "force-dynamic";
-import { isAuthenticated } from '@/lib/auth';
-import { redirect } from 'next/navigation';
+import { requirePage } from '@/lib/auth';
 import { getCourses, getBatchBySlug } from '@/lib/getData';
 import BatchForm from '../BatchForm';
 import type { Batch } from '@/data/batches';
@@ -44,7 +43,7 @@ const emptyBatch: Batch = {
 };
 
 export default async function NewBatchPage({ searchParams }: { searchParams: Promise<{ from?: string; courseSlug?: string }> }) {
-  if (!(await isAuthenticated())) redirect('/admin/login');
+  await requirePage('lms');
   const courses = await getCourses();
   const courseOptions = courses.map((c) => ({ slug: c.slug, title: c.title, category: c.category }));
 

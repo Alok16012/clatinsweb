@@ -1,14 +1,16 @@
 export const dynamic = 'force-dynamic';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { isAuthenticated } from '@/lib/auth';
+import { requirePage } from '@/lib/auth';
+import { can, CRM_AREAS } from '@/lib/access';
 import { loadCrm } from '@/lib/adminData';
 import { fmtDate, inr, INVOICE_STATUSES, isOverdue, LEAD_SOURCES, LEAD_STATUSES, quoteStatus, statusMeta, todayISO } from '@/lib/crm';
 import { Badge, btnPrimary, btnSecondary, DbNotice, HubLink, PageHeader, Panel, StatCard } from '@/components/admin/AdminUI';
 
 export default async function CrmHub() {
-  if (!(await isAuthenticated())) redirect('/admin/login');
-  const { leads, invoices, quotations, warning } = await loadCrm('leads', 'invoices', 'quotations');
+  const who = await requirePage(...CRM_AREAS);
+  const seesLeads = can(who, 'leads'), seesBills = can(who, 'billing');
+  // Only what this person may open is loaded at all.
+  const { leads, invoices, quotations, warning } = await loadCrm(...(seesLeads ? ['leads' as const] : []), ...(seesBills ? ['invoices' as const, 'quotations' as const] : []));
 
   const live = invoices.filter((i) => i.status !== 'cancelled');
   const billed = live.reduce((s, i) => s + i.total, 0);
@@ -35,30 +37,30 @@ export default async function CrmHub() {
   return (
     <div className="max-w-6xl">
       <PageHeader
-        eyebrow="CRM · Sales & Fees" title="Leads, quotations & invoices"
-        subtitle="Track every enquiry — website or walk-in — and collect fees online or offline."
-        actions={<><Link href="/admin/leads?add=1" className={btnSecondary}>+ Add lead</Link><Link href="/admin/crm/quotations/new" className={btnSecondary}>+ New quotation</Link><Link href="/admin/crm/invoices/new" className={btnPrimary}>+ New invoice</Link></>}
+        eyebrow="CRM" title={who.admin ? 'CRM overview' : `Hello, ${who.name}`}
+        subtitle="Enquiries, fees, accounts and your team in one place."
+        actions={<>{seesLeads && <Link href="/admin/leads?add=1" className={btnSecondary}>+ Add lead</Link>}{seesBills && <><Link href="/admin/crm/quotations/new" className={btnSecondary}>+ New quotation</Link><Link href="/admin/crm/invoices/new" className={btnPrimary}>+ New invoice</Link></>}</>}
       />
       <DbNotice message={warning} />
 
       {/* Pipeline */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
+      {seesLeads && <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
         {LEAD_STATUSES.map((s) => (
           <Link key={s.value} href={`/admin/leads?status=${s.value}`} className="bg-white rounded-xl p-4 border border-gray-100 hover:shadow-md transition">
             <div className="text-xs font-semibold" style={{ color: s.color }}>{s.label}</div>
             <div className="text-2xl font-bold text-gray-900 mt-1">{leads.filter((l) => l.status === s.value).length}</div>
           </Link>
         ))}
-      </div>
+      </div>}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      {seesBills && <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard label="Total billed" value={inr(billed)} href="/admin/crm/invoices" />
         <StatCard label="Collected" value={inr(collected)} tone="#0F7A4E" href="/admin/crm/invoices?status=paid" />
         <StatCard label="Outstanding" value={inr(billed - collected)} tone="#B42318" href="/admin/crm/invoices?status=due" />
-        <StatCard label="Collected this month" value={inr(thisMonth)} hint={`Conversion: ${leads.length ? Math.round((converted / leads.length) * 100) : 0}% of leads`} tone="#6D28D9" />
-      </div>
+        <StatCard label="Collected this month" value={inr(thisMonth)} hint={leads.length ? `Conversion: ${Math.round((converted / leads.length) * 100)}% of leads` : undefined} tone="#6D28D9" />
+      </div>}
 
-      <div className="grid lg:grid-cols-[3fr_2fr] gap-4 mb-6 items-start">
+      {(seesLeads || seesBills) && <div className="grid lg:grid-cols-[3fr_2fr] gap-4 mb-6 items-start">
         <Panel title={`To do today${todo.length ? ` (${todo.length})` : ''}`}>
           {todo.length === 0 ? <p className="px-5 py-8 text-sm text-gray-500 text-center">Nothing is due.</p> : (
             <div className="divide-y divide-gray-50">{todo.slice(0, 10).map((t) => (
@@ -70,22 +72,26 @@ export default async function CrmHub() {
             ))}</div>
           )}
         </Panel>
-        <Panel title="Where leads come from">
+        {seesLeads && <Panel title="Where leads come from">
           {sources.length === 0 ? <p className="px-5 py-8 text-sm text-gray-500 text-center">No leads yet.</p> : (
             <table className="w-full text-sm"><thead><tr className="text-xs text-gray-500 text-right"><th className="text-left px-5 py-2 font-semibold">Source</th><th className="font-semibold">Leads</th><th className="px-5 font-semibold">Converted</th></tr></thead>
               <tbody className="divide-y divide-gray-50">{sources.map((s) => <tr key={s.key} className="text-right"><td className="text-left px-5 py-2">{LEAD_SOURCES[s.key] ?? s.key}</td><td>{s.n}</td><td className="px-5">{s.won} ({Math.round((s.won / s.n) * 100)}%)</td></tr>)}</tbody></table>
           )}
-        </Panel>
-      </div>
+        </Panel>}
+      </div>}
 
       <div className="grid sm:grid-cols-2 gap-4 mb-6">
-        <HubLink href="/admin/leads" icon="📋" title="Leads" desc="Status, notes, follow-ups, convert to student" count={leads.length} />
-        <HubLink href="/admin/crm/invoices" icon="🧾" title="Invoices & Payments" desc="Create invoices, record cash/UPI/cheque payments, print" count={invoices.length} />
-        <HubLink href="/admin/crm/quotations" icon="📄" title="Quotations" desc="Fee proposals you can send and convert to invoices" count={quotations.length} />
-        <HubLink href="/admin/crm/settings" icon="⚙️" title="Billing settings" desc="Institute details, GST, bank, UPI and terms" />
+        {seesLeads && <HubLink href="/admin/leads" icon="📋" title="Leads" desc="Status, notes, follow-ups, convert to student" count={leads.length} />}
+        {seesBills && <HubLink href="/admin/crm/invoices" icon="🧾" title="Invoices & Payments" desc="Create invoices, record cash/UPI/cheque payments, print" count={invoices.length} />}
+        {seesBills && <HubLink href="/admin/crm/quotations" icon="📄" title="Quotations" desc="Fee proposals you can send and convert to invoices" count={quotations.length} />}
+        {can(who, 'accounts') && <HubLink href="/admin/crm/accounts" icon="📒" title="Accounts" desc="Income, expenses, cash and bank balances, reports" />}
+        {can(who, 'accounts') && <HubLink href="/admin/crm/salaries" icon="💰" title="Salaries" desc="Monthly salary from attendance, mark as paid" />}
+        {can(who, 'attendance') && <HubLink href="/admin/crm/attendance" icon="🗓️" title="Staff attendance" desc="Mark today, see and print the monthly sheet" />}
+        {who.admin && <HubLink href="/admin/crm/team" icon="👥" title="Team & access" desc="Add people, give them a login, choose what they can open" />}
+        {who.admin && <HubLink href="/admin/crm/settings" icon="⚙️" title="Billing settings" desc="Institute details, GST, bank, UPI and terms" />}
       </div>
 
-      <Panel title="Recent invoices" action={<Link href="/admin/crm/invoices" className="text-sm font-semibold text-[#0056D2]">View all →</Link>}>
+      {seesBills && <Panel title="Recent invoices" action={<Link href="/admin/crm/invoices" className="text-sm font-semibold text-[#0056D2]">View all →</Link>}>
         {invoices.length === 0 ? <p className="px-5 py-8 text-sm text-gray-500 text-center">No invoices yet.</p> : (
           <div className="divide-y divide-gray-50">
             {invoices.slice(0, 6).map((i) => (
@@ -100,7 +106,7 @@ export default async function CrmHub() {
             ))}
           </div>
         )}
-      </Panel>
+      </Panel>}
     </div>
   );
 }

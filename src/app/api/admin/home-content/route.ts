@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isAuthenticatedRequest } from '@/lib/auth';
+import { denied } from '@/lib/auth';
 import { refreshesSite } from '@/lib/refreshSite';
 import { readJSON, writeJSON } from '@/lib/dataStore';
 import { getHomeContent, mergeHomeContent } from '@/lib/getData';
@@ -9,12 +9,14 @@ import { defaultHomeContent, type HomeContent } from '@/data/homeContent';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
-  if (!isAuthenticatedRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const no = await denied(request);
+  if (no) return no;
   return NextResponse.json(await getHomeContent());
 }
 
 async function update(request: NextRequest) {
-  if (!isAuthenticatedRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const no = await denied(request);
+  if (no) return no;
   const body = mergeHomeContent(await request.json());
 
   if (isSupabaseConfigured()) {
