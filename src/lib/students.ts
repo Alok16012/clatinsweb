@@ -1,0 +1,60 @@
+/** Offline students, batches, attendance and tests: types and pure helpers (safe for client and server). */
+
+export const STUDENT_STATUSES = [
+  { value: 'active',    label: 'Studying',  color: '#0F7A4E', bg: '#CAF4DE' },
+  { value: 'completed', label: 'Completed', color: '#0056D2', bg: '#E7EEFF' },
+  { value: 'left',      label: 'Left',      color: '#6B7280', bg: '#F3F4F6' },
+] as const;
+export const STUDENT_ATTENDANCE = [
+  { value: 'present', short: 'P',  label: 'Present', color: '#0F7A4E', bg: '#CAF4DE' },
+  { value: 'late',    short: 'LT', label: 'Late',    color: '#A1450F', bg: '#FDF0DC' },
+  { value: 'absent',  short: 'A',  label: 'Absent',  color: '#B42318', bg: '#FEE4E2' },
+  { value: 'leave',   short: 'L',  label: 'Leave',   color: '#7C3AED', bg: '#EDE9FE' },
+] as const;
+export type StudentAttendanceStatus = (typeof STUDENT_ATTENDANCE)[number]['value'];
+
+export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+export const SUBJECTS = ['English', 'Current Affairs & GK', 'Legal Reasoning', 'Logical Reasoning', 'Quantitative Techniques', 'Mock test', 'Doubt class'];
+export const DOCUMENTS = ['Photo', 'Aadhaar copy', 'Class 10 marksheet', 'Class 12 marksheet', 'Address proof', 'Signed admission form'];
+export const KIT_ITEMS = ['Books set', 'Bag', 'ID card', 'T-shirt', 'Notebook'];
+/** The UG CLAT paper: 120 questions, one mark each. */
+export const CLAT_SECTIONS: TestSection[] = [{ name: 'English', max: 24 }, { name: 'Current Affairs & GK', max: 30 }, { name: 'Legal Reasoning', max: 30 }, { name: 'Logical Reasoning', max: 24 }, { name: 'Quantitative', max: 12 }];
+
+export type ClassSlot = { day: number; from: string; to: string; subject: string; teacher: string };
+export type Batch = { id: number; name: string; course: string; room: string; capacity: number; start_date: string; end_date: string; timetable: ClassSlot[]; active: boolean };
+export type KitItem = { item: string; date: string };
+export type Student = {
+  id: number; created_at: string; roll: string; name: string; phone: string; email: string; dob: string; guardian_name: string; guardian_phone: string;
+  address: string; school: string; target: string; batch_id: number | null; joined: string; status: string; left_on: string;
+  documents: string[]; kit: KitItem[]; notes: string; lead_id: number | null;
+};
+/** All a teacher sees of a student. */
+export type StudentName = Pick<Student, 'id' | 'roll' | 'name' | 'batch_id' | 'joined' | 'status'>;
+export type StudentMark = { student_id: number; batch_id: number; date: string; status: StudentAttendanceStatus };
+export type TestSection = { name: string; max: number };
+export type OfflineTest = { id: number; name: string; date: string; batch_id: number | null; sections: TestSection[]; by_name: string };
+export type TestMark = { test_id: number; student_id: number; marks: number[]; total: number };
+
+export const maxMarks = (t: Pick<OfflineTest, 'sections'>) => t.sections.reduce((s, x) => s + x.max, 0);
+/** Equal totals share a rank: 1, 2, 2, 4. */
+export const rankOf = (total: number, all: { total: number }[]) => 1 + all.filter((m) => m.total > total).length;
+export const parentPhone = (s: Pick<Student, 'phone' | 'guardian_phone'>) => s.guardian_phone || s.phone;
+
+/** Late counts as attended; leave is not counted either way. */
+export function attendanceRate(marks: Pick<StudentMark, 'status'>[]): number | null {
+  const counted = marks.filter((m) => m.status !== 'leave');
+  return counted.length ? Math.round((counted.filter((m) => m.status !== 'absent').length / counted.length) * 100) : null;
+}
+
+/** The same teacher, or the same room, in two classes at once. */
+export function findClashes(batches: Batch[]): string[] {
+  const all = batches.filter((b) => b.active).flatMap((b) => b.timetable.map((c) => ({ ...c, batch: b.name, room: b.room })));
+  const out: string[] = [];
+  all.forEach((a, i) => all.slice(i + 1).forEach((b) => {
+    if (a.day !== b.day || a.from >= b.to || b.from >= a.to) return;
+    const same = (x: string, y: string) => !!x && x.trim().toLowerCase() === y.trim().toLowerCase();
+    const what = same(a.teacher, b.teacher) ? a.teacher : same(a.room, b.room) && a.batch !== b.batch ? `Room ${a.room}` : a.batch === b.batch ? a.batch : '';
+    if (what) out.push(`${what} has two classes on ${DAYS[a.day - 1]}: ${a.batch} ${a.from}–${a.to} and ${b.batch} ${b.from}–${b.to}`);
+  }));
+  return out;
+}

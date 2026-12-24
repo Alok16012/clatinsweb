@@ -3,8 +3,9 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { adminApi } from '@/lib/adminApi';
-import { fmtDate, inr, invoiceTotals, INVOICE_STATUSES, isOverdue, PAYMENT_MODES, statusMeta, todayISO, type Invoice } from '@/lib/crm';
+import { fmtDate, inr, invoiceTotals, INVOICE_STATUSES, feeDues, isOverdue, PAYMENT_MODES, statusMeta, todayISO, type Invoice } from '@/lib/crm';
 import { Badge, btnGhost, btnPrimary, btnSecondary, inputCls, labelCls } from '@/components/admin/AdminUI';
+import Instalments from './Instalments';
 import BillFields, { NumInput, ShareButtons, Summary, type CatalogItem } from '@/components/crm/BillFields';
 
 export type InvoiceDraft = Omit<Invoice, 'id' | 'created_at' | 'number' | 'total' | 'paid'> & { id?: number; number?: string };
@@ -60,7 +61,7 @@ export default function InvoiceEditor({ initial, catalog, homeState, instituteNa
         <div>
           <Link href="/admin/crm/invoices" className="text-xs font-semibold text-gray-500 hover:text-[#0056D2]">← Invoices</Link>
           <h1 style={{ color: '#1043E9' }} className="text-2xl font-bold mt-1 flex items-center gap-3">{inv.id ? inv.number : 'New invoice'}{inv.id && <Badge {...statusMeta(INVOICE_STATUSES, t.status)} />}</h1>
-          {inv.id && isOverdue({ status: t.status, due_date: inv.due_date }) && <p className="text-sm font-semibold text-[#B42318] mt-1">Overdue since {fmtDate(inv.due_date)}</p>}
+          {inv.id && isOverdue(inv) && <p className="text-sm font-semibold text-[#B42318] mt-1">Overdue since {fmtDate(feeDues(inv)[0].date)}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           {inv.id && <Link href={`/admin/crm/invoices/${inv.id}/print`} target="_blank" className={btnSecondary}>View / Print</Link>}
@@ -101,13 +102,14 @@ export default function InvoiceEditor({ initial, catalog, homeState, instituteNa
             </section>
           )}
           <BillFields d={inv} set={set} catalog={catalog} disabled={cancelled} />
+          {!cancelled && <Instalments total={t.total} dues={feeDues(inv)} plan={inv.installments ?? []} onChange={(installments) => set({ installments })} />}
         </div>
 
         <aside className="xl:sticky xl:top-4 space-y-4">
           <div className={card}>
             <div className="grid grid-cols-2 gap-3 mb-4">
               <label className="block"><span className={labelCls}>Invoice date</span><input type="date" disabled={cancelled} className={inputCls} value={inv.date} onChange={(e) => set({ date: e.target.value })} /></label>
-              <label className="block"><span className={labelCls}>Due date</span><input type="date" disabled={cancelled} className={inputCls} value={inv.due_date} onChange={(e) => set({ due_date: e.target.value })} /></label>
+              <label className="block"><span className={labelCls}>{inv.installments?.length ? 'Last instalment' : 'Due date'}</span><input type="date" disabled={cancelled || !!inv.installments?.length} className={inputCls} value={inv.installments?.length ? inv.installments.reduce((m, p) => (p.date > m ? p.date : m), '') : inv.due_date} onChange={(e) => set({ due_date: e.target.value })} /></label>
             </div>
             <Summary d={inv} homeState={homeState}>
               <div className="flex justify-between text-[#0F7A4E]"><dt>Paid</dt><dd>{inr(t.paid)}</dd></div>
@@ -119,12 +121,13 @@ export default function InvoiceEditor({ initial, catalog, homeState, instituteNa
               <h2 className="font-bold text-[#07133B] mb-2 text-sm">Send to customer</h2>
               {dirty ? <p className="text-sm text-[#A1450F]">Save your changes first.</p> : (
                 <ShareButtons path={sharePath} phone={inv.bill_phone} email={inv.bill_email} subject={`Invoice ${inv.number} from ${instituteName}`}
-                  message={`Dear ${inv.bill_name}, here is your invoice ${inv.number} from ${instituteName} for ${inr(t.total)}.${t.balance > 0 ? ` Balance due: ${inr(t.balance)}${inv.due_date ? ` by ${fmtDate(inv.due_date)}` : ''}.` : ' It is fully paid. Thank you!'}`} />
+                  message={`Dear ${inv.bill_name}, here is your invoice ${inv.number} from ${instituteName} for ${inr(t.total)}.${t.balance > 0 ? ` Balance due: ${inr(t.balance)}${inv.installments?.length ? `, next instalment ${inr(feeDues(inv)[0].amount)} on ${fmtDate(feeDues(inv)[0].date)}` : inv.due_date ? ` by ${fmtDate(inv.due_date)}` : ''}.` : ' It is fully paid. Thank you!'}`} />
               )}
             </div>
           )}
           {inv.id && (
             <div className={`${card} space-y-2 text-sm`}>
+              {inv.student_id && <Link className="block font-semibold text-[#0056D2]" href={`/admin/crm/students/${inv.student_id}`}>Open the student →</Link>}
               {inv.lead_id && <Link className="block font-semibold text-[#0056D2]" href={`/admin/leads?lead=${inv.lead_id}`}>Open the lead →</Link>}
               {inv.quotation_id && <Link className="block font-semibold text-[#0056D2]" href={`/admin/crm/quotations/${inv.quotation_id}`}>Open the quotation →</Link>}
               <button onClick={() => (cancelled ? save({ status: '' }, 'Invoice restored') : confirm(`Cancel invoice ${inv.number}? It stays on record but is no longer due.`) && save({ status: 'cancelled' }, 'Invoice cancelled'))} disabled={busy} className={`${btnSecondary} w-full`}>{cancelled ? 'Restore invoice' : 'Cancel invoice'}</button>

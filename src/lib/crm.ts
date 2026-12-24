@@ -6,6 +6,7 @@ export const LEAD_STATUSES = [
   { value: 'new',        label: 'New',        color: '#0056D2', bg: '#E7EEFF' },
   { value: 'contacted',  label: 'Contacted',  color: '#A1450F', bg: '#FDF0DC' },
   { value: 'interested', label: 'Interested', color: '#7C3AED', bg: '#EDE9FE' },
+  { value: 'demo',       label: 'Demo class', color: '#0E7490', bg: '#CFFAFE' },
   { value: 'converted',  label: 'Converted',  color: '#0F7A4E', bg: '#CAF4DE' },
   { value: 'lost',       label: 'Lost',       color: '#6B7280', bg: '#F3F4F6' },
 ] as const;
@@ -59,6 +60,9 @@ export type InvoiceItem = { description: string; qty: number; rate: number; sac?
 /** `receipt` is given once by the server and never reused, so printed receipts stay valid. */
 export type InvoicePayment = { date: string; amount: number; mode: string; reference: string; receipt?: string; by?: string };
 
+/** One part of the fee and the day it is due. */
+export type Installment = { date: string; amount: number };
+
 /** What an invoice and a quotation have in common. */
 type BillDoc = {
   id: number;
@@ -88,6 +92,8 @@ export type Invoice = BillDoc & {
   quotation_id: number | null;
   paid: number;
   payments: InvoicePayment[];
+  /** Not there on databases older than create_offline_students.sql. */
+  installments?: Installment[];
 };
 
 export type Quotation = BillDoc & {
@@ -149,8 +155,34 @@ export function invoiceTotals(inv: Pick<Invoice, 'items' | 'discount' | 'tax_per
 export const quoteStatus = (q: Pick<Quotation, 'status' | 'valid_until'>) =>
   ['draft', 'sent'].includes(q.status) && q.valid_until && q.valid_until < todayISO() ? 'expired' : q.status;
 
-export const isOverdue = (i: Pick<Invoice, 'status' | 'due_date'>) =>
-  ['unpaid', 'partial'].includes(i.status) && !!i.due_date && i.due_date < todayISO();
+type Payable = Pick<Invoice, 'items' | 'discount' | 'tax_percent' | 'payments' | 'status' | 'due_date' | 'installments'>;
+
+/** What is still to be paid and when. Payments fill the earliest instalment first. */
+export function feeDues(inv: Payable): Installment[] {
+  const t = invoiceTotals(inv);
+  if (t.status === 'cancelled' || t.balance <= 0) return [];
+  const plan = inv.installments?.length ? [...inv.installments].sort((a, b) => a.date.localeCompare(b.date)) : [{ date: inv.due_date, amount: t.total }];
+  let paid = t.paid;
+  return plan.flatMap((p) => {
+    const covered = Math.min(paid, p.amount);
+    paid = r2(paid - covered);
+    const amount = r2(p.amount - covered);
+    return amount > 0 ? [{ date: p.date, amount }] : [];
+  });
+}
+/** The part whose date has passed. */
+export const overdueAmount = (inv: Payable) => r2(feeDues(inv).reduce((s, d) => s + (d.date && d.date < todayISO() ? d.amount : 0), 0));
+export const isOverdue = (inv: Payable) => overdueAmount(inv) > 0;
+
+/** Splits a total into monthly parts; the last one takes the rounding. */
+export function splitFee(total: number, parts: number, first: string): Installment[] {
+  const n = Math.min(Math.max(Math.floor(parts) || 1, 1), 24), each = Math.floor(total / n);
+  const [y, m, d] = first.split('-').map(Number);
+  return Array.from({ length: n }, (_, i) => {
+    const lastDay = new Date(Date.UTC(y, m + i, 0)).getUTCDate();
+    return { date: new Date(Date.UTC(y, m - 1 + i, Math.min(d, lastDay))).toISOString().slice(0, 10), amount: i === n - 1 ? r2(total - each * (n - 1)) : each };
+  });
+}
 
 const ONES = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
 const TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];

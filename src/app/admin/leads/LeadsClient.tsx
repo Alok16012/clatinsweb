@@ -12,9 +12,9 @@ import { Badge, btnGhost, btnPrimary, btnSecondary, inputCls, labelCls } from '@
 const MANUAL_SOURCES = ['walk-in', 'phone', 'whatsapp', 'referral', 'social'];
 const blankLead = { name: '', phone: '', email: '', city: '', program: '', exam: 'CLAT', source: 'walk-in', status: 'new', notes: '', follow_up: '', message: '', assigned_to: '', allow_duplicate: false };
 
-type Access = { lmsStudentsHref: string; billing: boolean; team: string[] };
+type Access = { lmsStudentsHref: string; billing: boolean; admission: boolean; team: string[] };
 
-export default function LeadsClient({ initialLeads, invoices, quotations, lmsStudentsHref, billing, team, me }: Access & { initialLeads: CrmLead[]; invoices: Invoice[]; quotations: Quotation[]; me: string }) {
+export default function LeadsClient({ initialLeads, invoices, quotations, lmsStudentsHref, billing, admission, team, me }: Access & { initialLeads: CrmLead[]; invoices: Invoice[]; quotations: Quotation[]; me: string }) {
   const router = useRouter();
   const params = useSearchParams();
   const [leads, setLeads] = useState(initialLeads);
@@ -188,6 +188,7 @@ export default function LeadsClient({ initialLeads, invoices, quotations, lmsStu
           onDelete={editing ? () => remove(editing) : undefined}
           lmsStudentsHref={lmsStudentsHref}
           billing={billing}
+          admission={admission}
           team={team}
           invoices={invoices.filter((i) => i.lead_id === editing?.id)}
           quotations={quotations.filter((q) => q.lead_id === editing?.id)}
@@ -198,7 +199,7 @@ export default function LeadsClient({ initialLeads, invoices, quotations, lmsStu
   );
 }
 
-function LeadModal({ lead, busy, error, onClose, onSave, onDelete, lmsStudentsHref, billing, team, invoices, quotations }: Access & {
+function LeadModal({ lead, busy, error, onClose, onSave, onDelete, lmsStudentsHref, billing, admission, team, invoices, quotations }: Access & {
   invoices: Invoice[]; quotations: Quotation[];
   lead: CrmLead | null; busy: boolean; error: string; onClose: () => void;
   onSave: (l: CrmLead | typeof blankLead) => void; onDelete?: () => void;
@@ -216,6 +217,7 @@ function LeadModal({ lead, busy, error, onClose, onSave, onDelete, lmsStudentsHr
         {onDelete && <button onClick={onDelete} className="mr-auto text-sm font-semibold text-red-600 hover:underline">Delete</button>}
         {!isNew && billing && <Link href={`/admin/crm/invoices/new?lead=${lead.id}`} className={btnSecondary}>Create invoice</Link>}
         {!isNew && billing && <Link href={`/admin/crm/quotations/new?lead=${lead.id}`} className={btnSecondary}>Create quotation</Link>}
+        {!isNew && admission && <Link href={`/admin/crm/students?lead=${lead.id}`} className={btnSecondary}>Take admission</Link>}
         {!isNew && lmsStudentsHref && <a href={lmsStudentsHref} target="_blank" rel="noopener noreferrer" className={btnSecondary} title="Create the student account in the LMS, then mark this lead Converted">Enroll in LMS ↗</a>}
         <button onClick={() => onSave(f)} disabled={busy} className={btnPrimary}>{busy ? 'Saving…' : isNew ? 'Add lead' : 'Save changes'}</button>
       </>}

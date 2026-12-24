@@ -21,7 +21,7 @@ export default async function AdminLeadsPage() {
     <div className="max-w-7xl">
       <DbNotice message={warning} />
       <Suspense>
-        <LeadsClient initialLeads={leads} invoices={invoices} quotations={quotations} lmsStudentsHref={can(who, 'lms') ? lmsLink('/admin/students') : ''} billing={billing} team={team.filter((m) => m.active).map((m) => m.name)} me={who.id ? who.name : ''} />
+        <LeadsClient initialLeads={leads} invoices={invoices} quotations={quotations} lmsStudentsHref={can(who, 'lms') ? lmsLink('/admin/students') : ''} billing={billing} admission={can(who, 'students')} team={team.filter((m) => m.active).map((m) => m.name)} me={who.id ? who.name : ''} />
       </Suspense>
     </div>
   );

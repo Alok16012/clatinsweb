@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ supabase: false, tables: {} });
   }
 
-  const [blogs, courses, batches, categories, invoices, leadStatus, quotations, activities, settings, invoiceGst, blogApiLog, team, attendance, money, entries, activityNames] = await Promise.all([
+  const [blogs, courses, batches, categories, invoices, leadStatus, quotations, activities, settings, invoiceGst, blogApiLog, team, attendance, money, entries, activityNames, studentBatches, students, studentAttendance, tests, marks, installments] = await Promise.all([
     tableExists('blogs'),
     tableExists('courses'),
     tableExists('batches'),
@@ -49,10 +49,16 @@ export async function GET(req: NextRequest) {
     tableExists('money_accounts'),
     tableExists('account_entries'),
     columnExists('crm_activities', 'by_name'),
+    tableExists('student_batches'),
+    tableExists('offline_students'),
+    tableExists('student_attendance'),
+    tableExists('offline_tests'),
+    tableExists('test_marks'),
+    columnExists('invoices', 'installments'),
   ]);
 
   return NextResponse.json({
     supabase: true,
-    tables: { blogs, courses, batches, blog_categories: categories, invoices, lead_pipeline: leadStatus, invoice_gst_and_receipts: invoiceGst, quotations, crm_activities: activities, crm_settings: settings, blog_api_log: blogApiLog, team_members: team, staff_attendance: attendance, money_accounts: money, account_entries: entries, activity_names: activityNames },
+    tables: { blogs, courses, batches, blog_categories: categories, invoices, lead_pipeline: leadStatus, invoice_gst_and_receipts: invoiceGst, quotations, crm_activities: activities, crm_settings: settings, blog_api_log: blogApiLog, team_members: team, staff_attendance: attendance, money_accounts: money, account_entries: entries, activity_names: activityNames, student_batches: studentBatches, offline_students: students, student_attendance: studentAttendance, offline_tests: tests, test_marks: marks, fee_instalments: installments },
   });
 }

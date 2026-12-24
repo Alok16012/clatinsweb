@@ -19,7 +19,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     const current = await load(params);
     const b = (await req.json()) as Partial<Invoice>;
     // Payments never come from this form, so an old open tab can't wipe one out.
-    const row = invoiceRow({ ...current, ...b, payments: current.payments, receipt_seq: (current as { receipt_seq?: number }).receipt_seq }, current.number, current.payments);
+    const row = invoiceRow({ ...current, ...b, payments: current.payments, receipt_seq: (current as { receipt_seq?: number }).receipt_seq }, current.number, current.payments, !!current.installments?.length);
     const inv = normalizeInvoice(await updateRow<Invoice>('invoices', current.id, row));
     if (inv.status !== current.status && [inv.status, current.status].includes('cancelled')) {
       await logActivity(inv.lead_id, 'Invoice', `Invoice ${inv.number} ${inv.status === 'cancelled' ? 'cancelled' : 'restored'}`);

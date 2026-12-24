@@ -1,7 +1,7 @@
 import QRCode from 'qrcode';
 import type { ReactNode } from 'react';
 import {
-  amountInWords, billTotals, fmtDate, inr, INVOICE_STATUSES, invoiceTotals, QUOTE_STATUSES, quoteStatus, statusMeta, taxLines,
+  amountInWords, billTotals, feeDues, fmtDate, inr, INVOICE_STATUSES, invoiceTotals, QUOTE_STATUSES, quoteStatus, statusMeta, taxLines,
   type CrmSettings, type Invoice, type InvoicePayment, type Quotation,
 } from '@/lib/crm';
 
@@ -162,9 +162,11 @@ async function PayBox({ s, amount, reference }: { s: CrmSettings; amount: number
 export function InvoiceDocument({ inv, s }: { inv: Invoice; s: CrmSettings }) {
   const t = invoiceTotals(inv);
   const cancelled = t.status === 'cancelled';
+  const dues = feeDues(inv), next = dues[0]?.date || inv.due_date;
+  const plan = cancelled ? [] : [...(inv.installments ?? [])].sort((a, b) => a.date.localeCompare(b.date));
   return (
     <Sheet s={s} title={t.tax > 0 && s.gstin ? 'Tax Invoice' : 'Invoice'} status={statusMeta(INVOICE_STATUSES, t.status)}
-      meta={[['Invoice no.', inv.number], ['Date', fmtDate(inv.date)], ...(inv.due_date ? [['Due date', fmtDate(inv.due_date)] as [string, string]] : [])]}
+      meta={[['Invoice no.', inv.number], ['Date', fmtDate(inv.date)], ...(next ? [['Due date', fmtDate(next)] as [string, string]] : [])]}
       footer={`Thank you for choosing ${s.name}. This is a computer-generated invoice.`}>
       <section className="mt-6 flex flex-col sm:flex-row print:flex-row justify-between gap-6">
         <BillTo d={inv} label="Billed to" />
@@ -179,6 +181,18 @@ export function InvoiceDocument({ inv, s }: { inv: Invoice; s: CrmSettings }) {
       <Totals d={inv} s={s}>
         {!cancelled && <div className="!mt-2 space-y-1 px-3"><Row k="Paid" v={money(t.paid)} color="#0F7A4E" /><Row k="Balance due" v={money(t.balance)} strong color={t.balance > 0 ? '#B42318' : '#0F7A4E'} /></div>}
       </Totals>
+      {plan.length > 0 && (
+        <section className="mt-6" style={{ breakInside: 'avoid' }}>
+          <div className={caption}>Instalments</div>
+          <table className="mt-1 w-full"><tbody>
+            {plan.map((p, i) => {
+              // Dues are the unpaid tail of the plan, so count them from the end.
+              const due = dues[i - (plan.length - dues.length)]?.amount ?? 0;
+              return <tr key={i} className="border-b border-gray-200"><td className="py-1.5 pr-3 w-8 text-[#5B6785]">{i + 1}</td><td className="py-1.5 pr-3">{fmtDate(p.date)}</td><td className="py-1.5 pr-3 font-semibold" style={{ color: due ? undefined : '#0F7A4E' }}>{due === 0 ? 'Paid' : due < p.amount ? `${money(due)} left` : 'To pay'}</td><td className="py-1.5 text-right font-semibold tabular-nums">{money(p.amount)}</td></tr>;
+            })}
+          </tbody></table>
+        </section>
+      )}
       {inv.payments.length > 0 && (
         <section className="mt-6" style={{ breakInside: 'avoid' }}>
           <div className={caption}>Payments received</div>

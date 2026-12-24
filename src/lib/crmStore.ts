@@ -2,6 +2,7 @@ import { readJSON, writeJSON } from './dataStore';
 import { isSupabaseConfigured, supabaseAdmin } from './supabase';
 import { byName } from './actor';
 import type { Activity, CrmLead, CrmSettings, Invoice, InvoicePayment, Quotation } from './crm';
+import { isDate } from './office';
 import { billTotals, DEFAULT_SETTINGS, invoiceTotals, inr, QUOTE_STATUSES, todayISO } from './crm';
 
 /**
@@ -9,23 +10,25 @@ import { billTotals, DEFAULT_SETTINGS, invoiceTotals, inr, QUOTE_STATUSES, today
  * Production: Supabase tables (see supabase/migrations/create_crm_lms.sql).
  * Local dev without Supabase env: JSON files in src/data/db.
  */
-type Table = 'leads' | 'invoices' | 'quotations' | 'crm_activities' | OfficeTable;
+type Table = 'leads' | 'invoices' | 'quotations' | 'crm_activities' | OfficeTable | StudentTable;
 type OfficeTable = 'team_members' | 'staff_attendance' | 'money_accounts' | 'account_entries';
+type StudentTable = 'student_batches' | 'offline_students' | 'student_attendance' | 'offline_tests' | 'test_marks';
 const OFFICE_TABLES: string[] = ['team_members', 'staff_attendance', 'money_accounts', 'account_entries'] satisfies OfficeTable[];
-const HAS_UPDATED_AT: Table[] = ['invoices', 'quotations', 'team_members', 'account_entries'];
+const STUDENT_TABLES: string[] = ['student_batches', 'offline_students', 'student_attendance', 'offline_tests', 'test_marks'] satisfies StudentTable[];
+const HAS_UPDATED_AT: Table[] = ['invoices', 'quotations', 'team_members', 'account_entries', 'offline_students'];
 type Row = Record<string, unknown> & { id: number };
 
 export class StoreError extends Error {
   constructor(message: string, public status = 500) { super(message); }
 }
 
-const missingHint = (table: Table | 'crm_settings') =>
-  `Database table/column missing — run supabase/migrations/${OFFICE_TABLES.includes(table) ? 'create_team_accounts.sql' : 'create_crm_lms.sql'} in the Supabase SQL editor (Admin → Setup shows it).`;
+const missingHint = (table: Table | 'crm_settings', detail = '') =>
+  `Database table/column missing — run supabase/migrations/${STUDENT_TABLES.includes(table) || detail.includes('installments') ? 'create_offline_students.sql' : OFFICE_TABLES.includes(table) ? 'create_team_accounts.sql' : 'create_crm_lms.sql'} in the Supabase SQL editor (Admin → Setup shows it).`;
 
 function wrap(error: { code?: string; message?: string } | null, table: Table | 'crm_settings') {
   if (!error) return;
   const missing = error.code === '42P01' || error.code === '42703' || error.code === 'PGRST204' || /schema cache|does not exist/i.test(error.message ?? '');
-  throw new StoreError(missing ? missingHint(table) : error.message || 'Database error', missing ? 503 : error.code === '23505' ? 409 : 500);
+  throw new StoreError(missing ? missingHint(table, error.message) : error.message || 'Database error', missing ? 503 : error.code === '23505' ? 409 : 500);
 }
 
 const fileOf = (t: Table) => `${t}.json`;
@@ -97,6 +100,30 @@ export async function deleteRow(table: Table, id: number): Promise<void> {
     return;
   }
   writeJSON(fileOf(table), readJSON<Row[]>(fileOf(table), []).filter((r) => r.id !== id));
+}
+
+/** Adds many rows at once. With `keys`, a row that has the same values there is replaced. */
+export async function insertRows(table: Table, rows: Record<string, unknown>[], keys?: string[]): Promise<void> {
+  if (!rows.length) return;
+  if (isSupabaseConfigured()) {
+    const t = supabaseAdmin().from(table);
+    const { error } = keys ? await t.upsert(rows, { onConflict: keys.join(',') }) : await t.insert(rows);
+    return wrap(error, table);
+  }
+  const old = readJSON<Row[]>(fileOf(table), []);
+  const same = (a: Record<string, unknown>, b: Record<string, unknown>) => !!keys && keys.every((k) => a[k] === b[k]);
+  let id = old.reduce((m, r) => Math.max(m, r.id), 0);
+  writeJSON(fileOf(table), [...old.filter((o) => !rows.some((r) => same(o, r))), ...rows.map((r) => ({ ...r, id: ++id, created_at: new Date().toISOString() }))]);
+}
+
+/** Deletes the rows where `where` matches and `column` is one of `ids`. */
+export async function deleteRows(table: Table, where: Record<string, string | number>, column: string, ids: number[]): Promise<void> {
+  if (!ids.length) return;
+  if (isSupabaseConfigured()) {
+    const { error } = await supabaseAdmin().from(table).delete().match(where).in(column, ids);
+    return wrap(error, table);
+  }
+  writeJSON(fileOf(table), readJSON<Row[]>(fileOf(table), []).filter((r) => !(ids.includes(Number(r[column])) && Object.entries(where).every(([k, v]) => r[k] === v))));
 }
 
 /* ── Typed helpers ───────────────────────────────────────────────────────── */
@@ -176,8 +203,17 @@ function billRow(body: Partial<Invoice & Quotation>) {
   return row;
 }
 
+function installmentPlan(v: unknown, total: number) {
+  const plan = (Array.isArray(v) ? v : []).map((p) => ({ date: text(p?.date), amount: Math.round(num(p?.amount) * 100) / 100 })).filter((p) => p.date || p.amount);
+  if (!plan.length) return plan;
+  if (plan.length > 24 || plan.some((p) => !isDate(p.date) || p.amount <= 0)) throw new StoreError('Every instalment needs a date and an amount', 400);
+  const sum = Math.round(plan.reduce((s, p) => s + p.amount, 0) * 100) / 100;
+  if (sum !== total) throw new StoreError(`The instalments add up to ${inr(sum)}, but the total is ${inr(total)}`, 400);
+  return plan.sort((a, b) => a.date.localeCompare(b.date));
+}
+
 /** Builds the stored invoice: totals and status come from items + payments, never from the browser. */
-export function invoiceRow(body: Partial<Invoice> & { receipt_seq?: number }, number: string, previous: InvoicePayment[] = []) {
+export function invoiceRow(body: Partial<Invoice> & { receipt_seq?: number }, number: string, previous: InvoicePayment[] = [], clearPlan = false) {
   const bill = billRow(body);
   const cleaned = (body.payments ?? [])
     .map((p) => ({ date: text(p.date) || todayISO(), amount: num(p.amount), mode: text(p.mode) || 'Cash', reference: text(p.reference), receipt: text(p.receipt), ...(text(p.by) ? { by: text(p.by) } : {}) }))
@@ -193,8 +229,11 @@ export function invoiceRow(body: Partial<Invoice> & { receipt_seq?: number }, nu
   });
   const t = invoiceTotals({ ...bill, payments, status: text(body.status) });
   if (t.balance < 0) throw new StoreError(`Payments (${inr(t.paid)}) are more than the invoice total (${inr(t.total)})`, 400);
+  const plan = installmentPlan(body.installments, t.total);
   return {
-    ...bill, payments, due_date: text(body.due_date), receipt_seq: next,
+    ...bill, payments, due_date: plan.at(-1)?.date ?? text(body.due_date), receipt_seq: next,
+    // Left out when there is nothing to store, so databases without the column keep working.
+    ...(plan.length || clearPlan ? { installments: plan } : {}),
     student_id: body.student_id ? Number(body.student_id) : null,
     quotation_id: body.quotation_id ? Number(body.quotation_id) : null,
     total: t.total, paid: t.paid, status: t.status,
@@ -255,13 +294,13 @@ export async function deleteTimeline(leadId: number): Promise<void> {
   writeJSON('crm_activities.json', readJSON<Activity[]>('crm_activities.json', []).filter((a) => a.lead_id !== leadId));
 }
 
-/** First payment on a lead's invoice means they joined: mark the lead converted. */
-export async function leadPaid(leadId: number | null): Promise<void> {
+/** A first payment or an admission means they joined: mark the lead converted. */
+export async function leadPaid(leadId: number | null, why = 'first payment received'): Promise<void> {
   if (!leadId) return;
   const lead = await getRow<{ status: string }>('leads', leadId);
   if (!lead || lead.status === 'converted') return;
   await updateRow('leads', leadId, { status: 'converted' });
-  await logActivity(leadId, 'Status', 'Converted automatically: first payment received');
+  await logActivity(leadId, 'Status', `Converted automatically: ${why}`);
 }
 
 /* ── Settings ────────────────────────────────────────────────────────────── */

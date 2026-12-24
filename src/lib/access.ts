@@ -5,6 +5,8 @@
  */
 export const AREAS = [
   { value: 'leads',      label: 'Leads',               hint: 'Enquiries, follow-ups and call notes' },
+  { value: 'students',   label: 'Offline students',    hint: 'Admissions, student details, batches and messages to parents' },
+  { value: 'classes',    label: 'Student attendance & tests', hint: 'For teachers: attendance and marks only, no phone numbers or fees' },
   { value: 'billing',    label: 'Quotations & invoices', hint: 'Create bills and record fee payments' },
   { value: 'accounts',   label: 'Accounts & salaries', hint: 'Income, expenses, balances and staff salaries' },
   { value: 'attendance', label: 'Staff attendance',    hint: 'Mark daily attendance and see the monthly sheet' },
@@ -15,7 +17,7 @@ export type Area = (typeof AREAS)[number]['value'];
 /** 'admin' = only the owner and full-access members. */
 export type Need = Area | 'admin';
 
-export const CRM_AREAS: Area[] = ['leads', 'billing', 'accounts', 'attendance'];
+export const CRM_AREAS: Area[] = ['leads', 'students', 'classes', 'billing', 'accounts', 'attendance'];
 
 /** `id` is null for the owner, who logs in with the main password. */
 export type Session = { id: number | null; name: string; admin: boolean; areas: Area[] };
@@ -26,6 +28,10 @@ const API_RULES: [prefix: string, needs: Need[]][] = [
   ['/api/admin/leads', ['leads']],
   ['/api/admin/crm/leads', ['leads']],
   ['/api/admin/crm/activities', ['leads']],
+  ['/api/admin/crm/students', ['students']],
+  ['/api/admin/crm/batches', ['students']],
+  ['/api/admin/crm/student-attendance', ['students', 'classes']],
+  ['/api/admin/crm/tests', ['students', 'classes']],
   ['/api/admin/crm/quotations', ['billing']],
   ['/api/admin/crm/invoices', ['billing']],
   ['/api/admin/crm/accounts', ['accounts']],

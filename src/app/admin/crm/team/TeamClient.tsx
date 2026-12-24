@@ -11,7 +11,7 @@ type Draft = Omit<Member, 'id' | 'last_login'> & { id: number | null; password: 
 const blank: Draft = { id: null, name: '', phone: '', designation: '', joined: '', salary: 0, active: true, can_login: false, username: '', is_admin: false, areas: [], password: '' };
 
 /** Common jobs, so the right boxes get ticked in one click. */
-const PRESETS: [string, Area[]][] = [['Counsellor', ['leads', 'billing']], ['Accountant', ['billing', 'accounts']], ['Office manager', ['leads', 'billing', 'accounts', 'attendance']], ['Content writer', ['website']], ['Academics', ['lms']]];
+const PRESETS: [string, Area[]][] = [['Counsellor', ['leads', 'students', 'billing']], ['Teacher', ['classes']], ['Accountant', ['billing', 'accounts']], ['Office manager', ['leads', 'students', 'classes', 'billing', 'accounts', 'attendance']], ['Content writer', ['website']], ['Academics', ['lms']]];
 
 function newPassword() {
   const letters = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';

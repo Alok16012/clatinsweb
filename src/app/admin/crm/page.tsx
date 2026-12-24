@@ -3,7 +3,9 @@ import Link from 'next/link';
 import { requirePage } from '@/lib/auth';
 import { can, CRM_AREAS } from '@/lib/access';
 import { loadCrm } from '@/lib/adminData';
-import { fmtDate, inr, INVOICE_STATUSES, isOverdue, LEAD_SOURCES, LEAD_STATUSES, quoteStatus, statusMeta, todayISO } from '@/lib/crm';
+import { attendanceRate } from '@/lib/students';
+import { listStudentMarks, listStudentNames } from '@/lib/studentStore';
+import { fmtDate, inr, INVOICE_STATUSES, isOverdue, LEAD_SOURCES, LEAD_STATUSES, feeDues, overdueAmount, quoteStatus, statusMeta, todayISO } from '@/lib/crm';
 import { Badge, btnPrimary, btnSecondary, DbNotice, HubLink, PageHeader, Panel, StatCard } from '@/components/admin/AdminUI';
 
 export default async function CrmHub() {
@@ -11,6 +13,10 @@ export default async function CrmHub() {
   const seesLeads = can(who, 'leads'), seesBills = can(who, 'billing');
   // Only what this person may open is loaded at all.
   const { leads, invoices, quotations, warning } = await loadCrm(...(seesLeads ? ['leads' as const] : []), ...(seesBills ? ['invoices' as const, 'quotations' as const] : []));
+
+  const seesClasses = can(who, 'classes') || can(who, 'students');
+  const [students, marks] = seesClasses ? await Promise.all([listStudentNames(), listStudentMarks({ from: todayISO(), to: todayISO() })]).catch(() => [[], []] as [never[], never[]]) : [[], []];
+  const studying = students.filter((s) => s.status === 'active'), present = attendanceRate(marks);
 
   const live = invoices.filter((i) => i.status !== 'cancelled');
   const billed = live.reduce((s, i) => s + i.total, 0);
@@ -20,7 +26,7 @@ export default async function CrmHub() {
   const today = todayISO(), soon = todayISO(3);
   const todo = [
     ...leads.filter((l) => l.follow_up && l.follow_up <= today && !['converted', 'lost'].includes(l.status)).map((l) => ({ key: `l${l.id}`, date: l.follow_up, href: `/admin/leads?lead=${l.id}`, what: 'Follow up', who: l.name, note: l.phone })),
-    ...invoices.filter(isOverdue).map((i) => ({ key: `i${i.id}`, date: i.due_date, href: `/admin/crm/invoices/${i.id}`, what: 'Overdue fee', who: i.bill_name, note: `${i.number} · ${inr(i.total - i.paid)}` })),
+    ...invoices.filter(isOverdue).map((i) => ({ key: `i${i.id}`, date: feeDues(i)[0].date, href: `/admin/crm/invoices/${i.id}`, what: 'Overdue fee', who: i.bill_name, note: `${i.number} · ${inr(overdueAmount(i))}` })),
     ...quotations.filter((q) => quoteStatus(q) === 'sent' && q.valid_until && q.valid_until <= soon).map((q) => ({ key: `q${q.id}`, date: q.valid_until, href: `/admin/crm/quotations/${q.id}`, what: 'Quotation expiring', who: q.bill_name, note: `${q.number} · ${inr(q.total)}` })),
   ].sort((a, b) => a.date.localeCompare(b.date));
   const bySource = new Map<string, { key: string; n: number; won: number }>();
@@ -43,8 +49,15 @@ export default async function CrmHub() {
       />
       <DbNotice message={warning} />
 
+      {seesClasses && <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <StatCard label="Offline students" value={studying.length} href={can(who, 'students') ? '/admin/crm/students' : undefined} />
+        <StatCard label="Joined this month" value={students.filter((s) => s.joined.startsWith(todayISO().slice(0, 7))).length} tone="#0F7A4E" />
+        <StatCard label="Present today" value={present === null ? 'Not marked' : `${present}%`} href="/admin/crm/student-attendance" />
+        <StatCard label="Absent today" value={marks.filter((m) => m.status === 'absent').length} tone="#B42318" href="/admin/crm/student-attendance" />
+      </div>}
+
       {/* Pipeline */}
-      {seesLeads && <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
+      {seesLeads && <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
         {LEAD_STATUSES.map((s) => (
           <Link key={s.value} href={`/admin/leads?status=${s.value}`} className="bg-white rounded-xl p-4 border border-gray-100 hover:shadow-md transition">
             <div className="text-xs font-semibold" style={{ color: s.color }}>{s.label}</div>
@@ -82,6 +95,12 @@ export default async function CrmHub() {
 
       <div className="grid sm:grid-cols-2 gap-4 mb-6">
         {seesLeads && <HubLink href="/admin/leads" icon="📋" title="Leads" desc="Status, notes, follow-ups, convert to student" count={leads.length} />}
+        {can(who, 'students') && <HubLink href="/admin/crm/students" icon="🧑‍🎓" title="Offline students" desc="Admissions, details, papers, books, ID cards" count={studying.length} />}
+        {can(who, 'students') && <HubLink href="/admin/crm/batches" icon="🏫" title="Batches & timetable" desc="Seats, rooms, teachers and weekly classes" />}
+        {seesClasses && <HubLink href="/admin/crm/student-attendance" icon="✅" title="Student attendance" desc={can(who, 'students') ? 'Mark a batch, tell parents of absent students' : 'Mark a batch and see the whole month'} />}
+        {seesClasses && <HubLink href="/admin/crm/tests" icon="📝" title="Tests & results" desc={can(who, 'students') ? 'Enter marks, ranks, send results to parents' : 'Enter marks and see ranks'} />}
+        {can(who, 'students') && <HubLink href="/admin/crm/messages" icon="💬" title="Message parents" desc="Holidays, meetings and other news on WhatsApp" />}
+        {seesBills && <HubLink href="/admin/crm/dues" icon="⏰" title="Fee dues" desc="Overdue and coming instalments, with reminders" />}
         {seesBills && <HubLink href="/admin/crm/invoices" icon="🧾" title="Invoices & Payments" desc="Create invoices, record cash/UPI/cheque payments, print" count={invoices.length} />}
         {seesBills && <HubLink href="/admin/crm/quotations" icon="📄" title="Quotations" desc="Fee proposals you can send and convert to invoices" count={quotations.length} />}
         {can(who, 'accounts') && <HubLink href="/admin/crm/accounts" icon="📒" title="Accounts" desc="Income, expenses, cash and bank balances, reports" />}

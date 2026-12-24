@@ -3,6 +3,8 @@ import { feeNumber } from './seo';
 import { getRow, normalizeLead, settingsOrDefault } from './crmStore';
 import type { BillDraft, CatalogItem } from '@/components/crm/BillFields';
 import { todayISO } from './crm';
+import type { Student } from './students';
+import { listBatches } from './studentStore';
 
 /** What both editors need: institute settings and the live batch list with fees. */
 export async function editorData() {
@@ -20,4 +22,11 @@ export async function newBill(leadId: string | undefined, taxPercent: number, te
     bill_address: l?.city ?? '', bill_state: '', bill_gstin: '', items: [{ description: l?.program ?? '', qty: 1, rate: 0 }],
     discount: 0, tax_percent: taxPercent, notes: '', terms,
   };
+}
+
+/** A new fee invoice for an offline student. */
+export async function studentBill(s: Student, taxPercent: number, terms: string): Promise<BillDraft> {
+  const batch = (await listBatches()).find((b) => b.id === s.batch_id);
+  const blank = await newBill(undefined, taxPercent, terms);
+  return { ...blank, lead_id: s.lead_id, bill_name: s.name, bill_guardian: s.guardian_name, bill_phone: s.guardian_phone || s.phone, bill_email: s.email, bill_address: s.address, items: [{ description: batch ? batch.course || batch.name : 'Course fee', qty: 1, rate: 0 }] };
 }

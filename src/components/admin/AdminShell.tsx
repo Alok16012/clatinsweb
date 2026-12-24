@@ -1,10 +1,10 @@
 'use client';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { can, type Need, type Session } from '@/lib/access';
 
-type NavItem = { href: string; label: string; icon: string; exact?: boolean; external?: boolean; need?: Need };
+type NavItem = { href: string; label: string; icon: string; exact?: boolean; external?: boolean; need?: Need; section?: string };
 
 // LMS pages open through website-admin single sign-on (see /api/admin/lms-sso).
 const lms = (path: string) => `/api/admin/lms-sso?to=${encodeURIComponent(path)}`;
@@ -27,13 +27,19 @@ const groups: NavGroup[] = [
     key: 'crm', need: 'billing', title: 'CRM', hub: '/admin/crm', icon: '💼',
     items: [
       { href: '/admin/leads', label: 'Leads', icon: '📋', need: 'leads' },
-      { href: '/admin/crm/quotations', label: 'Quotations', icon: '📄' },
-      { href: '/admin/crm/invoices', label: 'Invoices & Payments', icon: '🧾' },
-      { href: '/admin/crm/accounts', label: 'Accounts', icon: '📒', need: 'accounts' },
-      { href: '/admin/crm/salaries', label: 'Salaries', icon: '💰', need: 'accounts' },
-      { href: '/admin/crm/attendance', label: 'Staff Attendance', icon: '🗓️', need: 'attendance' },
-      { href: '/admin/crm/team', label: 'Team & Access', icon: '👥', need: 'admin' },
-      { href: '/admin/crm/settings', label: 'Billing Settings', icon: '⚙️', need: 'admin' },
+      { href: '/admin/crm/students', label: 'Students', icon: '🧑‍🎓', need: 'students', section: 'Offline students' },
+      { href: '/admin/crm/batches', label: 'Batches & Timetable', icon: '🏫', need: 'students', section: 'Offline students' },
+      { href: '/admin/crm/student-attendance', label: 'Student Attendance', icon: '✅', need: 'classes', section: 'Offline students' },
+      { href: '/admin/crm/tests', label: 'Tests & Results', icon: '📝', need: 'classes', section: 'Offline students' },
+      { href: '/admin/crm/messages', label: 'Message Parents', icon: '💬', need: 'students', section: 'Offline students' },
+      { href: '/admin/crm/quotations', label: 'Quotations', icon: '📄', section: 'Fees & accounts' },
+      { href: '/admin/crm/invoices', label: 'Invoices & Payments', icon: '🧾', section: 'Fees & accounts' },
+      { href: '/admin/crm/dues', label: 'Fee Dues', icon: '⏰', section: 'Fees & accounts' },
+      { href: '/admin/crm/accounts', label: 'Accounts', icon: '📒', need: 'accounts', section: 'Fees & accounts' },
+      { href: '/admin/crm/salaries', label: 'Salaries', icon: '💰', need: 'accounts', section: 'Fees & accounts' },
+      { href: '/admin/crm/attendance', label: 'Staff Attendance', icon: '🗓️', need: 'attendance', section: 'Office' },
+      { href: '/admin/crm/team', label: 'Team & Access', icon: '👥', need: 'admin', section: 'Office' },
+      { href: '/admin/crm/settings', label: 'Billing Settings', icon: '⚙️', need: 'admin', section: 'Office' },
     ],
   },
   {
@@ -67,7 +73,7 @@ export default function AdminShell({ who, children }: { who: Session | null; chi
 
   const isActive = (href: string, exact?: boolean) => (exact ? pathname === href : pathname === href || pathname.startsWith(href + '/'));
   const activeGroup = groups.find((g) => isActive(g.hub) || g.items.some((i) => isActive(i.href)));
-  const items = activeGroup?.items.filter((i) => can(who, i.need ?? activeGroup.need)) ?? [];
+  const items = activeGroup?.items.filter((i) => can(who, i.need ?? activeGroup.need) || (i.need === 'classes' && can(who, 'students'))) ?? [];
   const isHome = pathname === '/admin';
   const close = () => setSidebarOpen(false);
 
@@ -107,20 +113,23 @@ export default function AdminShell({ who, children }: { who: Session | null; chi
                   </span>
                 </Link>
                 <div className="space-y-0.5">
-                  {items.map((item) =>
-                    item.external ? (
-                      <a key={item.href} href={item.href} target="_blank" rel="noopener noreferrer" className={`${linkCls} ${linkState(false)}`}>
+                  {items.map((item, n) => (
+                    <Fragment key={item.href}>
+                    {item.section && item.section !== items[n - 1]?.section && <div className="px-3 pt-4 pb-1 text-[11px] font-semibold text-[#7A8B94]">{item.section}</div>}
+                    {item.external ? (
+                      <a href={item.href} target="_blank" rel="noopener noreferrer" className={`${linkCls} ${linkState(false)}`}>
                         <span className="text-base">{item.icon}</span>
                         <span className="flex-1">{item.label}</span>
                         <span className="text-xs opacity-50">↗</span>
                       </a>
                     ) : (
-                      <Link key={item.href} href={item.href} onClick={close} className={`${linkCls} ${linkState(isActive(item.href, item.exact))}`}>
+                      <Link href={item.href} onClick={close} className={`${linkCls} ${linkState(isActive(item.href, item.exact))}`}>
                         <span className="text-base">{item.icon}</span>
                         {item.label}
                       </Link>
-                    ),
-                  )}
+                    )}
+                    </Fragment>
+                  ))}
                 </div>
               </>
             ) : (

@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { fmtDate, inr, INVOICE_STATUSES, invoiceTotals, isOverdue, statusMeta, todayISO, type Invoice } from '@/lib/crm';
+import { fmtDate, inr, INVOICE_STATUSES, invoiceTotals, feeDues, isOverdue, statusMeta, todayISO, type Invoice } from '@/lib/crm';
 import { downloadCsv } from '@/lib/csv';
 import { Badge, btnSecondary, inputCls } from '@/components/admin/AdminUI';
 
@@ -68,11 +68,12 @@ export default function InvoicesList({ invoices }: { invoices: Invoice[] }) {
             {shown.map((i) => {
               const bal = i.status === 'cancelled' ? 0 : i.total - i.paid;
               const overdue = isOverdue(i);
+              const next = feeDues(i)[0]?.date;
               return (
                 <tr key={i.id} className="hover:bg-gray-50/60">
                   <td className="px-4 py-3"><Link href={`/admin/crm/invoices/${i.id}`} className="font-semibold text-[#0056D2] hover:underline">{i.number}</Link></td>
                   <td className="px-4 py-3"><div className="font-medium text-gray-900">{i.bill_name}</div><div className="text-xs text-gray-500">{i.bill_phone}</div></td>
-                  <td className="px-4 py-3 text-xs text-gray-600 whitespace-nowrap">{fmtDate(i.date)}{i.due_date && <div style={{ color: overdue ? '#B42318' : undefined }}>Due {fmtDate(i.due_date)}</div>}</td>
+                  <td className="px-4 py-3 text-xs text-gray-600 whitespace-nowrap">{fmtDate(i.date)}{next && <div style={{ color: overdue ? '#B42318' : undefined }}>Due {fmtDate(next)}</div>}</td>
                   <td className="px-4 py-3 text-right font-semibold">{inr(i.total)}</td>
                   <td className="px-4 py-3 text-right text-[#0F7A4E]">{inr(i.paid)}</td>
                   <td className="px-4 py-3 text-right font-semibold" style={{ color: bal > 0 ? '#B42318' : '#6B7280' }}>{inr(Math.max(bal, 0))}</td>

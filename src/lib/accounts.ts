@@ -1,9 +1,8 @@
 import { byName } from './actor';
 import { inr, PAYMENT_MODES, todayISO } from './crm';
-import { deleteRow, getRow, insertRow, listInvoices, listRows, StoreError, updateRow } from './crmStore';
-import { readJSON, writeJSON } from './dataStore';
+import { deleteRow, deleteRows, getRow, insertRow, insertRows, listInvoices, listRows, StoreError, updateRow } from './crmStore';
 import { ACCOUNT_KINDS, ENTRY_KINDS, isDate, isMonth, monthLabel, type Attendance, type AttendanceStatus, type Entry, type MemberRow, type MoneyAccount, ATTENDANCE } from './office';
-import { isSupabaseConfigured, supabaseAdmin } from './supabase';
+import { isSupabaseConfigured } from './supabase';
 
 const text = (v: unknown, max = 200) => String(v ?? '').trim().slice(0, max);
 const money = (v: unknown) => Math.round((Number(v) || 0) * 100) / 100;
@@ -143,18 +142,7 @@ export async function saveAttendance(date: unknown, input: unknown): Promise<Att
     if (!status) throw new StoreError('Unknown attendance status', 400);
     marked.set(id, { member_id: id, date, status, in_time: time(r.in_time), out_time: time(r.out_time), note: text(r.note), by_name: byName() });
   }
-  if (isSupabaseConfigured()) {
-    const table = () => supabaseAdmin().from('staff_attendance');
-    const done = [
-      marked.size ? await table().upsert([...marked.values()], { onConflict: 'member_id,date' }) : null,
-      cleared.size ? await table().delete().eq('date', date).in('member_id', [...cleared]) : null,
-    ].find((r) => r?.error);
-    if (done?.error) throw new StoreError(done.error.message, 500);
-  } else {
-    const rows = readJSON<(Attendance & { id: number })[]>('staff_attendance.json', []);
-    const next = rows.filter((r) => r.date !== date || !(marked.has(r.member_id) || cleared.has(r.member_id)));
-    let id = rows.reduce((m, r) => Math.max(m, r.id), 0);
-    writeJSON('staff_attendance.json', [...next, ...[...marked.values()].map((r) => ({ ...r, id: ++id, created_at: new Date().toISOString() }))]);
-  }
+  await insertRows('staff_attendance', [...marked.values()], ['member_id', 'date']);
+  await deleteRows('staff_attendance', { date }, 'member_id', [...cleared]);
   return listAttendance(date, date);
 }

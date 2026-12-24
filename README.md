@@ -67,3 +67,11 @@ Run `supabase/migrations/create_team_accounts.sql` once in the Supabase SQL edit
 - **Access rules** live in `src/lib/access.ts`. Pages call `requirePage(area)`; every admin API checks `canCallApi`. An API address not listed there is open to admins only, so add new routes to the list.
 - **Accounts** reads fee payments from invoices and adds the entries in `account_entries`. Each payment mode lands in one money account.
 - **Salaries** = monthly salary less absent days, half of half days, and days before joining.
+
+## Offline students
+
+Run `supabase/migrations/create_offline_students.sql` once (after `create_team_accounts.sql`). Online students stay in the LMS; this part of the CRM is only for classroom students.
+
+- **Two areas:** `students` sees all details; `classes` is for teachers and never receives phone numbers, fees or notes.
+- **Fee instalments** are stored on the invoice. `feeDues()` in `src/lib/crm.ts` fills the earliest instalment first; everything about dues uses it.
+- WhatsApp buttons open a ready message; nothing is sent by the server.

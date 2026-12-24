@@ -62,3 +62,8 @@ src/data/db/team_members.json
 src/data/db/staff_attendance.json
 src/data/db/money_accounts.json
 src/data/db/account_entries.json
+src/data/db/student_batches.json
+src/data/db/offline_students.json
+src/data/db/student_attendance.json
+src/data/db/offline_tests.json
+src/data/db/test_marks.json

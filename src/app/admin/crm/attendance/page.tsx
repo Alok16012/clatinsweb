@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { btnPrimary, btnSecondary, DbNotice, PageHeader } from '@/components/admin/AdminUI';
+import MonthSheet from '@/components/crm/MonthSheet';
 import { listAttendance } from '@/lib/accounts';
 import { requirePage } from '@/lib/auth';
 import { todayISO } from '@/lib/crm';
-import { isDate, isMonth, type Attendance, type StaffName } from '@/lib/office';
+import { ATTENDANCE, isDate, isMonth, type Attendance, type StaffName } from '@/lib/office';
 import { listStaffNames } from '@/lib/team';
 import DayForm from './DayForm';
-import MonthSheet from './MonthSheet';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,7 +31,8 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       </div>
       {shown.length === 0 && !warning ? (
         <p className="bg-white rounded-2xl border border-[#E5E9F2] px-5 py-12 text-center text-sm text-gray-500">No staff added yet. {who.admin ? <Link href="/admin/crm/team" className="font-semibold text-[#0056D2]">Add your team →</Link> : 'Ask the admin to add them under Team & access.'}</p>
-      ) : month ? <MonthSheet staff={shown} records={records} month={month} /> : <DayForm key={date} staff={shown} records={records} date={date} />}
+      ) : month ? <MonthSheet people={shown.map((m) => ({ id: m.id, name: m.name, sub: m.designation }))} statuses={ATTENDANCE} month={month} href="/admin/crm/attendance?month=" file="staff-attendance"
+        marks={records.map((r) => ({ id: r.member_id, date: r.date, status: r.status, tip: [r.in_time && `${r.in_time} to ${r.out_time || '?'}`, r.note].filter(Boolean).join(' · ') }))} /> : <DayForm key={date} staff={shown} records={records} date={date} />}
     </div>
   );
 }
