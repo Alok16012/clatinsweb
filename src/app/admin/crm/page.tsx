@@ -1,18 +1,20 @@
 export const dynamic = 'force-dynamic';
 import Link from 'next/link';
 import { requirePage } from '@/lib/auth';
-import { can, CRM_AREAS } from '@/lib/access';
+import { can, CRM_AREAS, leadScope } from '@/lib/access';
 import { loadCrm } from '@/lib/adminData';
+import { canOpenLead } from '@/lib/leadStore';
 import { attendanceRate } from '@/lib/students';
 import { listStudentMarks, listStudentNames } from '@/lib/studentStore';
-import { fmtDate, inr, INVOICE_STATUSES, isOverdue, LEAD_SOURCES, LEAD_STATUSES, feeDues, overdueAmount, quoteStatus, statusMeta, todayISO } from '@/lib/crm';
+import { fmtDate, inr, INVOICE_STATUSES, isOverdue, LEAD_SOURCES, LEAD_STATUSES, feeDues, followUpDue, overdueAmount, quoteStatus, statusMeta, todayISO } from '@/lib/crm';
 import { Badge, btnPrimary, btnSecondary, DbNotice, HubLink, PageHeader, Panel, StatCard } from '@/components/admin/AdminUI';
 
 export default async function CrmHub() {
   const who = await requirePage(...CRM_AREAS);
-  const seesLeads = can(who, 'leads'), seesBills = can(who, 'billing');
+  const scope = leadScope(who), seesLeads = !!scope, seesBills = can(who, 'billing');
   // Only what this person may open is loaded at all.
-  const { leads, invoices, quotations, warning } = await loadCrm(...(seesLeads ? ['leads' as const] : []), ...(seesBills ? ['invoices' as const, 'quotations' as const] : []));
+  const { leads: allLeads, invoices, quotations, warning } = await loadCrm(...(seesLeads ? ['leads' as const] : []), ...(seesBills ? ['invoices' as const, 'quotations' as const] : []));
+  const leads = allLeads.filter((l) => canOpenLead(who, l));
 
   const seesClasses = can(who, 'classes') || can(who, 'students');
   const [students, marks] = seesClasses ? await Promise.all([listStudentNames(), listStudentMarks({ from: todayISO(), to: todayISO() })]).catch(() => [[], []] as [never[], never[]]) : [[], []];
@@ -25,7 +27,7 @@ export default async function CrmHub() {
   const thisMonth = live.flatMap((i) => i.payments).filter((p) => p.date >= monthStart).reduce((s, p) => s + p.amount, 0);
   const today = todayISO(), soon = todayISO(3);
   const todo = [
-    ...leads.filter((l) => l.follow_up && l.follow_up <= today && !['converted', 'lost'].includes(l.status)).map((l) => ({ key: `l${l.id}`, date: l.follow_up, href: `/admin/leads?lead=${l.id}`, what: 'Follow up', who: l.name, note: l.phone })),
+    ...leads.filter((l) => followUpDue(l, today)).map((l) => ({ key: `l${l.id}`, date: l.follow_up, href: `/admin/leads?lead=${l.id}`, what: 'Follow up', who: l.name, note: l.phone })),
     ...invoices.filter(isOverdue).map((i) => ({ key: `i${i.id}`, date: feeDues(i)[0].date, href: `/admin/crm/invoices/${i.id}`, what: 'Overdue fee', who: i.bill_name, note: `${i.number} · ${inr(overdueAmount(i))}` })),
     ...quotations.filter((q) => quoteStatus(q) === 'sent' && q.valid_until && q.valid_until <= soon).map((q) => ({ key: `q${q.id}`, date: q.valid_until, href: `/admin/crm/quotations/${q.id}`, what: 'Quotation expiring', who: q.bill_name, note: `${q.number} · ${inr(q.total)}` })),
   ].sort((a, b) => a.date.localeCompare(b.date));
@@ -44,7 +46,7 @@ export default async function CrmHub() {
     <div className="max-w-6xl">
       <PageHeader
         eyebrow="CRM" title={who.admin ? 'CRM overview' : `Hello, ${who.name}`}
-        subtitle="Enquiries, fees, accounts and your team in one place."
+        subtitle={scope === 'own' && who.areas.length === 1 ? 'Your leads and today’s calls.' : 'Enquiries, fees, accounts and your team in one place.'}
         actions={<>{seesLeads && <Link href="/admin/leads?add=1" className={btnSecondary}>+ Add lead</Link>}{seesBills && <><Link href="/admin/crm/quotations/new" className={btnSecondary}>+ New quotation</Link><Link href="/admin/crm/invoices/new" className={btnPrimary}>+ New invoice</Link></>}</>}
       />
       <DbNotice message={warning} />
@@ -57,9 +59,10 @@ export default async function CrmHub() {
       </div>}
 
       {/* Pipeline */}
-      {seesLeads && <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
+      {seesLeads && <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 mb-6">
+        <Link href="/admin/leads" className="bg-white rounded-xl p-4 border border-gray-100 hover:shadow-md transition"><div className="text-xs font-semibold text-[#07133B]">{scope === 'own' ? 'All my leads' : 'All leads'}</div><div className="text-2xl font-bold text-gray-900 mt-1">{leads.length}</div></Link>
         {LEAD_STATUSES.map((s) => (
-          <Link key={s.value} href={`/admin/leads?status=${s.value}`} className="bg-white rounded-xl p-4 border border-gray-100 hover:shadow-md transition">
+          <Link key={s.value} title={s.hint} href={`/admin/leads?status=${s.value}`} className="bg-white rounded-xl p-4 border border-gray-100 hover:shadow-md transition">
             <div className="text-xs font-semibold" style={{ color: s.color }}>{s.label}</div>
             <div className="text-2xl font-bold text-gray-900 mt-1">{leads.filter((l) => l.status === s.value).length}</div>
           </Link>
@@ -85,7 +88,7 @@ export default async function CrmHub() {
             ))}</div>
           )}
         </Panel>
-        {seesLeads && <Panel title="Where leads come from">
+        {scope === 'all' && <Panel title="Where leads come from">
           {sources.length === 0 ? <p className="px-5 py-8 text-sm text-gray-500 text-center">No leads yet.</p> : (
             <table className="w-full text-sm"><thead><tr className="text-xs text-gray-500 text-right"><th className="text-left px-5 py-2 font-semibold">Source</th><th className="font-semibold">Leads</th><th className="px-5 font-semibold">Converted</th></tr></thead>
               <tbody className="divide-y divide-gray-50">{sources.map((s) => <tr key={s.key} className="text-right"><td className="text-left px-5 py-2">{LEAD_SOURCES[s.key] ?? s.key}</td><td>{s.n}</td><td className="px-5">{s.won} ({Math.round((s.won / s.n) * 100)}%)</td></tr>)}</tbody></table>
@@ -94,7 +97,9 @@ export default async function CrmHub() {
       </div>}
 
       <div className="grid sm:grid-cols-2 gap-4 mb-6">
-        {seesLeads && <HubLink href="/admin/leads" icon="📋" title="Leads" desc="Status, notes, follow-ups, convert to student" count={leads.length} />}
+        {seesLeads && <HubLink href="/admin/leads" icon="📋" title="Leads" desc={scope === 'own' ? 'Call the leads given to you and note what they said' : 'Stages, calls, follow-ups, sharing with the team'} count={leads.length} />}
+        {scope === 'all' && <HubLink href="/admin/crm/lead-forms" icon="🔗" title="Lead forms" desc="Make a form, share its link or QR code, leads land here" />}
+        {scope === 'all' && <HubLink href="/admin/crm/calling" icon="📞" title="Calling report" desc="Who called how many, what is pending, admissions" />}
         {can(who, 'students') && <HubLink href="/admin/crm/students" icon="🧑‍🎓" title="Offline students" desc="Admissions, details, papers, books, ID cards" count={studying.length} />}
         {can(who, 'students') && <HubLink href="/admin/crm/batches" icon="🏫" title="Batches & timetable" desc="Seats, rooms, teachers and weekly classes" />}
         {seesClasses && <HubLink href="/admin/crm/student-attendance" icon="✅" title="Student attendance" desc={can(who, 'students') ? 'Mark a batch, tell parents of absent students' : 'Mark a batch and see the whole month'} />}
@@ -106,7 +111,7 @@ export default async function CrmHub() {
         {can(who, 'accounts') && <HubLink href="/admin/crm/accounts" icon="📒" title="Accounts" desc="Income, expenses, cash and bank balances, reports" />}
         {can(who, 'accounts') && <HubLink href="/admin/crm/salaries" icon="💰" title="Salaries" desc="Monthly salary from attendance, mark as paid" />}
         {can(who, 'attendance') && <HubLink href="/admin/crm/attendance" icon="🗓️" title="Staff attendance" desc="Mark today, see and print the monthly sheet" />}
-        {who.admin && <HubLink href="/admin/crm/team" icon="👥" title="Team & access" desc="Add people, give them a login, choose what they can open" />}
+        {who.admin && <HubLink href="/admin/crm/team" icon="👥" title="Team & access" desc="Add people, set their email and password, choose what they can open" />}
         {who.admin && <HubLink href="/admin/crm/settings" icon="⚙️" title="Billing settings" desc="Institute details, GST, bank, UPI and terms" />}
       </div>
 

@@ -1,26 +1,33 @@
+import { leadScope } from '@/lib/access';
 import { adminHandler, str } from '@/lib/apiHelpers';
-import { deleteRow, deleteTimeline, getRow, listInvoices, logActivity, normalizeLead, StoreError, updateRow } from '@/lib/crmStore';
+import { deleteRow, deleteTimeline, listInvoices, logActivity, normalizeLead, StoreError, updateRow } from '@/lib/crmStore';
 import { LEAD_STATUSES, statusMeta, fmtDate } from '@/lib/crm';
+import { leadFor, mergeDetails, needAllLeads, stageAfterCall } from '@/lib/leadStore';
 
 const EDITABLE = ['name', 'phone', 'email', 'program', 'exam', 'message', 'source', 'status', 'notes', 'follow_up', 'city', 'assigned_to'] as const;
 type Ctx = { params: Promise<{ id: string }> };
 
+/** `call` logs a call and moves a fresh lead to the matching stage. */
 export async function PATCH(req: Request, { params }: Ctx) {
-  return adminHandler(req, async () => {
-    const id = Number((await params).id);
-    const raw = await getRow<Record<string, unknown>>('leads', id);
-    if (!raw) throw new StoreError('Lead not found', 404);
-    const before = normalizeLead(raw);
+  return adminHandler(req, async (who) => {
+    const before = await leadFor(who, (await params).id), id = before.id;
     const b = await req.json();
+    const call = str(b.call);
+    if (call) b.status = stageAfterCall(call, before.status);
     const patch: Record<string, unknown> = {};
     // Only real changes, so older databases without the newest columns keep working.
     for (const k of EDITABLE) if (k in b && str(b[k]) !== before[k]) patch[k] = str(b[k]);
+    if ('details' in b) {
+      const details = mergeDetails(before.details, b.details), sorted = (d: object) => JSON.stringify(Object.entries(d).sort());
+      if (sorted(details) !== sorted(before.details)) patch.details = details;
+    }
     if ('name' in patch && !patch.name) throw new StoreError('Name is required', 400);
     if ('phone' in patch && !patch.phone) throw new StoreError('Phone is required', 400);
     if ('status' in patch && !LEAD_STATUSES.some((s) => s.value === patch.status)) throw new StoreError('Unknown status', 400);
-    if (!Object.keys(patch).length) return { lead: before };
+    if ('assigned_to' in patch && leadScope(who) !== 'all') throw new StoreError('Only a counsellor or admin can give a lead to someone else', 403);
 
-    const lead = normalizeLead(await updateRow<Record<string, unknown>>('leads', id, patch));
+    const lead = Object.keys(patch).length ? normalizeLead(await updateRow<Record<string, unknown>>('leads', id, patch)) : before;
+    if (call) await logActivity(id, 'Call', call);
     if ('status' in patch) await logActivity(id, 'Status', `${statusMeta(LEAD_STATUSES, before.status).label} → ${statusMeta(LEAD_STATUSES, lead.status).label}`);
     if ('follow_up' in patch) await logActivity(id, 'Follow-up', lead.follow_up ? `Next follow-up on ${fmtDate(lead.follow_up)}` : 'Follow-up cleared');
     if ('assigned_to' in patch) await logActivity(id, 'Status', lead.assigned_to ? `Assigned to ${lead.assigned_to}` : 'Unassigned');
@@ -29,8 +36,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
 }
 
 export async function DELETE(req: Request, { params }: Ctx) {
-  return adminHandler(req, async () => {
-    const id = Number((await params).id);
+  return adminHandler(req, async (who) => {
+    needAllLeads(who);
+    const { id } = await leadFor(who, (await params).id);
     const billed = (await listInvoices().catch(() => [])).some((i) => i.lead_id === id);
     if (billed) throw new StoreError('This lead has invoices. Mark it Lost instead of deleting.', 409);
     await deleteRow('leads', id);

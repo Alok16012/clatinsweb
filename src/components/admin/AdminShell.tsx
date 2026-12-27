@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { can, type Need, type Session } from '@/lib/access';
 
-type NavItem = { href: string; label: string; icon: string; exact?: boolean; external?: boolean; need?: Need; section?: string };
+type NavItem = { href: string; label: string; icon: string; exact?: boolean; external?: boolean; need?: Need; also?: Need; section?: string };
 
 // LMS pages open through website-admin single sign-on (see /api/admin/lms-sso).
 const lms = (path: string) => `/api/admin/lms-sso?to=${encodeURIComponent(path)}`;
@@ -26,11 +26,13 @@ const groups: NavGroup[] = [
   {
     key: 'crm', need: 'billing', title: 'CRM', hub: '/admin/crm', icon: '💼',
     items: [
-      { href: '/admin/leads', label: 'Leads', icon: '📋', need: 'leads' },
+      { href: '/admin/leads', label: 'Leads', icon: '📋', need: 'leads', also: 'my_leads', section: 'Enquiries' },
+      { href: '/admin/crm/lead-forms', label: 'Lead Forms', icon: '🔗', need: 'leads', section: 'Enquiries' },
+      { href: '/admin/crm/calling', label: 'Calling Report', icon: '📞', need: 'leads', section: 'Enquiries' },
       { href: '/admin/crm/students', label: 'Students', icon: '🧑‍🎓', need: 'students', section: 'Offline students' },
       { href: '/admin/crm/batches', label: 'Batches & Timetable', icon: '🏫', need: 'students', section: 'Offline students' },
-      { href: '/admin/crm/student-attendance', label: 'Student Attendance', icon: '✅', need: 'classes', section: 'Offline students' },
-      { href: '/admin/crm/tests', label: 'Tests & Results', icon: '📝', need: 'classes', section: 'Offline students' },
+      { href: '/admin/crm/student-attendance', label: 'Student Attendance', icon: '✅', need: 'classes', also: 'students', section: 'Offline students' },
+      { href: '/admin/crm/tests', label: 'Tests & Results', icon: '📝', need: 'classes', also: 'students', section: 'Offline students' },
       { href: '/admin/crm/messages', label: 'Message Parents', icon: '💬', need: 'students', section: 'Offline students' },
       { href: '/admin/crm/quotations', label: 'Quotations', icon: '📄', section: 'Fees & accounts' },
       { href: '/admin/crm/invoices', label: 'Invoices & Payments', icon: '🧾', section: 'Fees & accounts' },
@@ -73,7 +75,7 @@ export default function AdminShell({ who, children }: { who: Session | null; chi
 
   const isActive = (href: string, exact?: boolean) => (exact ? pathname === href : pathname === href || pathname.startsWith(href + '/'));
   const activeGroup = groups.find((g) => isActive(g.hub) || g.items.some((i) => isActive(i.href)));
-  const items = activeGroup?.items.filter((i) => can(who, i.need ?? activeGroup.need) || (i.need === 'classes' && can(who, 'students'))) ?? [];
+  const items = activeGroup?.items.filter((i) => can(who, i.need ?? activeGroup.need) || (!!i.also && can(who, i.also))) ?? [];
   const isHome = pathname === '/admin';
   const close = () => setSidebarOpen(false);
 

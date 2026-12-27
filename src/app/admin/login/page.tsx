@@ -67,13 +67,13 @@ export default function AdminLogin() {
           <div className="text-center mb-8">
             <img src="/logo.png" alt="CLATians" className="h-12 mx-auto mb-4 object-contain" />
             <h1 className="text-2xl font-bold" style={{ color: '#1043E9' }}>{team ? 'Team Login' : 'Admin Panel'}</h1>
-            <p className="text-gray-500 text-sm mt-1">{team ? 'Use the login ID and password your admin gave you' : 'Enter your password to continue'}</p>
+            <p className="text-gray-500 text-sm mt-1">{team ? 'Use the email and password your admin gave you' : 'Enter your password to continue'}</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {team && (
               <label className="block">
-                <span className="block text-sm font-semibold text-gray-700 mb-1.5">Login ID</span>
+                <span className="block text-sm font-semibold text-gray-700 mb-1.5">Email or login ID</span>
                 <input value={username} onChange={(e) => setUsername(e.target.value)} required autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
                   className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:border-transparent" style={{ '--tw-ring-color': '#0056D2' } as React.CSSProperties} />
               </label>
@@ -116,7 +116,7 @@ export default function AdminLogin() {
           </form>
 
           <button type="button" onClick={() => switchTo(!team)} className="block mx-auto mt-5 text-sm font-semibold text-[#0056D2] hover:underline">
-            {team ? 'Log in as main admin' : 'Team member? Log in with your ID'}
+            {team ? 'Log in as main admin' : 'Team member? Log in with your email'}
           </button>
           <p className="text-center text-xs text-gray-400 mt-6">
             CLATians Admin — Secure Access Only

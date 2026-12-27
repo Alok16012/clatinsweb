@@ -12,7 +12,7 @@ export default async function TeamPage() {
   try { members = await listMembers(); } catch (e) { warning = (e as Error).message; }
   return (
     <div className="max-w-7xl">
-      <PageHeader eyebrow="CRM" title="Team & access" subtitle="Add your staff, give them a login, and choose what each person can open." />
+      <PageHeader eyebrow="CRM" title="Team & access" subtitle="Add your staff, set their email and password, and choose the role that decides what they can open." />
       <DbNotice message={warning} />
       <TeamClient initial={members} myId={who.id} />
     </div>

@@ -10,7 +10,7 @@ import { billTotals, DEFAULT_SETTINGS, invoiceTotals, inr, QUOTE_STATUSES, today
  * Production: Supabase tables (see supabase/migrations/create_crm_lms.sql).
  * Local dev without Supabase env: JSON files in src/data/db.
  */
-type Table = 'leads' | 'invoices' | 'quotations' | 'crm_activities' | OfficeTable | StudentTable;
+type Table = 'leads' | 'invoices' | 'quotations' | 'crm_activities' | 'lead_forms' | OfficeTable | StudentTable;
 type OfficeTable = 'team_members' | 'staff_attendance' | 'money_accounts' | 'account_entries';
 type StudentTable = 'student_batches' | 'offline_students' | 'student_attendance' | 'offline_tests' | 'test_marks';
 const OFFICE_TABLES: string[] = ['team_members', 'staff_attendance', 'money_accounts', 'account_entries'] satisfies OfficeTable[];
@@ -23,7 +23,7 @@ export class StoreError extends Error {
 }
 
 const missingHint = (table: Table | 'crm_settings', detail = '') =>
-  `Database table/column missing — run supabase/migrations/${STUDENT_TABLES.includes(table) || detail.includes('installments') ? 'create_offline_students.sql' : OFFICE_TABLES.includes(table) ? 'create_team_accounts.sql' : 'create_crm_lms.sql'} in the Supabase SQL editor (Admin → Setup shows it).`;
+  `Database table/column missing — run supabase/migrations/${table === 'lead_forms' || /takes_leads|\bdetails\b/.test(detail) ? 'create_lead_forms.sql' : STUDENT_TABLES.includes(table) || detail.includes('installments') ? 'create_offline_students.sql' : OFFICE_TABLES.includes(table) ? 'create_team_accounts.sql' : 'create_crm_lms.sql'} in the Supabase SQL editor (Admin → Setup shows it).`;
 
 function wrap(error: { code?: string; message?: string } | null, table: Table | 'crm_settings') {
   if (!error) return;
@@ -116,6 +116,19 @@ export async function insertRows(table: Table, rows: Record<string, unknown>[], 
   writeJSON(fileOf(table), [...old.filter((o) => !rows.some((r) => same(o, r))), ...rows.map((r) => ({ ...r, id: ++id, created_at: new Date().toISOString() }))]);
 }
 
+/** The same change on every row whose `column` is one of `values`. */
+export async function updateRows(table: Table, column: string, values: (string | number)[], patch: Record<string, unknown>): Promise<void> {
+  if (isSupabaseConfigured()) {
+    // In parts, because the list travels in the address of the request.
+    for (let i = 0; i < values.length; i += 200) {
+      const { error } = await supabaseAdmin().from(table).update(patch).in(column, values.slice(i, i + 200));
+      wrap(error, table);
+    }
+    return;
+  }
+  writeJSON(fileOf(table), readJSON<Row[]>(fileOf(table), []).map((r) => (values.includes(r[column] as string | number) ? { ...r, ...patch } : r)));
+}
+
 /** Deletes the rows where `where` matches and `column` is one of `ids`. */
 export async function deleteRows(table: Table, where: Record<string, string | number>, column: string, ids: number[]): Promise<void> {
   if (!ids.length) return;
@@ -144,11 +157,22 @@ export function normalizeLead(r: Record<string, unknown>): CrmLead {
     follow_up: String(r.follow_up ?? ''),
     city: String(r.city ?? ''),
     assigned_to: String(r.assigned_to ?? ''),
+    details: (r.details && typeof r.details === 'object' ? r.details : {}) as CrmLead['details'],
   };
 }
 
 export async function listLeads(): Promise<CrmLead[]> {
   return (await listRows<Record<string, unknown>>('leads')).map(normalizeLead);
+}
+
+/** Leads with this 10-digit number, however it was typed, newest first. */
+export async function leadsByPhone(digits: string): Promise<CrmLead[]> {
+  if (!/^\d{10}$/.test(digits)) return [];
+  const same = (l: CrmLead) => l.phone.replace(/\D/g, '').slice(-10) === digits;
+  if (!isSupabaseConfigured()) return (await listLeads()).filter(same);
+  const { data, error } = await supabaseAdmin().from('leads').select('*').like('phone', `%${digits.split('').join('%')}`).order('created_at', { ascending: false }).limit(50);
+  wrap(error, 'leads');
+  return (data ?? []).map(normalizeLead).filter(same);
 }
 
 export async function listInvoices(): Promise<Invoice[]> {

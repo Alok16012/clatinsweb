@@ -2,14 +2,43 @@
  * Shared CRM / LMS types and pure helpers (safe for client and server).
  */
 
+/** The road from enquiry to admission. `converted` keeps its old name in the database. */
 export const LEAD_STATUSES = [
-  { value: 'new',        label: 'New',        color: '#0056D2', bg: '#E7EEFF' },
-  { value: 'contacted',  label: 'Contacted',  color: '#A1450F', bg: '#FDF0DC' },
-  { value: 'interested', label: 'Interested', color: '#7C3AED', bg: '#EDE9FE' },
-  { value: 'demo',       label: 'Demo class', color: '#0E7490', bg: '#CFFAFE' },
-  { value: 'converted',  label: 'Converted',  color: '#0F7A4E', bg: '#CAF4DE' },
-  { value: 'lost',       label: 'Lost',       color: '#6B7280', bg: '#F3F4F6' },
+  { value: 'new',            label: 'New',              color: '#0056D2', bg: '#E7EEFF', hint: 'Nobody has called yet' },
+  { value: 'no_answer',      label: 'Not answering',    color: '#9A3412', bg: '#FFEDD5', hint: 'Called, but not picked up or switched off' },
+  { value: 'contacted',      label: 'Contacted',        color: '#A1450F', bg: '#FDF0DC', hint: 'Talked once, not decided' },
+  { value: 'interested',     label: 'Interested',       color: '#7C3AED', bg: '#EDE9FE', hint: 'Wants to know about batches and fees' },
+  { value: 'visit',          label: 'Visit booked',     color: '#4338CA', bg: '#E0E7FF', hint: 'Will come to the centre for counselling' },
+  { value: 'counselled',     label: 'Counselling done', color: '#0369A1', bg: '#E0F2FE', hint: 'Met the counsellor, fees explained' },
+  { value: 'demo',           label: 'Demo class',       color: '#0E7490', bg: '#CFFAFE', hint: 'Demo class booked or attended' },
+  { value: 'fee_pending',    label: 'Fee awaited',      color: '#854D0E', bg: '#FEF9C3', hint: 'Said yes, first fee not paid yet' },
+  { value: 'converted',      label: 'Admission done',   color: '#0F7A4E', bg: '#CAF4DE', hint: 'Joined' },
+  { value: 'next_session',   label: 'Next session',     color: '#6D28D9', bg: '#F3E8FF', hint: 'Will join later, such as a class 10 or 11 student' },
+  { value: 'not_interested', label: 'Not interested',   color: '#B42318', bg: '#FEE4E2', hint: 'Said no' },
+  { value: 'lost',           label: 'Lost',             color: '#6B7280', bg: '#F3F4F6', hint: 'Joined somewhere else or stopped replying' },
+  { value: 'invalid',        label: 'Wrong number',     color: '#6B7280', bg: '#F3F4F6', hint: 'Number is wrong or fake' },
 ] as const;
+/** Finished either way: no more follow-ups. */
+export const isClosedLead = (status: string) => ['converted', 'not_interested', 'lost', 'invalid'].includes(status);
+export const followUpDue = (l: Pick<CrmLead, 'follow_up' | 'status'>, today = todayISO()) => !!l.follow_up && l.follow_up <= today && !isClosedLead(l.status);
+
+/** One tap after a call. `stage` is where the lead goes, if it is still in one of `from`. */
+export const CALL_RESULTS = [
+  { value: 'Talked',          stage: 'contacted', from: ['new', 'no_answer'] },
+  { value: 'Not answering',   stage: 'no_answer', from: ['new'] },
+  { value: 'Switched off',    stage: 'no_answer', from: ['new'] },
+  { value: 'Not reachable',   stage: 'no_answer', from: ['new'] },
+  { value: 'Busy, call later', stage: 'no_answer', from: ['new'] },
+  { value: 'Wrong number',    stage: 'invalid',   from: ['new', 'no_answer'] },
+] as const;
+export const LEAD_CLASSES = ['Class 9', 'Class 10', 'Class 11', 'Class 12', '12th passed (dropper)', 'Graduate'] as const;
+export const LEAD_MODES = ['Classroom (offline)', 'Online', 'Not decided'] as const;
+export const LOST_REASONS = ['Fee is too high', 'Joined another institute', 'Too far from home', 'Timing does not suit', 'Chose another career', 'Parents did not agree', 'Stopped replying', 'Other'] as const;
+/** Coaching details of a lead. `answers` are the extra questions of a lead form. */
+export type LeadDetails = {
+  guardian_name?: string; guardian_phone?: string; class?: string; school?: string; mode?: string; lost_reason?: string;
+  form_id?: number; form?: string; answers?: Record<string, string>;
+};
 export type LeadStatus = (typeof LEAD_STATUSES)[number]['value'];
 
 export const INVOICE_STATUSES = [
@@ -36,6 +65,7 @@ export type CrmLead = {
   follow_up: string;
   city: string;
   assigned_to: string;
+  details: LeadDetails;
 };
 
 export const QUOTE_STATUSES = [
@@ -50,6 +80,7 @@ export const QUOTE_STATUSES = [
 export const LEAD_SOURCES: Record<string, string> = {
   contact: 'Contact form', admission: 'Admission form', 'clat-navigator': 'CLAT Navigator',
   'walk-in': 'Walk-in', phone: 'Phone call', referral: 'Referral', whatsapp: 'WhatsApp', social: 'Social media',
+  form: 'Lead form', 'meta-ads': 'Facebook / Instagram ad', 'google-ads': 'Google ad', 'school-visit': 'School visit / seminar', banner: 'Banner / newspaper', justdial: 'JustDial / Sulekha', list: 'Old list / Excel',
 };
 
 /** One entry in a lead's timeline. */

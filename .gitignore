@@ -67,3 +67,4 @@ src/data/db/offline_students.json
 src/data/db/student_attendance.json
 src/data/db/offline_tests.json
 src/data/db/test_marks.json
+src/data/db/lead_forms.json
