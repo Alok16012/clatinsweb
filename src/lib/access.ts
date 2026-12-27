@@ -4,38 +4,49 @@
  * Everyone else only gets the areas ticked for them in CRM → Team & Access.
  */
 export const AREAS = [
-  { value: 'my_leads',   label: 'Only their own leads', hint: 'For telecallers: calls and follows up the leads given to them. Cannot see others’ leads, delete or export' },
-  { value: 'leads',      label: 'All leads',           hint: 'Every enquiry, giving leads to people, lead forms and the calling report' },
-  { value: 'students',   label: 'Offline students',    hint: 'Admissions, student details, batches and messages to parents' },
-  { value: 'classes',    label: 'Student attendance & tests', hint: 'For teachers: attendance and marks only, no phone numbers or fees' },
-  { value: 'billing',    label: 'Quotations & invoices', hint: 'Create bills and record fee payments' },
-  { value: 'accounts',   label: 'Accounts & salaries', hint: 'Income, expenses, balances and staff salaries' },
-  { value: 'attendance', label: 'Staff attendance',    hint: 'Mark daily attendance and see the monthly sheet' },
-  { value: 'website',    label: 'Website Management',  hint: 'Website pages, blogs, exams and photos' },
-  { value: 'lms',        label: 'LMS',                 hint: 'Courses, batches, faculty and the full LMS admin' },
+  { value: 'my_leads',     group: 'Leads', label: 'Only their own leads', hint: 'For telecallers: calls and follows up the leads given to them. Cannot see others’ leads, delete or export' },
+  { value: 'leads',        group: 'Leads', label: 'All leads',            hint: 'Every enquiry, giving leads to people, lead forms' },
+  { value: 'students',     group: 'Students', label: 'Offline students',  hint: 'Checking new admissions, student details, batches and messages to parents' },
+  { value: 'classes',      group: 'Students', label: 'Student attendance & tests', hint: 'For teachers: attendance and marks only, no phone numbers or fees' },
+  { value: 'billing',      group: 'Fees & office', label: 'Quotations & invoices', hint: 'Create bills and record fee payments' },
+  { value: 'accounts',     group: 'Fees & office', label: 'Accounts & salaries',   hint: 'Income, expenses, balances and staff salaries' },
+  { value: 'attendance',   group: 'Fees & office', label: 'Staff attendance',      hint: 'Mark daily attendance and see the monthly sheet' },
+  { value: 'rep_fees',     group: 'Reports', label: 'Fee report',            hint: 'Fees collected, billed, pending and overdue totals' },
+  { value: 'rep_money',    group: 'Reports', label: 'Income & expense report', hint: 'Profit, expenses by category and account balances' },
+  { value: 'rep_leads',    group: 'Reports', label: 'Leads & calling report', hint: 'Sources, stages, conversions and each telecaller’s calls' },
+  { value: 'rep_students', group: 'Reports', label: 'Students report',       hint: 'Admissions, batch strength, attendance and test averages' },
+  { value: 'rep_staff',    group: 'Reports', label: 'Staff report',          hint: 'Staff attendance and work done, without salaries' },
+  { value: 'website',      group: 'Website & LMS', label: 'Website Management', hint: 'Website pages, blogs, exams and photos' },
+  { value: 'lms',          group: 'Website & LMS', label: 'LMS',             hint: 'Courses, batches, faculty and the full LMS admin' },
 ] as const;
+export const AREA_GROUPS = [...new Set(AREAS.map((a) => a.group))];
+export const REPORT_AREAS = ['rep_fees', 'rep_money', 'rep_leads', 'rep_students', 'rep_staff'] as const satisfies Area[];
 export type Role = { name: string; about: string; areas: Area[] };
+/** A role the admin made. People who have it follow its access when it changes. */
+export type CustomRole = Role & { id: number };
 /** Ready-made access for common jobs in a coaching institute. */
 export const ROLES: Role[] = [
   { name: 'Telecaller',     about: 'Calls the leads given to them', areas: ['my_leads'] },
-  { name: 'Counsellor',     about: 'Handles all leads, admissions and fees', areas: ['leads', 'students', 'billing'] },
+  { name: 'Counsellor',     about: 'Handles all leads, admissions and fees', areas: ['leads', 'students', 'billing', 'rep_leads'] },
   { name: 'Front desk',     about: 'Walk-ins, admissions, fees and attendance', areas: ['leads', 'students', 'classes', 'billing', 'attendance'] },
   { name: 'Teacher',        about: 'Student attendance and marks only', areas: ['classes'] },
-  { name: 'Accountant',     about: 'Fees, expenses and salaries', areas: ['billing', 'accounts'] },
-  { name: 'Centre manager', about: 'The whole CRM, but not logins or settings', areas: ['leads', 'students', 'classes', 'billing', 'accounts', 'attendance'] },
+  { name: 'Accountant',     about: 'Fees, expenses, salaries and money reports', areas: ['billing', 'accounts', 'rep_fees', 'rep_money'] },
+  { name: 'Centre manager', about: 'The whole CRM and every report, but not logins or settings', areas: ['leads', 'students', 'classes', 'billing', 'accounts', 'attendance', ...REPORT_AREAS] },
+  { name: 'Director',       about: 'Sees every report, changes nothing', areas: [...REPORT_AREAS] },
   { name: 'Content writer', about: 'Website pages and blogs', areas: ['website'] },
-  { name: 'Academic head',  about: 'LMS, students and tests', areas: ['students', 'classes', 'lms'] },
+  { name: 'Academic head',  about: 'LMS, students, tests and their report', areas: ['students', 'classes', 'rep_students', 'lms'] },
 ];
-/** The job whose access is exactly this, or 'Custom'. Worked out each time, so the name never hides a changed tick. */
-export function roleOf(m: { is_admin: boolean; areas: readonly Area[] }): string {
+/** The name of someone's access: their own role, a ready-made one with exactly these ticks, or 'Custom'. */
+export function roleOf(m: { is_admin: boolean; areas: readonly Area[]; role_id?: number | null }, custom: CustomRole[] = []): string {
   if (m.is_admin) return 'Admin';
-  return ROLES.find((r) => r.areas.length === m.areas.length && r.areas.every((a) => m.areas.includes(a)))?.name ?? 'Custom';
+  const own = custom.find((r) => r.id === m.role_id);
+  return own?.name ?? ROLES.find((r) => r.areas.length === m.areas.length && r.areas.every((a) => m.areas.includes(a)))?.name ?? 'Custom';
 }
 export type Area = (typeof AREAS)[number]['value'];
 /** 'admin' = only the owner and full-access members. */
 export type Need = Area | 'admin';
 
-export const CRM_AREAS: Area[] = ['my_leads', 'leads', 'students', 'classes', 'billing', 'accounts', 'attendance'];
+export const CRM_AREAS: Area[] = ['my_leads', 'leads', 'students', 'classes', 'billing', 'accounts', 'attendance', ...REPORT_AREAS];
 
 /** `id` is null for the owner, who logs in with the main password. */
 export type Session = { id: number | null; name: string; admin: boolean; areas: Area[] };

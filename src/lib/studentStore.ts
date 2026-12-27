@@ -1,6 +1,6 @@
 import { byName } from './actor';
 import { todayISO, type Invoice } from './crm';
-import { deleteRow, deleteRows, getRow, insertRow, insertRows, leadPaid, listInvoices, listRows, logActivity, StoreError, updateRow } from './crmStore';
+import { deleteRow, deleteRows, getRow, insertRow, insertRows, leadPaid, listInvoices, listRows, logActivity, normalizeLead, StoreError, updateRow } from './crmStore';
 import { isDate } from './office';
 import { STUDENT_ATTENDANCE, STUDENT_STATUSES, type Batch, type OfflineTest, type Student, type StudentMark, type StudentName, type TestMark } from './students';
 
@@ -59,7 +59,8 @@ export const listStudentNames = async (): Promise<StudentName[]> =>
   (await listStudents()).map(({ id, roll, name, batch_id, joined, status }) => ({ id, roll, name, batch_id, joined, status }));
 
 function studentRow(b: Record<string, unknown>) {
-  const status = STUDENT_STATUSES.find((s) => s.value === b.status)?.value ?? 'active';
+  // 'pending' is only set and cleared by the verify step below.
+  const status = STUDENT_STATUSES.find((s) => s.value === b.status && s.value !== 'pending')?.value ?? 'active';
   const row = {
     name: text(b.name, 120), phone: text(b.phone, 20), email: text(b.email), dob: day(b.dob, 'Date of birth'), guardian_name: text(b.guardian_name, 120), guardian_phone: text(b.guardian_phone, 20),
     address: text(b.address, 400), school: text(b.school), target: text(b.target, 60), batch_id: Number(b.batch_id) || null, joined: day(b.joined, 'Joining date') || todayISO(),
@@ -75,12 +76,13 @@ function studentRow(b: Record<string, unknown>) {
 }
 
 /** Roll numbers run through the year: S26-001, S26-002 … */
-async function addWithRoll(rows: Record<string, unknown>[]): Promise<void> {
+const addWithRoll = (rows: Record<string, unknown>[]) => withRoll(rows, () => insertRows('offline_students', rows));
+async function withRoll<T>(rows: Record<string, unknown>[], save: () => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     const prefix = `S${todayISO().slice(2, 4)}-`;
     const last = (await listStudents()).reduce((m, s) => (s.roll.startsWith(prefix) ? Math.max(m, Number(s.roll.slice(prefix.length)) || 0) : m), 0);
     rows.forEach((r, i) => { r.roll = prefix + String(last + i + 1).padStart(3, '0'); });
-    try { return await insertRows('offline_students', rows); } catch (e) {
+    try { return await save(); } catch (e) {
       // Someone else took the number in the same moment: count again.
       if (attempt >= 15 || !(e instanceof StoreError) || !/roll/.test(e.message)) throw e;
       await new Promise((r) => setTimeout(r, Math.random() * 60 * (attempt + 1)));
@@ -94,7 +96,7 @@ export async function admitStudent(b: Record<string, unknown>, leadId: number | 
   const row: Record<string, unknown> = { ...studentRow(b), lead_id: leadId };
   await checkBatch(row.batch_id as number | null);
   const all = await listStudents();
-  if (leadId && all.some((s) => s.lead_id === leadId)) throw new StoreError('Admission is already done for this lead', 409);
+  if (leadId && all.some((s) => s.lead_id === leadId)) throw new StoreError('This lead is already in Students', 409);
   if (leadId && !(await getRow('leads', leadId))) throw new StoreError('Lead not found', 404);
   const twin = all.find((s) => s.name.toLowerCase() === String(row.name).toLowerCase() && [s.phone, s.guardian_phone].some((p) => p && [row.phone, row.guardian_phone].includes(p)));
   if (twin && !b.allow_duplicate) throw new StoreError(`${twin.name} is already a student (${twin.roll})`, 409);
@@ -103,17 +105,68 @@ export async function admitStudent(b: Record<string, unknown>, leadId: number | 
   if (leadId) {
     await leadPaid(leadId, 'admission taken').catch((e) => console.error('[crm] lead not marked converted:', e));
     await logActivity(leadId, 'Status', `Admission done: roll no. ${student.roll}`);
-    // Bills already made for the enquiry now belong to the student.
-    const bills = (await listInvoices().catch(() => [] as Invoice[])).filter((i) => i.lead_id === leadId && !i.student_id);
-    await Promise.all(bills.map((i) => updateRow('invoices', i.id, { student_id: student.id })));
+    await linkBills(leadId, student.id);
   }
   return student;
+}
+/** Bills already made for the enquiry now belong to the student. */
+async function linkBills(leadId: number, studentId: number) {
+  const bills = (await listInvoices().catch(() => [] as Invoice[])).filter((i) => i.lead_id === leadId && !i.student_id);
+  await Promise.all(bills.map((i) => updateRow('invoices', i.id, { student_id: studentId })));
+}
+
+/* ── From lead to student ────────────────────────────────────────────────── */
+
+/** A won lead waits in Students until the office checks it. The roll number comes with the approval. */
+export async function studentFromLead(leadId: number): Promise<void> {
+  const raw = await getRow<Record<string, unknown>>('leads', leadId);
+  if (!raw || (await listStudents()).some((s) => s.lead_id === leadId)) return;
+  const l = normalizeLead(raw), d = l.details;
+  const batch = d.batch ? (await listBatches()).find((b) => b.active && b.name === d.batch) : undefined;
+  try {
+    await insertRow('offline_students', {
+      roll: `NEW-${leadId}`, name: l.name, phone: l.phone, email: l.email, guardian_name: d.guardian_name ?? '', guardian_phone: d.guardian_phone ?? '', address: l.city,
+      school: [d.school, d.class].filter(Boolean).join(', '), target: l.exam, batch_id: batch?.id ?? null, joined: todayISO(), status: 'pending', notes: l.program ? `Interested in: ${l.program}` : '', lead_id: leadId,
+    });
+    await logActivity(leadId, 'Status', 'Sent to Students for checking');
+  } catch (e) { if (!(e instanceof StoreError && e.status === 409)) throw e; } // someone else just did
+}
+
+/** The lead is no longer won, so the unchecked student goes away too. */
+export async function dropPending(leadId: number): Promise<void> {
+  const s = (await listStudents()).find((x) => x.lead_id === leadId && x.status === 'pending');
+  if (s) await deleteRow('offline_students', s.id);
+}
+
+/** Office check: approve (gives the roll number), send back to the telecaller, or keep as an online student only. */
+export async function verifyStudent(id: number, b: Record<string, unknown>): Promise<Student | null> {
+  const before = await getStudent(id);
+  if (!before) throw new StoreError('Student not found', 404);
+  if (before.status !== 'pending') throw new StoreError('This student is already checked', 409);
+  if (b.decision === 'approve') {
+    const row: Record<string, unknown> = studentRow({ ...before, ...b, status: 'active' });
+    await checkBatch(row.batch_id as number | null);
+    const student = toStudent(await withRoll([row], () => updateRow<Student>('offline_students', id, row)));
+    if (before.lead_id) { await logActivity(before.lead_id, 'Status', `Admission checked: roll no. ${student.roll}`); await linkBills(before.lead_id, id); }
+    return student;
+  }
+  if (b.decision !== 'back' && b.decision !== 'online') throw new StoreError('Choose what to do with this admission', 400);
+  const reason = text(b.reason, 300);
+  if (b.decision === 'back' && !reason) throw new StoreError('Write why it is going back, so the telecaller knows what to do', 400);
+  if (b.decision === 'back' && (await listInvoices()).some((i) => i.status !== 'cancelled' && i.paid > 0 && (i.student_id === id || (before.lead_id && i.lead_id === before.lead_id)))) {
+    throw new StoreError('A fee is already recorded for this person. Cancel that invoice first.', 409);
+  }
+  await deleteRow('offline_students', id);
+  if (before.lead_id && b.decision === 'back') await updateRow('leads', before.lead_id, { status: 'fee_pending', follow_up: todayISO() });
+  await logActivity(before.lead_id, 'Status', b.decision === 'back' ? `Admission sent back: ${reason}` : 'Admission checked: online student only');
+  return null;
 }
 
 export async function editStudent(id: number, b: Record<string, unknown>): Promise<Student> {
   const before = await getStudent(id);
   if (!before) throw new StoreError('Student not found', 404);
-  const row = studentRow({ ...before, ...b });
+  const row: Record<string, unknown> & { batch_id: number | null } = studentRow({ ...before, ...b });
+  if (before.status === 'pending') Object.assign(row, { status: 'pending', left_on: '' });
   if (row.batch_id !== before.batch_id) await checkBatch(row.batch_id);
   return toStudent(await updateRow<Student>('offline_students', id, row));
 }

@@ -37,6 +37,8 @@ export const LOST_REASONS = ['Fee is too high', 'Joined another institute', 'Too
 /** Coaching details of a lead. `answers` are the extra questions of a lead form. */
 export type LeadDetails = {
   guardian_name?: string; guardian_phone?: string; class?: string; school?: string; mode?: string; lost_reason?: string;
+  /** What was agreed when they said yes. Checked by the office before the admission is final. */
+  batch?: string; fee_agreed?: string; fee_paid?: string; pay_mode?: string; pay_ref?: string;
   form_id?: number; form?: string; answers?: Record<string, string>;
 };
 export type LeadStatus = (typeof LEAD_STATUSES)[number]['value'];
@@ -81,6 +83,7 @@ export const LEAD_SOURCES: Record<string, string> = {
   contact: 'Contact form', admission: 'Admission form', 'clat-navigator': 'CLAT Navigator',
   'walk-in': 'Walk-in', phone: 'Phone call', referral: 'Referral', whatsapp: 'WhatsApp', social: 'Social media',
   form: 'Lead form', 'meta-ads': 'Facebook / Instagram ad', 'google-ads': 'Google ad', 'school-visit': 'School visit / seminar', banner: 'Banner / newspaper', justdial: 'JustDial / Sulekha', list: 'Old list / Excel',
+  app: 'App / LMS enquiry', 'app-signup': 'App sign-up',
 };
 
 /** One entry in a lead's timeline. */

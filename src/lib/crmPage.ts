@@ -28,5 +28,7 @@ export async function newBill(leadId: string | undefined, taxPercent: number, te
 export async function studentBill(s: Student, taxPercent: number, terms: string): Promise<BillDraft> {
   const batch = (await listBatches()).find((b) => b.id === s.batch_id);
   const blank = await newBill(undefined, taxPercent, terms);
-  return { ...blank, lead_id: s.lead_id, bill_name: s.name, bill_guardian: s.guardian_name, bill_phone: s.guardian_phone || s.phone, bill_email: s.email, bill_address: s.address, items: [{ description: batch ? batch.course || batch.name : 'Course fee', qty: 1, rate: 0 }] };
+  const raw = s.lead_id ? await getRow<Record<string, unknown>>('leads', s.lead_id).catch(() => null) : null;
+  const agreed = Number(raw && normalizeLead(raw).details.fee_agreed) || 0;
+  return { ...blank, lead_id: s.lead_id, bill_name: s.name, bill_guardian: s.guardian_name, bill_phone: s.guardian_phone || s.phone, bill_email: s.email, bill_address: s.address, items: [{ description: batch ? batch.course || batch.name : 'Course fee', qty: 1, rate: agreed }] };
 }

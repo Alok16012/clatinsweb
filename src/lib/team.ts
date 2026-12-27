@@ -1,6 +1,6 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { AREAS, type Session } from './access';
+import { AREAS, ROLES, type Area, type CustomRole, type Session } from './access';
 import { deleteRow, getRow, insertRow, listRows, StoreError, updateRow, updateRows } from './crmStore';
 import { isDate, type Attendance, type Entry, type Member, type MemberRow, type StaffName } from './office';
 
@@ -23,7 +23,7 @@ export async function passwordMatches(password: string, stored: string): Promise
 /** What the admin screen may see: everything but the password hash. */
 export const toMember = (r: MemberRow): Member => ({
   id: r.id, name: r.name, phone: r.phone ?? '', designation: r.designation ?? '', joined: r.joined ?? '', salary: Number(r.salary) || 0, active: !!r.active,
-  can_login: !!r.can_login, username: r.username ?? '', is_admin: !!r.is_admin, areas: Array.isArray(r.areas) ? r.areas : [], last_login: r.last_login ?? '', takes_leads: !!r.takes_leads,
+  can_login: !!r.can_login, username: r.username ?? '', is_admin: !!r.is_admin, areas: Array.isArray(r.areas) ? r.areas : [], last_login: r.last_login ?? '', takes_leads: !!r.takes_leads, role_id: r.role_id ? Number(r.role_id) : null,
 });
 const byNameOrder = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 
@@ -72,14 +72,46 @@ export async function changeOwnPassword(who: Session, current: unknown, next: un
 
 const text = (v: unknown, max = 120) => String(v ?? '').trim().slice(0, max);
 
+/** Known areas only, in their usual order. 'All leads' already includes a person's own. */
+function cleanAreas(v: unknown): Area[] {
+  const ticked = AREAS.map((a) => a.value).filter((a) => Array.isArray(v) && v.includes(a));
+  return ticked.filter((a) => a !== 'my_leads' || !ticked.includes('leads'));
+}
+
+export const listRoles = async (): Promise<CustomRole[]> =>
+  (await listRows<CustomRole>('crm_roles')).map((r) => ({ id: Number(r.id), name: r.name, about: r.about ?? '', areas: cleanAreas(r.areas) })).sort(byNameOrder);
+
+/** Everyone who has the role gets its new access at once. */
+export async function saveRole(id: number | null, b: Record<string, unknown>): Promise<CustomRole> {
+  const all = await listRoles();
+  if (id !== null && !all.some((r) => r.id === id)) throw new StoreError('Role not found', 404);
+  const row = { name: text(b.name, 60), about: text(b.about, 160), areas: cleanAreas(b.areas) };
+  if (!row.name) throw new StoreError('Give the role a name', 400);
+  if (!row.areas.length) throw new StoreError('Tick at least one thing this role can open', 400);
+  if ([...ROLES.map((r) => r.name), 'Admin', 'Custom', ...all.filter((r) => r.id !== id).map((r) => r.name)].some((n) => n.toLowerCase() === row.name.toLowerCase())) throw new StoreError('There is already a role with this name', 409);
+  const saved = id === null ? await insertRow<CustomRole>('crm_roles', row) : await updateRow<CustomRole>('crm_roles', id, row);
+  if (id !== null) {
+    const opensLeads = row.areas.includes('leads') || row.areas.includes('my_leads');
+    await updateRows('team_members', 'role_id', [id], { areas: row.areas, ...(opensLeads ? {} : { takes_leads: false }) });
+  }
+  return { id: Number(saved.id), ...row };
+}
+
+export async function deleteRole(id: number): Promise<void> {
+  const people = (await listMembers()).filter((m) => m.role_id === id).map((m) => m.name);
+  if (people.length) throw new StoreError(`${people.join(', ')} ${people.length === 1 ? 'has' : 'have'} this role. Give them another role first.`, 409);
+  await deleteRow('crm_roles', id);
+}
+
 export async function saveMember(who: Session, id: number | null, b: Record<string, unknown>): Promise<Member> {
   const all = await listRows<MemberRow>('team_members');
   const current = id === null ? null : all.find((m) => m.id === id);
   if (current === undefined) throw new StoreError('Team member not found', 404);
 
   const salary = Number(b.salary) || 0;
-  const ticked = AREAS.map((a) => a.value).filter((a) => Array.isArray(b.areas) && b.areas.includes(a));
-  const areas = ticked.filter((a) => a !== 'my_leads' || !ticked.includes('leads'));
+  const role = b.role_id && b.is_admin !== true ? (await listRoles()).find((r) => r.id === Number(b.role_id)) : null;
+  if (role === undefined) throw new StoreError('This role was deleted. Choose another one.', 400);
+  const areas = role?.areas ?? cleanAreas(b.areas);
   const row: Record<string, unknown> = {
     name: text(b.name), phone: text(b.phone, 20), designation: text(b.designation), joined: text(b.joined, 10), salary, active: b.active !== false,
     can_login: b.can_login === true, username: text(b.username, 60).toLowerCase(), is_admin: b.is_admin === true, areas,
@@ -104,6 +136,7 @@ export async function saveMember(who: Session, id: number | null, b: Record<stri
   // Only sent when it matters, so databases without the column keep working.
   const takes = b.takes_leads === true && row.can_login === true && row.active === true && (row.is_admin === true || areas.includes('leads') || areas.includes('my_leads'));
   if (takes || current?.takes_leads) row.takes_leads = takes;
+  if (role || current?.role_id) row.role_id = role?.id ?? null;
   const saved = toMember(current ? await updateRow<MemberRow>('team_members', current.id, row) : await insertRow<MemberRow>('team_members', row));
   if (current && current.name !== saved.name) {
     await updateRows('leads', 'assigned_to', [current.name], { assigned_to: saved.name });

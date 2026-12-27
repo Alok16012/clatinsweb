@@ -72,10 +72,10 @@ export type LmsStats = {
 };
 
 let pool: Pool | null = null;
-function lmsPool(): Pool | null {
+export function lmsPool(): Pool | null {
   const url = process.env.LMS_DATABASE_URL;
   if (!url) return null;
-  if (!pool) pool = new Pool({ connectionString: url, max: 2, idleTimeoutMillis: 10_000, ssl: { rejectUnauthorized: false } });
+  if (!pool) pool = new Pool({ connectionString: url, max: 2, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 5000, query_timeout: 8000, ssl: { rejectUnauthorized: false } });
   return pool;
 }
 

@@ -10,7 +10,7 @@ import { billTotals, DEFAULT_SETTINGS, invoiceTotals, inr, QUOTE_STATUSES, today
  * Production: Supabase tables (see supabase/migrations/create_crm_lms.sql).
  * Local dev without Supabase env: JSON files in src/data/db.
  */
-type Table = 'leads' | 'invoices' | 'quotations' | 'crm_activities' | 'lead_forms' | OfficeTable | StudentTable;
+type Table = 'leads' | 'invoices' | 'quotations' | 'crm_activities' | 'lead_forms' | 'crm_roles' | 'lms_leads' | OfficeTable | StudentTable;
 type OfficeTable = 'team_members' | 'staff_attendance' | 'money_accounts' | 'account_entries';
 type StudentTable = 'student_batches' | 'offline_students' | 'student_attendance' | 'offline_tests' | 'test_marks';
 const OFFICE_TABLES: string[] = ['team_members', 'staff_attendance', 'money_accounts', 'account_entries'] satisfies OfficeTable[];
@@ -23,7 +23,7 @@ export class StoreError extends Error {
 }
 
 const missingHint = (table: Table | 'crm_settings', detail = '') =>
-  `Database table/column missing — run supabase/migrations/${table === 'lead_forms' || /takes_leads|\bdetails\b/.test(detail) ? 'create_lead_forms.sql' : STUDENT_TABLES.includes(table) || detail.includes('installments') ? 'create_offline_students.sql' : OFFICE_TABLES.includes(table) ? 'create_team_accounts.sql' : 'create_crm_lms.sql'} in the Supabase SQL editor (Admin → Setup shows it).`;
+  `Database table/column missing — run supabase/migrations/${table === 'crm_roles' || table === 'lms_leads' || detail.includes('role_id') ? 'create_roles_app_leads.sql' : table === 'lead_forms' || /takes_leads|\bdetails\b/.test(detail) ? 'create_lead_forms.sql' : STUDENT_TABLES.includes(table) || detail.includes('installments') ? 'create_offline_students.sql' : OFFICE_TABLES.includes(table) ? 'create_team_accounts.sql' : 'create_crm_lms.sql'} in the Supabase SQL editor (Admin → Setup shows it).`;
 
 function wrap(error: { code?: string; message?: string } | null, table: Table | 'crm_settings') {
   if (!error) return;
@@ -318,13 +318,14 @@ export async function deleteTimeline(leadId: number): Promise<void> {
   writeJSON('crm_activities.json', readJSON<Activity[]>('crm_activities.json', []).filter((a) => a.lead_id !== leadId));
 }
 
-/** A first payment or an admission means they joined: mark the lead converted. */
-export async function leadPaid(leadId: number | null, why = 'first payment received'): Promise<void> {
-  if (!leadId) return;
+/** A first payment or an admission means they joined: mark the lead converted. True if it was not already. */
+export async function leadPaid(leadId: number | null, why = 'first payment received'): Promise<boolean> {
+  if (!leadId) return false;
   const lead = await getRow<{ status: string }>('leads', leadId);
-  if (!lead || lead.status === 'converted') return;
+  if (!lead || lead.status === 'converted') return false;
   await updateRow('leads', leadId, { status: 'converted' });
   await logActivity(leadId, 'Status', `Converted automatically: ${why}`);
+  return true;
 }
 
 /* ── Settings ────────────────────────────────────────────────────────────── */

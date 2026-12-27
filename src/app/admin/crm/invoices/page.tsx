@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic';
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { can } from '@/lib/access';
 import { requirePage } from '@/lib/auth';
 import { loadCrm } from '@/lib/adminData';
 import { inr } from '@/lib/crm';
@@ -8,7 +9,7 @@ import { btnPrimary, DbNotice, PageHeader, StatCard } from '@/components/admin/A
 import InvoicesList from './InvoicesList';
 
 export default async function InvoicesPage() {
-  await requirePage('billing');
+  const who = await requirePage('billing');
   const { invoices, warning } = await loadCrm('invoices');
   const live = invoices.filter((i) => i.status !== 'cancelled');
   const billed = live.reduce((s, i) => s + i.total, 0);
@@ -19,12 +20,12 @@ export default async function InvoicesPage() {
       <PageHeader eyebrow="CRM" title="Invoices & payments" subtitle="Bill students and record fees paid in cash, UPI, cheque or bank transfer."
         actions={<Link href="/admin/crm/invoices/new" className={btnPrimary}>+ New invoice</Link>} />
       <DbNotice message={warning} />
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      {can(who, 'rep_fees') && <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard label="Invoices" value={live.length} />
         <StatCard label="Billed" value={inr(billed)} />
         <StatCard label="Collected" value={inr(collected)} tone="#0F7A4E" />
         <StatCard label="Outstanding" value={inr(billed - collected)} tone="#B42318" />
-      </div>
+      </div>}
       <Suspense><InvoicesList invoices={invoices} /></Suspense>
     </div>
   );

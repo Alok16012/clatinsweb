@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ supabase: false, tables: {} });
   }
 
-  const [blogs, courses, batches, categories, invoices, leadStatus, quotations, activities, settings, invoiceGst, blogApiLog, team, attendance, money, entries, activityNames, studentBatches, students, studentAttendance, tests, marks, installments, leadForms, leadDetails, leadSharing] = await Promise.all([
+  const [blogs, courses, batches, categories, invoices, leadStatus, quotations, activities, settings, invoiceGst, blogApiLog, team, attendance, money, entries, activityNames, studentBatches, students, studentAttendance, tests, marks, installments, leadForms, leadDetails, leadSharing, roles, roleOnMember, lmsLeads] = await Promise.all([
     tableExists('blogs'),
     tableExists('courses'),
     tableExists('batches'),
@@ -58,10 +58,13 @@ export async function GET(req: NextRequest) {
     tableExists('lead_forms'),
     columnExists('leads', 'details'),
     columnExists('team_members', 'takes_leads'),
+    tableExists('crm_roles'),
+    columnExists('team_members', 'role_id'),
+    tableExists('lms_leads'),
   ]);
 
   return NextResponse.json({
     supabase: true,
-    tables: { blogs, courses, batches, blog_categories: categories, invoices, lead_pipeline: leadStatus, invoice_gst_and_receipts: invoiceGst, quotations, crm_activities: activities, crm_settings: settings, blog_api_log: blogApiLog, team_members: team, staff_attendance: attendance, money_accounts: money, account_entries: entries, activity_names: activityNames, student_batches: studentBatches, offline_students: students, student_attendance: studentAttendance, offline_tests: tests, test_marks: marks, fee_instalments: installments, lead_forms: leadForms, lead_details: leadDetails, lead_sharing: leadSharing },
+    tables: { blogs, courses, batches, blog_categories: categories, invoices, lead_pipeline: leadStatus, invoice_gst_and_receipts: invoiceGst, quotations, crm_activities: activities, crm_settings: settings, blog_api_log: blogApiLog, team_members: team, staff_attendance: attendance, money_accounts: money, account_entries: entries, activity_names: activityNames, student_batches: studentBatches, offline_students: students, student_attendance: studentAttendance, offline_tests: tests, test_marks: marks, fee_instalments: installments, lead_forms: leadForms, lead_details: leadDetails, lead_sharing: leadSharing, crm_roles: roles, role_on_member: roleOnMember, lms_leads: lmsLeads },
   });
 }

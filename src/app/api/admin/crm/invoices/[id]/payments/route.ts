@@ -1,6 +1,7 @@
 import { byName } from '@/lib/actor';
 import { adminHandler, str } from '@/lib/apiHelpers';
 import { getRow, invoiceRow, leadPaid, logActivity, normalizeInvoice, StoreError, updateRow } from '@/lib/crmStore';
+import { studentFromLead } from '@/lib/studentStore';
 import { inr, type Invoice, type InvoicePayment } from '@/lib/crm';
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -23,7 +24,7 @@ export async function POST(req: Request, { params }: Ctx) {
     const inv = await change(params, (i) => [...i.payments, { date: str(b.date), amount, mode: str(b.mode), reference: str(b.reference), by: byName() }]);
     const p = inv.payments[inv.payments.length - 1];
     await logActivity(inv.lead_id, 'Payment', `${inr(p.amount)} received by ${p.mode} (${p.receipt})`);
-    await leadPaid(inv.lead_id).catch((e) => console.error('[crm] lead not marked converted:', e));
+    try { if (await leadPaid(inv.lead_id) && !inv.student_id) await studentFromLead(inv.lead_id!); } catch (e) { console.error('[crm] lead not marked converted:', e); }
     return { invoice: inv, receipt: p.receipt };
   });
 }

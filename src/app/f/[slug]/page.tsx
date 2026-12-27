@@ -2,11 +2,13 @@ export const dynamic = 'force-dynamic';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cache } from 'react';
+import { StoreError } from '@/lib/crmStore';
 import { formBySlug } from '@/lib/leadStore';
 import PublicForm from './PublicForm';
 
 type Props = { params: Promise<{ slug: string }> };
-const load = cache((slug: string) => formBySlug(slug));
+// Before the database setup there are no forms yet, which is the same as a closed one.
+const load = cache((slug: string) => formBySlug(slug).catch((e) => { if (e instanceof StoreError && e.status === 503) return null; throw e; }));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const f = await load((await params).slug);

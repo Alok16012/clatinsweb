@@ -1,8 +1,9 @@
 export const dynamic = 'force-dynamic';
 import Link from 'next/link';
 import { requirePage } from '@/lib/auth';
-import { can, CRM_AREAS, leadScope } from '@/lib/access';
+import { can, CRM_AREAS, leadScope, REPORT_AREAS } from '@/lib/access';
 import { loadCrm } from '@/lib/adminData';
+import { syncLmsLeads } from '@/lib/lmsLeads';
 import { canOpenLead } from '@/lib/leadStore';
 import { attendanceRate } from '@/lib/students';
 import { listStudentMarks, listStudentNames } from '@/lib/studentStore';
@@ -12,12 +13,14 @@ import { Badge, btnPrimary, btnSecondary, DbNotice, HubLink, PageHeader, Panel, 
 export default async function CrmHub() {
   const who = await requirePage(...CRM_AREAS);
   const scope = leadScope(who), seesLeads = !!scope, seesBills = can(who, 'billing');
+  await (seesLeads && syncLmsLeads());
   // Only what this person may open is loaded at all.
   const { leads: allLeads, invoices, quotations, warning } = await loadCrm(...(seesLeads ? ['leads' as const] : []), ...(seesBills ? ['invoices' as const, 'quotations' as const] : []));
   const leads = allLeads.filter((l) => canOpenLead(who, l));
 
   const seesClasses = can(who, 'classes') || can(who, 'students');
   const [students, marks] = seesClasses ? await Promise.all([listStudentNames(), listStudentMarks({ from: todayISO(), to: todayISO() })]).catch(() => [[], []] as [never[], never[]]) : [[], []];
+  const pending = students.filter((s) => s.status === 'pending').length;
   const studying = students.filter((s) => s.status === 'active'), present = attendanceRate(marks);
 
   const live = invoices.filter((i) => i.status !== 'cancelled');
@@ -53,10 +56,12 @@ export default async function CrmHub() {
 
       {seesClasses && <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard label="Offline students" value={studying.length} href={can(who, 'students') ? '/admin/crm/students' : undefined} />
-        <StatCard label="Joined this month" value={students.filter((s) => s.joined.startsWith(todayISO().slice(0, 7))).length} tone="#0F7A4E" />
+        <StatCard label="Joined this month" value={students.filter((s) => s.status !== 'pending' && s.joined.startsWith(todayISO().slice(0, 7))).length} tone="#0F7A4E" />
         <StatCard label="Present today" value={present === null ? 'Not marked' : `${present}%`} href="/admin/crm/student-attendance" />
         <StatCard label="Absent today" value={marks.filter((m) => m.status === 'absent').length} tone="#B42318" href="/admin/crm/student-attendance" />
       </div>}
+
+      {pending > 0 && can(who, 'students') && <Link href="/admin/crm/students" className="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-[#F1DFA0] bg-[#FFFDF3] px-5 py-4 text-sm hover:border-[#D9B73C]"><span><b className="text-[#07133B]">{pending} new {pending === 1 ? 'admission' : 'admissions'} to verify</b><span className="block text-gray-600">Leads marked “Admission done” are waiting for the office.</span></span><span className="font-semibold text-[#0056D2]">Verify →</span></Link>}
 
       {/* Pipeline */}
       {seesLeads && <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 mb-6">
@@ -69,7 +74,7 @@ export default async function CrmHub() {
         ))}
       </div>}
 
-      {seesBills && <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      {can(who, 'rep_fees') && seesBills && <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard label="Total billed" value={inr(billed)} href="/admin/crm/invoices" />
         <StatCard label="Collected" value={inr(collected)} tone="#0F7A4E" href="/admin/crm/invoices?status=paid" />
         <StatCard label="Outstanding" value={inr(billed - collected)} tone="#B42318" href="/admin/crm/invoices?status=due" />
@@ -97,9 +102,10 @@ export default async function CrmHub() {
       </div>}
 
       <div className="grid sm:grid-cols-2 gap-4 mb-6">
+        {REPORT_AREAS.some((r) => can(who, r)) && <HubLink href="/admin/crm/reports" icon="📊" title="Reports" desc="Payments received and pending, income, expenses, leads, admissions" />}
         {seesLeads && <HubLink href="/admin/leads" icon="📋" title="Leads" desc={scope === 'own' ? 'Call the leads given to you and note what they said' : 'Stages, calls, follow-ups, sharing with the team'} count={leads.length} />}
         {scope === 'all' && <HubLink href="/admin/crm/lead-forms" icon="🔗" title="Lead forms" desc="Make a form, share its link or QR code, leads land here" />}
-        {scope === 'all' && <HubLink href="/admin/crm/calling" icon="📞" title="Calling report" desc="Who called how many, what is pending, admissions" />}
+        {can(who, 'rep_leads') && <HubLink href="/admin/crm/calling" icon="📞" title="Calling report" desc="Who called how many, what is pending, admissions" />}
         {can(who, 'students') && <HubLink href="/admin/crm/students" icon="🧑‍🎓" title="Offline students" desc="Admissions, details, papers, books, ID cards" count={studying.length} />}
         {can(who, 'students') && <HubLink href="/admin/crm/batches" icon="🏫" title="Batches & timetable" desc="Seats, rooms, teachers and weekly classes" />}
         {seesClasses && <HubLink href="/admin/crm/student-attendance" icon="✅" title="Student attendance" desc={can(who, 'students') ? 'Mark a batch, tell parents of absent students' : 'Mark a batch and see the whole month'} />}

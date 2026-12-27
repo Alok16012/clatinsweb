@@ -2,13 +2,15 @@
 import { useState } from 'react';
 import { Badge, btnGhost, btnPrimary, btnSecondary, inputCls, labelCls } from '@/components/admin/AdminUI';
 import Modal from '@/components/admin/Modal';
-import { AREAS, roleOf, ROLES } from '@/lib/access';
+import AreaPicker from '@/components/admin/AreaPicker';
+import { AREAS, roleOf, ROLES, type CustomRole, type Role } from '@/lib/access';
+import RoleForm from './RoleForm';
 import { adminApi } from '@/lib/adminApi';
 import { fmtDate, inr } from '@/lib/crm';
 import type { Member } from '@/lib/office';
 
 type Draft = Omit<Member, 'id' | 'last_login'> & { id: number | null; password: string };
-const blank: Draft = { id: null, name: '', phone: '', designation: '', joined: '', salary: 0, active: true, can_login: true, username: '', is_admin: false, areas: [], takes_leads: false, password: '' };
+const blank: Draft = { id: null, name: '', phone: '', designation: '', joined: '', salary: 0, active: true, can_login: true, username: '', is_admin: false, areas: [], takes_leads: false, role_id: null, password: '' };
 
 /** Areas where new enquiries can be handed to this person. */
 const opensLeads = (d: Pick<Draft, 'is_admin' | 'areas'>) => d.is_admin || d.areas.includes('leads') || d.areas.includes('my_leads');
@@ -21,7 +23,9 @@ function newPassword() {
   return out;
 }
 
-export default function TeamClient({ initial, myId }: { initial: Member[]; myId: number | null }) {
+export default function TeamClient({ initial, myId, initialRoles }: { initial: Member[]; myId: number | null; initialRoles: CustomRole[] }) {
+  const [roles, setRoles] = useState(initialRoles);
+  const [roleForm, setRoleForm] = useState<(Role & { id: number | null }) | null>(null);
   const [members, setMembers] = useState(initial);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
@@ -30,15 +34,15 @@ export default function TeamClient({ initial, myId }: { initial: Member[]; myId:
   const [copied, setCopied] = useState(false);
   const [reset, setReset] = useState<{ member: Member; password: string } | null>(null);
   const [custom, setCustom] = useState(false);
-  const open = (d: Draft) => { setDraft(d); setErr(''); setCustom(d.can_login && d.areas.length > 0 && roleOf(d) === 'Custom'); };
+  const open = (d: Draft) => { setDraft(d); setErr(''); setCustom(d.can_login && d.areas.length > 0 && roleOf(d, roles) === 'Custom'); };
   const set = (patch: Partial<Draft>) => setDraft((d) => d && { ...d, ...patch });
 
   /** Picking a job sets its access. The job title follows, unless it was typed by hand. */
   function pick(name: string) {
     if (!draft) return;
-    const role = ROLES.find((r) => r.name === name), titled = !draft.designation || [...ROLES.map((r) => r.name), 'Admin'].includes(draft.designation);
+    const own = roles.find((r) => r.name === name), role = own ?? ROLES.find((r) => r.name === name), titled = !draft.designation || [...ROLES, ...roles].map((r) => r.name).concat('Admin').includes(draft.designation);
     setCustom(false);
-    set({ is_admin: name === 'Admin', areas: role?.areas ?? [], takes_leads: name === 'Telecaller', ...(titled ? { designation: name } : {}) });
+    set({ is_admin: name === 'Admin', areas: role?.areas ?? [], role_id: own?.id ?? null, takes_leads: !!role?.areas.includes('my_leads'), ...(titled ? { designation: name } : {}) });
   }
   async function store(d: Draft | (Member & { password: string })) {
     const { member } = await adminApi<{ member: Member }>(d.id ? `/api/admin/crm/team/${d.id}` : '/api/admin/crm/team', d.id ? 'PUT' : 'POST', d);
@@ -71,7 +75,7 @@ export default function TeamClient({ initial, myId }: { initial: Member[]; myId:
 
   return (
     <>
-      <div className="flex flex-wrap justify-end gap-2 mb-4"><button className={btnPrimary} onClick={() => open(blank)}>+ Add user</button></div>
+      <div className="flex flex-wrap justify-end gap-2 mb-4"><button className={btnSecondary} onClick={() => setRoleForm({ id: null, name: '', about: '', areas: [] })}>+ New role</button><button className={btnPrimary} onClick={() => open(blank)}>+ Add user</button></div>
       <div className="bg-white rounded-2xl border border-[#E5E9F2] overflow-x-auto">
         <table className="w-full text-sm min-w-[940px]">
           <thead><tr className="text-left text-xs text-gray-500 border-b border-gray-100">{['Name', 'Login email', 'Access', 'Last login', 'Login', ''].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
@@ -83,7 +87,7 @@ export default function TeamClient({ initial, myId }: { initial: Member[]; myId:
                 <tr key={m.id} className="hover:bg-gray-50/60 align-top">
                   <td className="px-4 py-3"><div className="font-semibold text-gray-900">{m.name}{m.id === myId && <span className="font-normal text-gray-500"> (you)</span>}</div><div className="text-xs text-gray-500">{[m.designation, m.phone, m.salary ? `${inr(m.salary)}/month` : ''].filter(Boolean).join(' · ')}</div></td>
                   <td className="px-4 py-3 text-gray-700 whitespace-nowrap">{m.username || <span className="text-gray-500">Not set</span>}</td>
-                  <td className="px-4 py-3 max-w-[300px]">{hasAccess ? <><span className="font-semibold text-gray-900">{roleOf(m)}</span><div className="text-xs text-gray-500">{access(m)}</div>{m.takes_leads && <div className="text-xs font-semibold text-[#0F7A4E]">Gets new leads automatically</div>}</> : <span className="text-gray-500">Staff record only</span>}</td>
+                  <td className="px-4 py-3 max-w-[300px]">{hasAccess ? <><span className="font-semibold text-gray-900">{roleOf(m, roles)}</span><div className="text-xs text-gray-500">{access(m)}</div>{m.takes_leads && <div className="text-xs font-semibold text-[#0F7A4E]">Gets new leads automatically</div>}</> : <span className="text-gray-500">Staff record only</span>}</td>
                   <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{m.last_login ? fmtDate(m.last_login) : hasAccess ? 'Never' : '—'}</td>
                   <td className="px-4 py-3"><Badge {...(!m.active ? { label: 'Left', color: '#6B7280', bg: '#F3F4F6' } : m.can_login ? { label: 'Active', color: '#0F7A4E', bg: '#CAF4DE' } : hasAccess ? { label: 'Stopped', color: '#B42318', bg: '#FEE4E2' } : { label: 'No login', color: '#6B7280', bg: '#F3F4F6' })} /></td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -98,18 +102,23 @@ export default function TeamClient({ initial, myId }: { initial: Member[]; myId:
         </table>
       </div>
 
-      <details className="mt-6 bg-white rounded-2xl border border-[#E5E9F2]">
-        <summary className="px-5 py-3.5 font-bold text-[#07133B] cursor-pointer">Who can open what</summary>
+      <details open className="mt-6 bg-white rounded-2xl border border-[#E5E9F2]">
+        <summary className="px-5 py-3.5 font-bold text-[#07133B] cursor-pointer">Roles: who can see what</summary>
         <div className="overflow-x-auto border-t border-[#E5E9F2]">
-          <table className="w-full text-xs min-w-[900px]">
+          <table className="w-full text-xs min-w-[1180px]">
             <thead><tr className="text-gray-500"><th className="px-4 py-3 text-left font-semibold">Role</th>{AREAS.map((a) => <th key={a.value} className="px-2 py-3 font-semibold align-bottom">{a.label}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-50">
               {ROLES.map((r) => <tr key={r.name}><td className="px-4 py-2.5"><b className="text-sm text-gray-900">{r.name}</b><span className="block text-gray-500">{r.about}</span></td>{AREAS.map((a) => <td key={a.value} className="text-center text-base text-[#0F7A4E]">{r.areas.includes(a.value) ? <span aria-label="Yes">✓</span> : <span className="text-gray-300" aria-label="No">–</span>}</td>)}</tr>)}
+              {roles.map((r) => <tr key={r.id}><td className="px-4 py-2.5"><b className="text-sm text-gray-900">{r.name}</b> <button className="font-semibold text-[#0056D2] hover:underline" onClick={() => setRoleForm(r)}>Edit</button><span className="block text-gray-500">{r.about}</span></td>{AREAS.map((a) => <td key={a.value} className="text-center text-base text-[#0F7A4E]">{r.areas.includes(a.value) ? <span aria-label="Yes">✓</span> : <span className="text-gray-300" aria-label="No">–</span>}</td>)}</tr>)}
               <tr><td className="px-4 py-2.5"><b className="text-sm text-gray-900">Admin</b></td><td colSpan={AREAS.length} className="px-2 text-gray-600">Everything, including users, passwords and billing settings</td></tr>
             </tbody>
           </table>
         </div>
       </details>
+
+      {roleForm && <RoleForm key={roleForm.id ?? 'new'} role={roleForm} people={members.filter((m) => roleForm.id && m.role_id === roleForm.id).length} onClose={() => setRoleForm(null)}
+        onSaved={(r) => { setRoles((l) => [...l.filter((x) => x.id !== r.id), r].sort((a, b) => a.name.localeCompare(b.name))); setMembers((l) => l.map((m) => (m.role_id === r.id ? { ...m, areas: r.areas } : m))); setRoleForm(null); }}
+        onDeleted={(id) => { setRoles((l) => l.filter((r) => r.id !== id)); setRoleForm(null); }} />}
 
       {reset && (
         <Modal title={`New password for ${reset.member.name}`} onClose={() => setReset(null)} footer={<button className={btnPrimary} disabled={busy} onClick={saveReset}>{busy ? 'Saving…' : 'Set password'}</button>}>
@@ -140,11 +149,11 @@ export default function TeamClient({ initial, myId }: { initial: Member[]; myId:
               <fieldset>
                 <legend className={labelCls}>Role: what this person can open *</legend>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {[...ROLES, { name: 'Admin', about: 'Everything, including users and passwords' }, { name: 'Custom', about: 'Tick the sections yourself' }].map((r) => {
-                    const on = r.name === 'Custom' ? custom : !custom && (draft.is_admin || draft.areas.length > 0) && roleOf(draft) === r.name;
+                  {[...ROLES, ...roles, { name: 'Admin', about: 'Everything, including users and passwords' }, { name: 'Custom', about: 'Tick the sections yourself' }].map((r) => {
+                    const on = r.name === 'Custom' ? custom : !custom && (draft.is_admin || draft.areas.length > 0) && roleOf(draft, roles) === r.name;
                     return (
                       <label key={r.name} className={`rounded-xl border p-3 text-sm cursor-pointer ${on ? 'border-[#0056D2] bg-[#E7EEFF]' : 'border-[#E5E9F2] hover:border-[#B8D0FF]'}`}>
-                        <span className="flex items-center gap-2 font-semibold text-gray-900"><input type="radio" name="role" checked={on} onChange={() => { if (r.name === 'Custom') { setCustom(true); set({ is_admin: false }); } else pick(r.name); }} />{r.name}</span>
+                        <span className="flex items-center gap-2 font-semibold text-gray-900"><input type="radio" name="role" checked={on} onChange={() => { if (r.name === 'Custom') { setCustom(true); set({ is_admin: false, role_id: null }); } else pick(r.name); }} />{r.name}</span>
                         <span className="mt-0.5 block text-xs text-gray-600">{r.about}</span>
                       </label>
                     );
@@ -152,12 +161,7 @@ export default function TeamClient({ initial, myId }: { initial: Member[]; myId:
                 </div>
               </fieldset>
               {custom ? (
-                <div className="grid sm:grid-cols-2 gap-2">
-                  {AREAS.map((a) => (
-                    <label key={a.value} className="flex items-start gap-2 rounded-xl border border-[#E5E9F2] p-3 text-sm cursor-pointer"><input type="checkbox" className="mt-1" checked={draft.areas.includes(a.value)} onChange={(e) => set({ areas: e.target.checked ? [...draft.areas.filter((x) => !(['leads', 'my_leads'].includes(x) && ['leads', 'my_leads'].includes(a.value))), a.value] : draft.areas.filter((x) => x !== a.value) })} />
-                      <span><b className="text-gray-900">{a.label}</b><span className="block text-xs text-gray-500">{a.hint}</span></span></label>
-                  ))}
-                </div>
+                <AreaPicker value={draft.areas} onChange={(areas) => set({ areas })} />
               ) : !draft.is_admin && draft.areas.length > 0 && (
                 <ul className="rounded-xl bg-[#F7F9FB] border border-[#E5E9F2] px-4 py-3 text-sm space-y-1">{AREAS.filter((a) => draft.areas.includes(a.value)).map((a) => <li key={a.value}><b className="text-gray-900">{a.label}</b> <span className="text-xs text-gray-600">{a.hint}</span></li>)}</ul>
               )}

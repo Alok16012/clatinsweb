@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { adminApi } from '@/lib/adminApi';
 import { downloadCsv } from '@/lib/csv';
-import { CALL_RESULTS, fmtDate, followUpDue, isClosedLead, LEAD_CLASSES, LEAD_MODES, LEAD_SOURCES, LEAD_STATUSES, LOST_REASONS, statusMeta, todayISO, waLink, type LeadDetails, type CrmLead, type Invoice, type Quotation } from '@/lib/crm';
+import { CALL_RESULTS, fmtDate, followUpDue, isClosedLead, LEAD_CLASSES, LEAD_MODES, LEAD_SOURCES, LEAD_STATUSES, LOST_REASONS, PAYMENT_MODES, statusMeta, todayISO, waLink, type LeadDetails, type CrmLead, type Invoice, type Quotation } from '@/lib/crm';
 import LeadTimeline from './LeadTimeline';
 import ImportLeads from './ImportLeads';
 import Modal from '@/components/admin/Modal';
@@ -17,9 +17,9 @@ const ADDED = [{ value: 'any', label: 'Added any time', from: 0 }, { value: 'tod
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
 /** `all` is false for telecallers, who only have their own leads. `sharing`: someone is set to receive new leads. */
-type Access = { lmsStudentsHref: string; billing: boolean; admission: boolean; team: string[]; all: boolean; sharing: boolean };
+type Access = { lmsStudentsHref: string; billing: boolean; admission: boolean; team: string[]; all: boolean; sharing: boolean; batches: string[] };
 
-export default function LeadsClient({ initialLeads, invoices, quotations, lmsStudentsHref, billing, admission, team, all, sharing, me }: Access & { initialLeads: CrmLead[]; invoices: Invoice[]; quotations: Quotation[]; me: string }) {
+export default function LeadsClient({ initialLeads, invoices, quotations, lmsStudentsHref, billing, admission, team, all, sharing, batches, me }: Access & { initialLeads: CrmLead[]; invoices: Invoice[]; quotations: Quotation[]; me: string }) {
   const router = useRouter();
   const params = useSearchParams();
   const [leads, setLeads] = useState(initialLeads);
@@ -82,6 +82,8 @@ export default function LeadsClient({ initialLeads, invoices, quotations, lmsStu
   }
 
   async function quickStatus(l: CrmLead, status: string) {
+    // An admission needs its batch and fee, so the lead opens to ask for them.
+    if (status === 'converted') { setErr(''); setEditing({ ...l, status }); return; }
     upsert({ ...l, status });
     try { upsert((await adminApi<{ lead: CrmLead }>(`/api/admin/leads/${l.id}`, 'PATCH', { status })).lead); }
     catch (e) { upsert(l); alert((e as Error).message); }
@@ -197,7 +199,7 @@ export default function LeadsClient({ initialLeads, invoices, quotations, lmsStu
                     <button onClick={() => setEditing(l)} className="font-semibold text-gray-900 hover:text-[#0056D2] text-left">{l.name}</button>
                     <div className="flex items-center gap-2 text-xs text-gray-500 mt-0.5">
                       <a href={`tel:${l.phone}`} className="hover:text-[#0056D2]">{l.phone}</a>
-                      <a href={waLink(l.phone)} target="_blank" rel="noopener noreferrer" className="text-[#0F7A4E] font-semibold">WhatsApp</a>
+                      {l.phone ? <a href={waLink(l.phone)} target="_blank" rel="noopener noreferrer" className="text-[#0F7A4E] font-semibold">WhatsApp</a> : l.email}
                     </div>
                   </td>
                   <td className="px-4 py-3 text-gray-700">{l.program || '—'}{l.exam ? <span className="text-gray-400"> · {l.exam}</span> : null}{(l.details.class || l.city) && <div className="text-xs text-gray-500">{[l.details.class, l.city].filter(Boolean).join(' · ')}</div>}</td>
@@ -224,7 +226,7 @@ export default function LeadsClient({ initialLeads, invoices, quotations, lmsStu
 
       {(adding || editing) && (
         <LeadModal
-          key={editing?.id ?? 'new'}
+          key={`${editing?.id ?? 'new'}${editing?.status === 'converted'}`}
           lead={editing}
           busy={busy}
           error={err}
@@ -232,7 +234,7 @@ export default function LeadsClient({ initialLeads, invoices, quotations, lmsStu
           onSave={(l) => save(l, !editing)}
           onDelete={editing && all ? () => remove(editing) : undefined}
           onChange={upsert}
-          all={all} sharing={sharing}
+          all={all} sharing={sharing} batches={batches}
           lmsStudentsHref={lmsStudentsHref}
           billing={billing}
           admission={admission}
@@ -246,7 +248,7 @@ export default function LeadsClient({ initialLeads, invoices, quotations, lmsStu
   );
 }
 
-function LeadModal({ lead, busy, error, onClose, onSave, onDelete, onChange, lmsStudentsHref, billing, admission, team, all, sharing, invoices, quotations }: Access & {
+function LeadModal({ lead, busy, error, onClose, onSave, onDelete, onChange, lmsStudentsHref, billing, admission, team, all, sharing, batches, invoices, quotations }: Access & {
   invoices: Invoice[]; quotations: Quotation[];
   lead: CrmLead | null; busy: boolean; error: string; onClose: () => void;
   onSave: (l: CrmLead | typeof blankLead) => void; onDelete?: () => void; onChange: (l: CrmLead) => void;
@@ -279,7 +281,7 @@ function LeadModal({ lead, busy, error, onClose, onSave, onDelete, onChange, lms
         {onDelete && <button onClick={onDelete} className="mr-auto text-sm font-semibold text-red-600 hover:underline">Delete</button>}
         {!isNew && billing && <Link href={`/admin/crm/invoices/new?lead=${lead.id}`} className={btnSecondary}>Create invoice</Link>}
         {!isNew && billing && <Link href={`/admin/crm/quotations/new?lead=${lead.id}`} className={btnSecondary}>Create quotation</Link>}
-        {!isNew && admission && <Link href={`/admin/crm/students?lead=${lead.id}`} className={btnSecondary}>Take admission</Link>}
+        {!isNew && admission && <Link href={`/admin/crm/students?lead=${lead.id}`} className={btnSecondary}>{lead.status === 'converted' ? 'Open in Students' : 'Take admission'}</Link>}
         {!isNew && lmsStudentsHref && <a href={lmsStudentsHref} target="_blank" rel="noopener noreferrer" className={btnSecondary} title="Create the student account in the LMS, then mark this lead Admission done">Enroll in LMS ↗</a>}
         <button onClick={() => onSave(all ? f : { ...f, assigned_to: lead?.assigned_to ?? '' })} disabled={busy} className={btnPrimary}>{busy ? 'Saving…' : isNew ? 'Add lead' : 'Save changes'}</button>
       </>}
@@ -288,7 +290,7 @@ function LeadModal({ lead, busy, error, onClose, onSave, onDelete, onChange, lms
       {isNew && all && error.includes('already a lead') && <label className="mb-3 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" onChange={(e) => set('allow_duplicate', e.target.checked)} /> Add anyway</label>}
       {lead && (
         <div className="mb-4 rounded-xl bg-[#F7F9FB] border border-[#E5E9F2] p-3">
-          <div className="flex flex-wrap items-center gap-2 mb-2"><a href={`tel:${lead.phone}`} className={btnPrimary}>Call {lead.phone}</a><a href={waLink(lead.phone)} target="_blank" rel="noopener noreferrer" className={btnSecondary}>WhatsApp</a></div>
+          <div className="flex flex-wrap items-center gap-2 mb-2">{lead.phone ? <><a href={`tel:${lead.phone}`} className={btnPrimary}>Call {lead.phone}</a><a href={waLink(lead.phone)} target="_blank" rel="noopener noreferrer" className={btnSecondary}>WhatsApp</a></> : <><a href={`mailto:${lead.email}`} className={btnPrimary}>Email {lead.email}</a><span className="text-xs text-gray-600">No phone number was given in the app.</span></>}</div>
           <div className="flex flex-wrap items-center gap-1.5"><span className="text-xs font-semibold text-gray-600">After the call:</span>{CALL_RESULTS.map((c) => <button key={c.value} type="button" disabled={!!calling} onClick={() => logCall(c.value)} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-[#E5E9F2] text-gray-700 hover:border-[#0056D2] disabled:opacity-60">{calling === c.value ? 'Saving…' : c.value}</button>)}</div>
           {callErr && <p role="alert" className="mt-2 text-sm text-red-600">{callErr}</p>}
         </div>
@@ -304,6 +306,16 @@ function LeadModal({ lead, busy, error, onClose, onSave, onDelete, onChange, lms
           <p className="mt-1 text-xs text-gray-500">{LEAD_STATUSES.find((s) => s.value === f.status)?.hint}</p>
         </div>
         {['not_interested', 'lost'].includes(f.status) && <Pick label="Why?" value={f.details.lost_reason} options={LOST_REASONS} onChange={(v) => setD('lost_reason', v)} />}
+        {f.status === 'converted' && !isNew && (
+          <div className="sm:col-span-2 grid sm:grid-cols-2 gap-3 rounded-xl border border-[#CAF4DE] bg-[#F4FCF7] p-3">
+            <p className="sm:col-span-2 text-sm text-gray-700"><b className="text-[#0F7A4E]">Admission.</b> Save, and the student goes to the Students section for the office to verify.</p>
+            <Pick label="Batch" value={f.details.batch} options={batches} onChange={(v) => setD('batch', v)} />
+            <div><label className={labelCls}>Fee agreed (₹)</label><input type="number" min={0} className={inputCls} value={f.details.fee_agreed ?? ''} onChange={(e) => setD('fee_agreed', e.target.value)} /></div>
+            <div><label className={labelCls}>Paid now (₹)</label><input type="number" min={0} className={inputCls} value={f.details.fee_paid ?? ''} onChange={(e) => setD('fee_paid', e.target.value)} /></div>
+            <Pick label="Paid by" value={f.details.pay_mode} options={PAYMENT_MODES} onChange={(v) => setD('pay_mode', v)} />
+            <div className="sm:col-span-2"><label className={labelCls}>UPI / receipt reference</label><input className={inputCls} value={f.details.pay_ref ?? ''} onChange={(e) => setD('pay_ref', e.target.value)} /></div>
+          </div>
+        )}
         {!isClosedLead(f.status) && <div><label className={labelCls}>Next follow-up</label><input type="date" className={inputCls} value={f.follow_up} onChange={(e) => set('follow_up', e.target.value)} />
           <div className="mt-1 flex gap-1">{[['Today', 0], ['Tomorrow', 1], ['3 days', 3], ['1 week', 7]].map(([label, n]) => <button key={label} type="button" className={btnGhost} onClick={() => set('follow_up', todayISO(Number(n)))}>{label}</button>)}</div></div>}
         {all && <div><label className={labelCls}>Assigned to</label><select className={inputCls} value={f.assigned_to} onChange={(e) => set('assigned_to', e.target.value)}>

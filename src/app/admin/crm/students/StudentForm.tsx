@@ -41,8 +41,8 @@ export default function StudentForm({ initial, batches, onClose }: { initial: St
         {field('joined', 'Joining date', 'date')}
         {field('target', 'Target exam and year', 'text', 'CLAT 2028')}{field('school', 'School / class', 'text', 'DAV, class 12')}
         {field('dob', 'Date of birth', 'date')}{field('email', 'Email', 'email')}
-        {f.id && <label className="block"><span className={labelCls}>Status</span><select className={inputCls} value={f.status} onChange={(e) => set({ status: e.target.value })}>{STUDENT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>}
-        {f.id && f.status !== 'active' && field('left_on', 'Last day', 'date')}
+        {f.id && f.status !== 'pending' && <label className="block"><span className={labelCls}>Status</span><select className={inputCls} value={f.status} onChange={(e) => set({ status: e.target.value })}>{STUDENT_STATUSES.filter((s) => s.value !== 'pending').map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>}
+        {f.id && f.status !== 'active' && f.status !== 'pending' && field('left_on', 'Last day', 'date')}
         <label className="block sm:col-span-2"><span className={labelCls}>Address</span><textarea rows={2} className={inputCls} value={f.address ?? ''} onChange={(e) => set({ address: e.target.value })} /></label>
         <label className="block sm:col-span-2"><span className={labelCls}>Notes</span><textarea rows={2} className={inputCls} value={f.notes ?? ''} onChange={(e) => set({ notes: e.target.value })} /></label>
       </div>

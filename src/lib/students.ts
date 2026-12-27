@@ -1,6 +1,7 @@
 /** Offline students, batches, attendance and tests: types and pure helpers (safe for client and server). */
 
 export const STUDENT_STATUSES = [
+  { value: 'pending',   label: 'To verify', color: '#854D0E', bg: '#FEF9C3' },
   { value: 'active',    label: 'Studying',  color: '#0F7A4E', bg: '#CAF4DE' },
   { value: 'completed', label: 'Completed', color: '#0056D2', bg: '#E7EEFF' },
   { value: 'left',      label: 'Left',      color: '#6B7280', bg: '#F3F4F6' },

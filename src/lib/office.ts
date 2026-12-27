@@ -7,7 +7,7 @@ import { todayISO, type Invoice } from './crm';
 /** The stored row. Never send this to the browser: it holds the password hash. */
 export type MemberRow = {
   id: number; created_at: string; name: string; phone: string; designation: string; joined: string; salary: number; active: boolean;
-  can_login: boolean; username: string; password_hash: string; is_admin: boolean; areas: Area[]; takes_leads: boolean;
+  can_login: boolean; username: string; password_hash: string; is_admin: boolean; areas: Area[]; takes_leads: boolean; role_id: number | null;
   last_login: string; login_fails: number; locked_until: string;
 };
 export type Member = Omit<MemberRow, 'password_hash' | 'login_fails' | 'locked_until' | 'created_at'>;

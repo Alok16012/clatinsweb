@@ -11,7 +11,7 @@ const PERIODS = [{ value: 'today', label: 'Today', from: 0 }, { value: 'week', l
 
 /** Who is calling, what is waiting, and what came of it. */
 export default async function CallingPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
-  await requirePage('leads');
+  await requirePage('rep_leads');
   const wanted = (await searchParams).period, period = PERIODS.find((p) => p.value === wanted) ?? PERIODS[0];
   const since = new Date(`${todayISO(period.from)}T00:00:00+05:30`).toISOString();
   let leads: CrmLead[] = [], log: Activity[] = [], warning: string | undefined;

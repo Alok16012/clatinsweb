@@ -3,6 +3,7 @@ import { adminHandler, str } from '@/lib/apiHelpers';
 import { deleteRow, deleteTimeline, listInvoices, logActivity, normalizeLead, StoreError, updateRow } from '@/lib/crmStore';
 import { LEAD_STATUSES, statusMeta, fmtDate } from '@/lib/crm';
 import { leadFor, mergeDetails, needAllLeads, stageAfterCall } from '@/lib/leadStore';
+import { dropPending, studentFromLead } from '@/lib/studentStore';
 
 const EDITABLE = ['name', 'phone', 'email', 'program', 'exam', 'message', 'source', 'status', 'notes', 'follow_up', 'city', 'assigned_to'] as const;
 type Ctx = { params: Promise<{ id: string }> };
@@ -27,6 +28,12 @@ export async function PATCH(req: Request, { params }: Ctx) {
     if ('assigned_to' in patch && leadScope(who) !== 'all') throw new StoreError('Only a counsellor or admin can give a lead to someone else', 403);
 
     const lead = Object.keys(patch).length ? normalizeLead(await updateRow<Record<string, unknown>>('leads', id, patch)) : before;
+    if ('status' in patch) {
+      try {
+        if (lead.status === 'converted') await studentFromLead(id);
+        else if (before.status === 'converted') await dropPending(id);
+      } catch (e) { console.error('[crm] student list not updated for lead', id, e); }
+    }
     if (call) await logActivity(id, 'Call', call);
     if ('status' in patch) await logActivity(id, 'Status', `${statusMeta(LEAD_STATUSES, before.status).label} → ${statusMeta(LEAD_STATUSES, lead.status).label}`);
     if ('follow_up' in patch) await logActivity(id, 'Follow-up', lead.follow_up ? `Next follow-up on ${fmtDate(lead.follow_up)}` : 'Follow-up cleared');
@@ -41,6 +48,7 @@ export async function DELETE(req: Request, { params }: Ctx) {
     const { id } = await leadFor(who, (await params).id);
     const billed = (await listInvoices().catch(() => [])).some((i) => i.lead_id === id);
     if (billed) throw new StoreError('This lead has invoices. Mark it Lost instead of deleting.', 409);
+    await dropPending(id).catch((e) => console.error('[crm] waiting student not removed:', e));
     await deleteRow('leads', id);
     await deleteTimeline(id);
     return { success: true };

@@ -39,7 +39,7 @@ const opensLeads = (m: Member) => m.active && m.can_login && (m.is_admin || m.ar
 export const leadPeople = async () => (await listMembers()).filter(opensLeads);
 
 /** Gives each new lead to whoever got the fewest today; on a tie, to whoever has waited longest. */
-async function sharer(): Promise<() => string> {
+export async function sharer(): Promise<() => string> {
   const people = (await leadPeople()).filter((m) => m.takes_leads).map((m) => m.name);
   if (!people.length) return () => '';
   const midnight = Date.parse(`${todayISO()}T00:00:00+05:30`);
@@ -84,11 +84,12 @@ export async function assignLeads(ids: unknown, to: unknown): Promise<CrmLead[]>
 
 /* ── Details ─────────────────────────────────────────────────────────────── */
 
-const EDITABLE_DETAILS = ['guardian_name', 'guardian_phone', 'class', 'school', 'mode', 'lost_reason'] as const;
+const EDITABLE_DETAILS = ['guardian_name', 'guardian_phone', 'class', 'school', 'mode', 'lost_reason', 'batch', 'fee_agreed', 'fee_paid', 'pay_mode', 'pay_ref'] as const;
 /** Changes what a person may edit; answers and the form a lead came from stay as they were. */
 export function mergeDetails(before: LeadDetails, v: unknown): LeadDetails {
   const input = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, out: LeadDetails = { ...before };
   for (const k of EDITABLE_DETAILS) if (k in input) { const t = text(input[k]); if (t) out[k] = t; else delete out[k]; }
+  for (const k of ['fee_agreed', 'fee_paid'] as const) if (out[k] && !(Number(out[k]) >= 0)) throw new StoreError('Fee amounts must be numbers', 400);
   return out;
 }
 /** Left out when empty, so databases without the column keep working. */

@@ -41,7 +41,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         {billing && <Link href={`/admin/crm/invoices/new?student=${s.id}`} className={btnPrimary}>+ Fee invoice</Link>}
         <StudentActions student={s} batches={batches} />
       </>} />
-      <div className="mb-5"><Badge {...statusMeta(STUDENT_STATUSES, s.status)} /></div>
+      <div className="mb-5"><Badge {...statusMeta(STUDENT_STATUSES, s.status)} />{s.status === 'pending' && <Link href="/admin/crm/students" className="ml-3 text-sm font-semibold text-[#0056D2]">Verify this admission →</Link>}</div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard label="Attendance this month" value={rate(attendanceRate(month))} />
         <StatCard label="Attendance in all" value={rate(attendanceRate(marks))} hint={marks.length ? `Absent on ${marks.filter((m) => m.status === 'absent').length} of ${marks.length} days` : undefined} />
