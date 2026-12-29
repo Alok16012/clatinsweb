@@ -29,7 +29,7 @@ export function syncLmsLeads(): Promise<LmsSync> {
 }
 
 /** The LMS stores UTC as "2026-07-24 10:30:00". */
-const utc = (v: string) => { const t = Date.parse(/[TZ]/.test(v) ? v : `${v.replace(' ', 'T')}Z`); return new Date(Number.isNaN(t) ? Date.now() : t); };
+export const utc = (v: string) => { const t = Date.parse(/[TZ]/.test(v) ? v : `${v.replace(' ', 'T')}Z`); return new Date(Number.isNaN(t) ? Date.now() : t); };
 
 async function run(): Promise<LmsSync> {
   const db = lmsPool()!;

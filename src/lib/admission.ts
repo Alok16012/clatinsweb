@@ -1,0 +1,51 @@
+import type { Session } from './access';
+import { can } from './access';
+import { byName } from './actor';
+import { fmtDate, inr, invoiceTotals, todayISO, type Invoice } from './crm';
+import { studentBill } from './crmPage';
+import { insertNumbered, invoiceRow, listInvoices, logActivity, normalizeInvoice, settingsOrDefault, StoreError } from './crmStore';
+import { docPath } from './docLink';
+import { isOption } from './listStore';
+import { parentPhone, type Student } from './students';
+import { listBatches } from './studentStore';
+
+/** What the office sends to the family right after an admission. */
+export type Welcome = { student: { id: number; name: string; roll: string }; phone: string; email: string; subject: string; message: string; path: string; invoice: string; problem: string };
+
+/** Checked before the admission is saved, so a wrong fee never leaves half an admission behind. */
+export async function admissionFee(who: Session, b: Record<string, unknown>) {
+  const none = { fee: 0, paid: 0, mode: '', reference: '' };
+  if (!can(who, 'billing')) return none;
+  const n = (v: unknown, what: string) => { const x = Number(v || 0); if (!Number.isFinite(x) || x < 0) throw new StoreError(`${what} is not valid`, 400); return Math.round(x * 100) / 100; };
+  const f = { fee: n(b.fee, 'The fee'), paid: n(b.paid_now, 'The amount paid'), mode: String(b.pay_mode ?? '').trim(), reference: String(b.pay_ref ?? '').trim().slice(0, 160) };
+  if (f.paid > f.fee) throw new StoreError('The amount paid is more than the fee', 400);
+  if (f.paid && !(f.mode && await isOption('payment_modes', f.mode))) throw new StoreError('Choose how the fee was paid', 400);
+  return f;
+}
+
+/** Makes the fee invoice (once per student) and the message that goes with it. The admission itself is already saved. */
+export async function welcome(who: Session, student: Student, f: Awaited<ReturnType<typeof admissionFee>>): Promise<Welcome> {
+  const s = await settingsOrDefault(), batch = (await listBatches().catch(() => [])).find((b) => b.id === student.batch_id)?.name ?? '';
+  let inv: Invoice | undefined, problem = '';
+  if (can(who, 'billing')) try {
+    inv = (await listInvoices()).find((i) => i.student_id === student.id && i.status !== 'cancelled');
+    if (inv && f.paid) problem = `Invoice ${inv.number} was already there. Record the ${inr(f.paid)} on it.`;
+    if (!inv && f.fee > 0) {
+      const bill = await studentBill(student, s.tax_percent, s.invoice_terms);
+      const payments = f.paid ? [{ date: todayISO(), amount: f.paid, mode: f.mode, reference: f.reference, by: byName() }] : [];
+      inv = normalizeInvoice(await insertNumbered<Invoice>('invoices', (number) => invoiceRow({ ...bill, items: [{ ...bill.items[0], rate: f.fee }], due_date: todayISO(s.invoice_due_days), student_id: student.id, payments, status: '' }, number)));
+      await logActivity(inv.lead_id, 'Invoice', `Invoice ${inv.number} created for ${inr(inv.total)}${f.paid ? `, ${inr(f.paid)} received by ${f.mode}` : ''}`);
+    }
+  } catch (e) { console.error('[admission] invoice:', e); problem = `The admission is saved, but the invoice could not be made: ${(e as Error).message}`; }
+  const t = inv && invoiceTotals(inv);
+  const lines = [
+    `Dear ${student.guardian_name || student.name}, welcome to ${s.name}! The admission of ${student.name} is confirmed.`, '',
+    `Roll no.: ${student.roll}`, ...(batch ? [`Batch: ${batch}`] : []), `Joining date: ${fmtDate(student.joined)}`,
+    ...(t ? [`Fee: ${inr(t.total)}, paid ${inr(t.paid)}, balance ${inr(t.balance)}`] : []),
+    ...(s.phone ? [`For any help call ${s.phone}.`] : []), ...(inv ? ['', `Fee invoice ${inv.number}:`] : []),
+  ];
+  return {
+    student: { id: student.id, name: student.name, roll: student.roll }, phone: parentPhone(student), email: student.email, subject: `Admission confirmed: ${student.name}`,
+    message: lines.join('\n'), path: inv ? docPath('i', inv.id) : '', invoice: inv?.number ?? '', problem,
+  };
+}

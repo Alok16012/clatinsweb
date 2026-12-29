@@ -330,13 +330,22 @@ export async function leadPaid(leadId: number | null, why = 'first payment recei
 
 /* ── Settings ────────────────────────────────────────────────────────────── */
 
+/** Saved content under a name: 'main' = billing settings, 'lists' = changes to the dropdowns. */
+const contentFile = (id: string) => (id === 'main' ? 'crm-settings.json' : `crm-${id}.json`);
+export async function readContent<T>(id: string): Promise<T | null> {
+  if (!isSupabaseConfigured()) return readJSON<T | null>(contentFile(id), null);
+  const { data, error } = await supabaseAdmin().from('crm_settings').select('content').eq('id', id).maybeSingle();
+  wrap(error, 'crm_settings');
+  return (data?.content as T) ?? null;
+}
+export async function writeContent(id: string, content: unknown): Promise<void> {
+  if (!isSupabaseConfigured()) { writeJSON(contentFile(id), content); return; }
+  const { error } = await supabaseAdmin().from('crm_settings').upsert({ id, content, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+  wrap(error, 'crm_settings');
+}
+
 export async function getSettings(): Promise<CrmSettings> {
-  if (isSupabaseConfigured()) {
-    const { data, error } = await supabaseAdmin().from('crm_settings').select('content').eq('id', 'main').maybeSingle();
-    wrap(error, 'crm_settings');
-    return { ...DEFAULT_SETTINGS, ...((data?.content as Partial<CrmSettings>) ?? {}) };
-  }
-  return { ...DEFAULT_SETTINGS, ...readJSON<Partial<CrmSettings>>('crm-settings.json', {}) };
+  return { ...DEFAULT_SETTINGS, ...(await readContent<Partial<CrmSettings>>('main')) };
 }
 
 /** Settings for printing: defaults rather than an error page if the table isn't there yet. */
@@ -352,9 +361,6 @@ export async function saveSettings(body: Record<string, unknown>): Promise<CrmSe
   if (next.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(String(next.gstin))) throw new StoreError('GSTIN should be 15 characters, like 10ABCDE1234F1Z5', 400);
   if (next.ifsc && !/^[A-Z]{4}0[A-Z\d]{6}$/.test(String(next.ifsc))) throw new StoreError('IFSC should be 11 characters, like SBIN0001234', 400);
   if (next.upi_id && !/^[\w.-]+@[\w.-]+$/.test(String(next.upi_id))) throw new StoreError('UPI ID should look like name@bank', 400);
-  if (isSupabaseConfigured()) {
-    const { error } = await supabaseAdmin().from('crm_settings').upsert({ id: 'main', content: next, updated_at: new Date().toISOString() }, { onConflict: 'id' });
-    wrap(error, 'crm_settings');
-  } else writeJSON('crm-settings.json', next);
+  await writeContent('main', next);
   return next as CrmSettings;
 }

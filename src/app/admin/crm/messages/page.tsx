@@ -14,7 +14,7 @@ export default async function MessagesPage() {
   const inst = await settingsOrDefault();
   return (
     <div className="max-w-6xl">
-      <PageHeader eyebrow="CRM · Offline students" title="Message parents" subtitle="Write once, then open WhatsApp for each parent with the message ready to send." />
+      <PageHeader eyebrow="CRM · Students" title="Message parents" subtitle="Write once, then open WhatsApp for each parent with the message ready to send." />
       <DbNotice message={warning} />
       <MessagesClient institute={inst.name} batches={batches.filter((b) => b.active).map((b) => ({ id: b.id, name: b.name }))}
         people={students.filter((s) => s.status === 'active').map((s) => ({ id: s.id, name: s.name, batch_id: s.batch_id, parent: s.guardian_name, phone: parentPhone(s), own: s.phone }))} />

@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic';
 import Link from 'next/link';
 import { requirePage } from '@/lib/auth';
+import { shownOptions } from '@/lib/listStore';
 import { can, CRM_AREAS, leadScope, REPORT_AREAS } from '@/lib/access';
 import { loadCrm } from '@/lib/adminData';
 import { syncLmsLeads } from '@/lib/lmsLeads';
@@ -42,6 +43,7 @@ export default async function CrmHub() {
     if (l.status === 'converted') row.won += 1;
     bySource.set(key, row);
   }
+  const stages = (seesLeads ? await shownOptions('stages') : []).map((s) => ({ hint: '', ...statusMeta(LEAD_STATUSES, s.value) }));
   const sources = [...bySource.values()].sort((x, y) => y.n - x.n);
   const converted = leads.filter((l) => l.status === 'converted').length;
 
@@ -66,7 +68,7 @@ export default async function CrmHub() {
       {/* Pipeline */}
       {seesLeads && <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 mb-6">
         <Link href="/admin/leads" className="bg-white rounded-xl p-4 border border-gray-100 hover:shadow-md transition"><div className="text-xs font-semibold text-[#07133B]">{scope === 'own' ? 'All my leads' : 'All leads'}</div><div className="text-2xl font-bold text-gray-900 mt-1">{leads.length}</div></Link>
-        {LEAD_STATUSES.map((s) => (
+        {stages.map((s) => (
           <Link key={s.value} title={s.hint} href={`/admin/leads?status=${s.value}`} className="bg-white rounded-xl p-4 border border-gray-100 hover:shadow-md transition">
             <div className="text-xs font-semibold" style={{ color: s.color }}>{s.label}</div>
             <div className="text-2xl font-bold text-gray-900 mt-1">{leads.filter((l) => l.status === s.value).length}</div>
@@ -106,7 +108,7 @@ export default async function CrmHub() {
         {seesLeads && <HubLink href="/admin/leads" icon="📋" title="Leads" desc={scope === 'own' ? 'Call the leads given to you and note what they said' : 'Stages, calls, follow-ups, sharing with the team'} count={leads.length} />}
         {scope === 'all' && <HubLink href="/admin/crm/lead-forms" icon="🔗" title="Lead forms" desc="Make a form, share its link or QR code, leads land here" />}
         {can(who, 'rep_leads') && <HubLink href="/admin/crm/calling" icon="📞" title="Calling report" desc="Who called how many, what is pending, admissions" />}
-        {can(who, 'students') && <HubLink href="/admin/crm/students" icon="🧑‍🎓" title="Offline students" desc="Admissions, details, papers, books, ID cards" count={studying.length} />}
+        {can(who, 'students') && <HubLink href="/admin/crm/students" icon="🧑‍🎓" title="Students" desc="Online and offline admissions, details, papers, books, ID cards" />}
         {can(who, 'students') && <HubLink href="/admin/crm/batches" icon="🏫" title="Batches & timetable" desc="Seats, rooms, teachers and weekly classes" />}
         {seesClasses && <HubLink href="/admin/crm/student-attendance" icon="✅" title="Student attendance" desc={can(who, 'students') ? 'Mark a batch, tell parents of absent students' : 'Mark a batch and see the whole month'} />}
         {seesClasses && <HubLink href="/admin/crm/tests" icon="📝" title="Tests & results" desc={can(who, 'students') ? 'Enter marks, ranks, send results to parents' : 'Enter marks and see ranks'} />}

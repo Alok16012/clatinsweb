@@ -4,10 +4,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Badge, btnGhost, btnPrimary, btnSecondary, inputCls, labelCls, Panel, StatCard } from '@/components/admin/AdminUI';
 import Modal from '@/components/admin/Modal';
+import ListSelect, { useList } from '@/components/crm/ListSelect';
 import { adminApi } from '@/lib/adminApi';
-import { fmtDate, inr, PAYMENT_MODES, statusMeta, todayISO } from '@/lib/crm';
+import { fmtDate, inr, statusMeta, todayISO } from '@/lib/crm';
 import { downloadCsv } from '@/lib/csv';
-import { accountBalance, ACCOUNT_KINDS, addMonths, ENTRY_KINDS, EXPENSE_CATEGORIES, FEES, INCOME_CATEGORIES, monthDays, monthLabel, sumOf, type EntryKind, type LedgerRow, type MoneyAccount } from '@/lib/office';
+import { accountBalance, ACCOUNT_KINDS, addMonths, ENTRY_KINDS, FEES, monthDays, monthLabel, sumOf, type EntryKind, type LedgerRow, type MoneyAccount } from '@/lib/office';
 
 type EntryDraft = { id: number | null; kind: EntryKind; date: string; amount: string; account_id: number; to_account_id: number; category: string; party: string; reference: string; note: string; salary: boolean };
 type AccountDraft = Omit<MoneyAccount, 'id' | 'opening_balance'> & { id: number | null; opening_balance: string };
@@ -27,6 +28,7 @@ function periods() {
 
 export default function AccountsClient({ accounts, ledger, canDelete, canOpenInvoices }: { accounts: MoneyAccount[]; ledger: LedgerRow[]; canDelete: boolean; canOpenInvoices: boolean }) {
   const router = useRouter();
+  const { shown: payModes } = useList('payment_modes');
   const [range, setRange] = useState(() => periods()[0]);
   const [kind, setKind] = useState('all');
   const [account, setAccount] = useState(0);
@@ -150,7 +152,7 @@ export default function AccountsClient({ accounts, ledger, canDelete, canOpenInv
             <label><span className={labelCls}>Date *</span><input type="date" max={todayISO()} className={inputCls} value={entry.date} onChange={(e) => setEntry({ ...entry, date: e.target.value })} /></label>
             <label><span className={labelCls}>{entry.kind === 'income' ? 'Received in' : entry.kind === 'expense' ? 'Paid from' : 'From'} *</span><select className={inputCls} value={entry.account_id} onChange={(e) => setEntry({ ...entry, account_id: Number(e.target.value) })}>{accountOptions(entry.account_id)}</select></label>
             {entry.kind === 'transfer' ? <label><span className={labelCls}>To *</span><select className={inputCls} value={entry.to_account_id} onChange={(e) => setEntry({ ...entry, to_account_id: Number(e.target.value) })}>{accountOptions(entry.to_account_id)}</select></label> : <>
-              <label><span className={labelCls}>Category *</span><input list="entry-categories" disabled={entry.salary} className={inputCls} placeholder="Pick or type" value={entry.category} onChange={(e) => setEntry({ ...entry, category: e.target.value })} /><datalist id="entry-categories">{(entry.kind === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((c) => <option key={c} value={c} />)}</datalist></label>
+              <ListSelect free list={entry.kind === 'income' ? 'income_categories' : 'expense_categories'} label="Category *" placeholder="Pick or type" disabled={entry.salary} value={entry.category} onChange={(category) => setEntry({ ...entry, category })} />
               <label><span className={labelCls}>{entry.kind === 'income' ? 'Received from' : 'Paid to'}</span><input disabled={entry.salary} className={inputCls} value={entry.party} onChange={(e) => setEntry({ ...entry, party: e.target.value })} /></label></>}
             <label><span className={labelCls}>Bill / UTR no.</span><input className={inputCls} value={entry.reference} onChange={(e) => setEntry({ ...entry, reference: e.target.value })} /></label>
             <label className="sm:col-span-2"><span className={labelCls}>Note</span><input className={inputCls} value={entry.note} onChange={(e) => setEntry({ ...entry, note: e.target.value })} /></label>
@@ -169,7 +171,7 @@ export default function AccountsClient({ accounts, ledger, canDelete, canOpenInv
             <label className="sm:col-span-2"><span className={labelCls}>Opening balance (₹), before the first entry here</span><input type="number" step="any" className={inputCls} value={acc.opening_balance} onChange={(e) => setAcc({ ...acc, opening_balance: e.target.value })} /></label>
           </div>
           <fieldset className="mt-4"><legend className={labelCls}>Fees paid by these modes come into this account</legend>
-            <div className="flex flex-wrap gap-x-4 gap-y-2">{PAYMENT_MODES.map((m) => <label key={m} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={acc.modes.includes(m)} onChange={(e) => setAcc({ ...acc, modes: e.target.checked ? [...acc.modes, m] : acc.modes.filter((x) => x !== m) })} /> {m}</label>)}</div>
+            <div className="flex flex-wrap gap-x-4 gap-y-2">{[...new Set([...payModes.map((o) => o.value), ...acc.modes])].map((m) => <label key={m} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={acc.modes.includes(m)} onChange={(e) => setAcc({ ...acc, modes: e.target.checked ? [...acc.modes, m] : acc.modes.filter((x) => x !== m) })} /> {m}</label>)}</div>
             <p className="mt-2 text-xs text-gray-500">Each mode goes to one account. Moving it also moves the fees already received by that mode.</p></fieldset>
           {acc.id && <label className="mt-4 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={acc.active} onChange={(e) => setAcc({ ...acc, active: e.target.checked })} /> In use</label>}
         </Modal>

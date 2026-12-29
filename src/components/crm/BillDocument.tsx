@@ -9,14 +9,14 @@ import {
  * The printed quotation, invoice and payment receipt. One A4 layout, used by
  * the admin print pages and by the private link customers open.
  */
-const INK = '#07133B', BLUE = '#0056D2';
-const caption = 'text-[10px] font-bold uppercase tracking-[0.08em] text-[#5B6785]';
-const money = (n: number) => inr(n).replace('₹', '₹ ');
+export const INK = '#07133B', BLUE = '#0056D2';
+export const caption = 'text-[10px] font-bold uppercase tracking-[0.08em] text-[#5B6785]';
+export const money = (n: number) => inr(n).replace('₹', '₹ ');
 
 /** Always two decimals inside tables, so columns line up. */
-const cell = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const cell = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-function Sheet({ s, title, meta, status, children, footer }: {
+export function Sheet({ s, title, meta, status, children, footer }: {
   s: CrmSettings; title: string; meta: [string, string][]; status?: { label: string; color: string; bg: string }; children: ReactNode; footer: string;
 }) {
   return (
@@ -132,7 +132,7 @@ function Terms({ notes, terms, s }: { notes: string; terms: string; s: CrmSettin
   );
 }
 
-const Signature = ({ s }: { s: CrmSettings }) => (
+export const Signature = ({ s }: { s: CrmSettings }) => (
   <div className="w-[170px] shrink-0 text-center">
     <div className="text-[11px]">For {s.name}</div>
     <div className="mt-12 border-t border-gray-400 pt-1 text-[11px] font-semibold">{s.signatory || 'Authorised signatory'}</div>

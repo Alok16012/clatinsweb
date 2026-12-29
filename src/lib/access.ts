@@ -6,7 +6,7 @@
 export const AREAS = [
   { value: 'my_leads',     group: 'Leads', label: 'Only their own leads', hint: 'For telecallers: calls and follows up the leads given to them. Cannot see others’ leads, delete or export' },
   { value: 'leads',        group: 'Leads', label: 'All leads',            hint: 'Every enquiry, giving leads to people, lead forms' },
-  { value: 'students',     group: 'Students', label: 'Offline students',  hint: 'Checking new admissions, student details, batches and messages to parents' },
+  { value: 'students',     group: 'Students', label: 'Students',  hint: 'Checking new admissions, student details, batches and messages to parents' },
   { value: 'classes',      group: 'Students', label: 'Student attendance & tests', hint: 'For teachers: attendance and marks only, no phone numbers or fees' },
   { value: 'billing',      group: 'Fees & office', label: 'Quotations & invoices', hint: 'Create bills and record fee payments' },
   { value: 'accounts',     group: 'Fees & office', label: 'Accounts & salaries',   hint: 'Income, expenses, balances and staff salaries' },

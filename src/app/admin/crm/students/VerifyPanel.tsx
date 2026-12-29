@@ -3,13 +3,16 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { btnPrimary, btnSecondary, inputCls, labelCls } from '@/components/admin/AdminUI';
 import Modal from '@/components/admin/Modal';
+import ListSelect, { BatchSelect } from '@/components/crm/ListSelect';
 import { adminApi } from '@/lib/adminApi';
 import { fmtDate, inr, type LeadDetails } from '@/lib/crm';
+import type { Welcome } from '@/lib/admission';
+import { AdmissionDone, FeeFields, NO_FEE, type Fee } from './Admission';
 import { DOCUMENTS, type Batch, type Student } from '@/lib/students';
 
 /** A won lead waiting for the office. `twin` is a student who already has this number. */
-export type Waiting = { student: Student; by: string; details: LeadDetails; twin: string };
-type Decision = 'approve' | 'back' | 'online';
+export type Waiting = { student: Student; by: string; details: LeadDetails; twin: string; billed: string };
+type Decision = 'approve' | 'back';
 
 export default function VerifyPanel({ waiting, batches, billing }: { waiting: Waiting[]; batches: Batch[]; billing: boolean }) {
   const [open, setOpen] = useState<Waiting | null>(null);
@@ -34,34 +37,35 @@ export default function VerifyPanel({ waiting, batches, billing }: { waiting: Wa
 function VerifyForm({ w, batches, billing, onClose }: { w: Waiting; batches: Batch[]; billing: boolean; onClose: () => void }) {
   const router = useRouter();
   const [f, setF] = useState(w.student);
+  const [batch, setBatch] = useState(batches.find((b) => b.id === w.student.batch_id)?.name ?? w.details.batch ?? '');
+  const [fee, setFee] = useState<Fee>({ ...NO_FEE, fee: w.details.fee_agreed ?? '', pay_mode: w.details.pay_mode ?? '', pay_ref: w.details.pay_ref ?? '' });
+  const [done, setDone] = useState<Welcome | null>(null);
   const [back, setBack] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const d = w.details, set = (p: Partial<Student>) => setF((x) => ({ ...x, ...p }));
 
-  async function decide(decision: Decision, then = '') {
+  async function decide(decision: Decision) {
     setBusy(true); setErr('');
     try {
-      await adminApi(`/api/admin/crm/students/${w.student.id}/verify`, 'POST', decision === 'approve' ? { ...f, decision } : { decision, reason });
-      onClose();
-      if (then) router.push(then); else router.refresh();
+      const { welcome } = await adminApi<{ welcome: Welcome | null }>(`/api/admin/crm/students/${w.student.id}/verify`, 'POST', decision === 'approve' ? { ...f, ...(w.billed ? {} : fee), batch_name: batch, decision } : { decision, reason });
+      if (welcome) setDone(welcome); else { onClose(); router.refresh(); }
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   }
-  const field = (key: 'name' | 'phone' | 'guardian_name' | 'guardian_phone' | 'email' | 'dob' | 'school' | 'target' | 'joined', label: string, type = 'text') => (
+  const field = (key: 'name' | 'phone' | 'guardian_name' | 'guardian_phone' | 'email' | 'dob' | 'school' | 'joined', label: string, type = 'text') => (
     <label className="block"><span className={labelCls}>{label}</span><input type={type} className={inputCls} value={f[key]} onChange={(e) => set({ [key]: e.target.value })} /></label>
   );
   const said: [string, string][] = [['Batch', d.batch ?? ''], ['Fee agreed', d.fee_agreed ? inr(Number(d.fee_agreed)) : ''], ['Paid', Number(d.fee_paid) > 0 ? `${inr(Number(d.fee_paid))}${d.pay_mode ? ` by ${d.pay_mode}` : ''}` : ''], ['Reference', d.pay_ref ?? ''], ['Class', d.class ?? ''], ['Mode', d.mode ?? '']];
 
+  if (done) return <AdmissionDone w={done} onClose={() => { onClose(); router.refresh(); }} />;
   return (
     <Modal wide title={`Verify admission: ${w.student.name}`} onClose={onClose} footer={back ? <>
       <button className={btnSecondary} disabled={busy} onClick={() => setBack(false)}>Cancel</button>
       <button className={btnPrimary} disabled={busy || !reason.trim()} onClick={() => decide('back')}>{busy ? 'Saving…' : 'Send back'}</button>
     </> : <>
       <button className="mr-auto text-sm font-semibold text-red-600 hover:underline" disabled={busy} onClick={() => setBack(true)}>Send back to lead</button>
-      <button className={btnSecondary} disabled={busy} title="Joined online only. Stays a won lead, but not in offline students." onClick={() => decide('online')}>Online student only</button>
-      <button className={billing ? btnSecondary : btnPrimary} disabled={busy} onClick={() => decide('approve')}>{busy ? 'Saving…' : 'Approve'}</button>
-      {billing && <button className={btnPrimary} disabled={busy} onClick={() => decide('approve', `/admin/crm/invoices/new?student=${w.student.id}`)}>Approve and make fee invoice</button>}
+      <button className={btnPrimary} disabled={busy} onClick={() => decide('approve')}>{busy ? 'Saving…' : 'Approve admission'}</button>
     </>}>
       {err && <p role="alert" className="mb-3 text-sm text-red-600">{err}</p>}
       {back ? (
@@ -74,11 +78,12 @@ function VerifyForm({ w, batches, billing, onClose }: { w: Waiting; batches: Bat
         </div>
         <div className="grid sm:grid-cols-2 gap-3">
           {field('name', 'Student name *')}{field('phone', 'Student phone', 'tel')}{field('guardian_name', 'Parent name')}{field('guardian_phone', 'Parent phone (WhatsApp)', 'tel')}
-          <label className="block"><span className={labelCls}>Batch</span><select className={inputCls} value={f.batch_id ?? ''} onChange={(e) => set({ batch_id: Number(e.target.value) || null })}><option value="">Not decided</option>{batches.filter((b) => b.active).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
-          {field('joined', 'Joining date', 'date')}{field('target', 'Target exam and year')}{field('school', 'School / class')}{field('dob', 'Date of birth', 'date')}{field('email', 'Email', 'email')}
+          <BatchSelect label="Batch" blank="Not decided" batches={batches} value={batch} onChange={(v, o) => { setBatch(v); if (o?.rate && !fee.fee) setFee({ ...fee, fee: String(o.rate) }); }} />
+          {field('joined', 'Joining date', 'date')}<ListSelect free list="targets" label="Target exam and year" value={f.target} onChange={(target) => set({ target })} />{field('school', 'School / class')}{field('dob', 'Date of birth', 'date')}{field('email', 'Email', 'email')}
         </div>
         <fieldset className="mt-4"><legend className={labelCls}>Papers received</legend><div className="flex flex-wrap gap-x-5 gap-y-2">{DOCUMENTS.map((x) => <label key={x} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.documents.includes(x)} onChange={(e) => set({ documents: e.target.checked ? [...f.documents, x] : f.documents.filter((y) => y !== x) })} />{x}</label>)}</div></fieldset>
-        <p className="mt-4 text-xs text-gray-500">Approving gives the roll number. The fee counts only when it is recorded on an invoice.</p>
+        {billing && <FeeFields value={fee} onChange={setFee} billed={w.billed} />}
+        <p className="mt-4 text-xs text-gray-500">Approving gives the roll number. Write “Received now” only after you have checked the money yourself. A student in an online batch is listed under Online.</p>
       </>}
     </Modal>
   );

@@ -5,12 +5,12 @@ import { useRouter } from 'next/navigation';
 import { adminApi } from '@/lib/adminApi';
 import { billTotals, fmtDate, inr, QUOTE_STATUSES, quoteStatus, statusMeta, type Quotation } from '@/lib/crm';
 import { Badge, btnPrimary, btnSecondary, inputCls, labelCls } from '@/components/admin/AdminUI';
-import BillFields, { ShareButtons, Summary, type CatalogItem } from '@/components/crm/BillFields';
+import BillFields, { ShareButtons, Summary } from '@/components/crm/BillFields';
 
 export type QuotationDraft = Omit<Quotation, 'id' | 'created_at' | 'number' | 'total'> & { id?: number; number?: string };
 const card = 'bg-white rounded-2xl border border-[#E5E9F2] p-5';
 
-export default function QuotationEditor({ initial, catalog, homeState, instituteName, sharePath }: { initial: QuotationDraft; catalog: CatalogItem[]; homeState: string; instituteName: string; sharePath?: string }) {
+export default function QuotationEditor({ initial, homeState, instituteName, sharePath }: { initial: QuotationDraft; homeState: string; instituteName: string; sharePath?: string }) {
   const router = useRouter();
   const [q, setQ] = useState(initial);
   const [dirty, setDirty] = useState(false);
@@ -60,7 +60,7 @@ export default function QuotationEditor({ initial, catalog, homeState, institute
       <div className="grid xl:grid-cols-[1fr_320px] gap-5 items-start">
         <div className="space-y-5 min-w-0">
           <label className={`${card} block`}><span className={labelCls}>Subject</span><input disabled={locked} className={inputCls} value={q.subject} onChange={(e) => set({ subject: e.target.value })} placeholder="Fee proposal for CLAT 2028 classroom batch" /></label>
-          <BillFields d={q} set={set} catalog={catalog} disabled={locked} />
+          <BillFields d={q} set={set} disabled={locked} />
         </div>
         <aside className="xl:sticky xl:top-4 space-y-4">
           <div className={card}>

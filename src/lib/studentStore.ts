@@ -1,6 +1,8 @@
 import { byName } from './actor';
 import { todayISO, type Invoice } from './crm';
 import { deleteRow, deleteRows, getRow, insertRow, insertRows, leadPaid, listInvoices, listRows, logActivity, normalizeLead, StoreError, updateRow } from './crmStore';
+import { batchChoices, sameText } from './lists';
+import { websitePrograms } from './listStore';
 import { isDate } from './office';
 import { STUDENT_ATTENDANCE, STUDENT_STATUSES, type Batch, type OfflineTest, type Student, type StudentMark, type StudentName, type TestMark } from './students';
 
@@ -34,6 +36,17 @@ export async function saveBatch(id: number | null, b: Record<string, unknown>): 
   if (all.some((x) => x.id !== id && x.name.toLowerCase() === row.name.toLowerCase())) throw new StoreError('A batch with this name already exists', 409);
   if (!row.active && id !== null && (await listStudents()).some((s) => s.batch_id === id && s.status === 'active')) throw new StoreError('Students are still studying in this batch. Move them or mark them completed first.', 409);
   return toBatch(id === null ? await insertRow<Batch>('student_batches', row) : await updateRow<Batch>('student_batches', id, row));
+}
+
+/** The batch with this name. A batch that is only on the website yet gets its classroom batch now. */
+async function batchIdFor(input: unknown): Promise<number | null> {
+  const name = text(input, 80);
+  if (!name) return null;
+  const known = (await listBatches()).find((b) => sameText(b.name, name));
+  if (known) return known.id;
+  const site = batchChoices(await websitePrograms()).find((o) => sameText(o.value.slice(0, 80), name));
+  if (!site) throw new StoreError(`There is no batch called “${name}”`, 400);
+  return (await saveBatch(null, { name: site.value, course: site.value })).id;
 }
 
 export async function deleteBatch(id: number): Promise<void> {
@@ -100,6 +113,7 @@ export async function admitStudent(b: Record<string, unknown>, leadId: number | 
   if (leadId && !(await getRow('leads', leadId))) throw new StoreError('Lead not found', 404);
   const twin = all.find((s) => s.name.toLowerCase() === String(row.name).toLowerCase() && [s.phone, s.guardian_phone].some((p) => p && [row.phone, row.guardian_phone].includes(p)));
   if (twin && !b.allow_duplicate) throw new StoreError(`${twin.name} is already a student (${twin.roll})`, 409);
+  if ('batch_name' in b) row.batch_id = await batchIdFor(b.batch_name);
   await addWithRoll([row]);
   const student = (await listStudents()).find((s) => s.roll === row.roll)!;
   if (leadId) {
@@ -138,27 +152,28 @@ export async function dropPending(leadId: number): Promise<void> {
   if (s) await deleteRow('offline_students', s.id);
 }
 
-/** Office check: approve (gives the roll number), send back to the telecaller, or keep as an online student only. */
+/** Office check: approve (gives the roll number) or send back to the telecaller. */
 export async function verifyStudent(id: number, b: Record<string, unknown>): Promise<Student | null> {
   const before = await getStudent(id);
   if (!before) throw new StoreError('Student not found', 404);
   if (before.status !== 'pending') throw new StoreError('This student is already checked', 409);
   if (b.decision === 'approve') {
     const row: Record<string, unknown> = studentRow({ ...before, ...b, status: 'active' });
-    await checkBatch(row.batch_id as number | null);
+    if ('batch_name' in b) row.batch_id = await batchIdFor(b.batch_name);
+    else await checkBatch(row.batch_id as number | null);
     const student = toStudent(await withRoll([row], () => updateRow<Student>('offline_students', id, row)));
     if (before.lead_id) { await logActivity(before.lead_id, 'Status', `Admission checked: roll no. ${student.roll}`); await linkBills(before.lead_id, id); }
     return student;
   }
-  if (b.decision !== 'back' && b.decision !== 'online') throw new StoreError('Choose what to do with this admission', 400);
+  if (b.decision !== 'back') throw new StoreError('Choose what to do with this admission', 400);
   const reason = text(b.reason, 300);
-  if (b.decision === 'back' && !reason) throw new StoreError('Write why it is going back, so the telecaller knows what to do', 400);
-  if (b.decision === 'back' && (await listInvoices()).some((i) => i.status !== 'cancelled' && i.paid > 0 && (i.student_id === id || (before.lead_id && i.lead_id === before.lead_id)))) {
+  if (!reason) throw new StoreError('Write why it is going back, so the telecaller knows what to do', 400);
+  if ((await listInvoices()).some((i) => i.status !== 'cancelled' && i.paid > 0 && (i.student_id === id || (before.lead_id && i.lead_id === before.lead_id)))) {
     throw new StoreError('A fee is already recorded for this person. Cancel that invoice first.', 409);
   }
   await deleteRow('offline_students', id);
-  if (before.lead_id && b.decision === 'back') await updateRow('leads', before.lead_id, { status: 'fee_pending', follow_up: todayISO() });
-  await logActivity(before.lead_id, 'Status', b.decision === 'back' ? `Admission sent back: ${reason}` : 'Admission checked: online student only');
+  if (before.lead_id) await updateRow('leads', before.lead_id, { status: 'fee_pending', follow_up: todayISO() });
+  await logActivity(before.lead_id, 'Status', `Admission sent back: ${reason}`);
   return null;
 }
 
@@ -167,7 +182,8 @@ export async function editStudent(id: number, b: Record<string, unknown>): Promi
   if (!before) throw new StoreError('Student not found', 404);
   const row: Record<string, unknown> & { batch_id: number | null } = studentRow({ ...before, ...b });
   if (before.status === 'pending') Object.assign(row, { status: 'pending', left_on: '' });
-  if (row.batch_id !== before.batch_id) await checkBatch(row.batch_id);
+  if ('batch_name' in b) row.batch_id = await batchIdFor(b.batch_name);
+  else if (row.batch_id !== before.batch_id) await checkBatch(row.batch_id);
   return toStudent(await updateRow<Student>('offline_students', id, row));
 }
 

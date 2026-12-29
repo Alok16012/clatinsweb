@@ -2,7 +2,7 @@
 import { LEAD_CLASSES, LEAD_MODES } from './crm';
 
 export type FieldType = 'text' | 'phone' | 'email' | 'number' | 'textarea' | 'select';
-export type FormField = { key: string; label: string; type: FieldType; required: boolean; options: string[] };
+export type FormField = { key: string; label: string; type: FieldType; required: boolean; options: string[]; /** Courses with their headings, for the course question. */ choices?: { value: string; group?: string; parent?: string }[] };
 export type LeadForm = { id: number; slug: string; title: string; subtitle: string; source: string; fields: FormField[]; success_message: string; assign_to: string; active: boolean };
 /** What a visitor's browser gets. */
 export type PublicLeadForm = Pick<LeadForm, 'slug' | 'title' | 'subtitle' | 'fields'>;
@@ -34,13 +34,16 @@ export const digitsOf = (p: string) => p.replace(/\D/g, '');
 
 /** The first problem with the answers, or '' when they are fine. */
 export function answerProblem(fields: FormField[], values: Record<string, string>): string {
-  for (const q of fields) {
-    const v = (values[q.key] ?? '').trim();
-    if (!v) { if (q.required) return `${q.label} is required`; continue; }
-    if (q.type === 'phone' && (digitsOf(v).length < 10 || digitsOf(v).length > 13)) return `${q.label}: enter a 10-digit number`;
-    if (q.type === 'email' && !/^\S+@\S+\.\S+$/.test(v)) return `${q.label} is not valid`;
-    if (q.type === 'number' && !Number.isFinite(Number(v))) return `${q.label} must be a number`;
-    if (q.type === 'select' && !q.options.includes(v)) return `${q.label}: choose one of the options`;
-  }
+  for (const q of fields) { const p = fieldProblem(q, values[q.key] ?? ''); if (p) return `${q.label}: ${p}`; }
+  return '';
+}
+/** What is wrong with one answer, or ''. */
+export function fieldProblem(q: FormField, value: string): string {
+  const v = value.trim();
+  if (!v) return q.required ? (q.type === 'select' ? 'please choose one' : 'please fill this in') : '';
+  if (q.type === 'phone' && (digitsOf(v).length < 10 || digitsOf(v).length > 13)) return 'enter a 10-digit number';
+  if (q.type === 'email' && !/^\S+@\S+\.\S+$/.test(v)) return 'enter an email like name@gmail.com';
+  if (q.type === 'number' && !Number.isFinite(Number(v))) return 'enter a number';
+  if (q.type === 'select' && !q.options.includes(v)) return 'choose one of the options';
   return '';
 }

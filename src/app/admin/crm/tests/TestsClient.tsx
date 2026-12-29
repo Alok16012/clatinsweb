@@ -4,15 +4,20 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { btnGhost, btnPrimary, btnSecondary, inputCls, labelCls } from '@/components/admin/AdminUI';
 import Modal from '@/components/admin/Modal';
+import ModeTabs, { ModeBadge } from '@/components/crm/ModeTabs';
+import type { AppTest } from '@/lib/lmsStudents';
 import { adminApi } from '@/lib/adminApi';
 import { fmtDate, todayISO } from '@/lib/crm';
-import { CLAT_SECTIONS, maxMarks, type OfflineTest } from '@/lib/students';
+import { CLAT_SECTIONS, maxMarks, type Mode, type OfflineTest } from '@/lib/students';
 
 type Row = OfflineTest & { taken: number; best: number | null; average: number | null };
 type Draft = Pick<OfflineTest, 'name' | 'date' | 'batch_id' | 'sections'> & { id: number | null; taken: number };
 
-export default function TestsClient({ tests, batches, admin }: { tests: Row[]; batches: { id: number; name: string; active: boolean }[]; admin: boolean }) {
+export default function TestsClient({ tests, app, start, batches, admin }: { app: AppTest[]; start: Mode; tests: Row[]; batches: { id: number; name: string; active: boolean }[]; admin: boolean }) {
   const router = useRouter();
+  const [mode, setMode] = useState(start);
+  const rows = [...tests.map((t) => ({ online: false, date: t.date, t, a: undefined })), ...app.map((a) => ({ online: true, date: a.date, t: undefined, a }))]
+    .filter((r) => mode === 'all' || r.online === (mode === 'online')).sort((x, y) => y.date.localeCompare(x.date));
   const [d, setD] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -35,15 +40,22 @@ export default function TestsClient({ tests, batches, admin }: { tests: Row[]; b
   }
   return (
     <div>
-      <button className={`${btnPrimary} mb-4`} onClick={() => open({ id: null, taken: 0, name: '', date: todayISO(), batch_id: null, sections: [{ name: 'Marks', max: 100 }] })}>+ New test</button>
+      <div className="mb-4 flex flex-wrap items-center gap-3"><ModeTabs value={mode} onChange={setMode} counts={{ all: tests.length + app.length, offline: tests.length, online: app.length }} />
+      <button className={btnPrimary} onClick={() => open({ id: null, taken: 0, name: '', date: todayISO(), batch_id: null, sections: [{ name: 'Marks', max: 100 }] })}>+ New offline test</button></div>
       <div className="bg-white rounded-2xl border border-[#E5E9F2] overflow-x-auto">
         <table className="w-full text-sm min-w-[720px]">
-          <thead><tr className="text-left text-xs text-gray-500 border-b border-gray-100">{['Test', 'Batch', 'Out of', 'Students', 'Highest', 'Average', ''].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
+          <thead><tr className="text-left text-xs text-gray-500 border-b border-gray-100">{['Test', 'Batch / course', 'Out of', 'Students', 'Highest', 'Average', ''].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-gray-50">
-            {tests.length === 0 && <tr><td colSpan={7} className="px-4 py-12 text-center text-gray-500">No tests yet.</td></tr>}
-            {tests.map((t) => (
+            {rows.length === 0 && <tr><td colSpan={7} className="px-4 py-12 text-center text-gray-500">No tests yet.</td></tr>}
+            {rows.map(({ t, a }) => a ? (
+              <tr key={a.id}>
+                <td className="px-4 py-3"><Link href={`/admin/crm/tests/app/${a.id}`} className="font-semibold text-gray-900 hover:text-[#0056D2]">{a.name}</Link><div className="mt-0.5 flex items-center gap-2 text-xs text-gray-500">{fmtDate(a.date)}<ModeBadge online offline={false} /></div></td>
+                <td className="px-4">{a.course || 'Everyone'}</td><td className="px-4">{a.max}</td><td className="px-4">{a.taken}</td><td className="px-4">{a.best ?? '—'}</td><td className="px-4">{a.average ?? '—'}</td>
+                <td className="px-4 text-right"><Link className={btnGhost} href={`/admin/crm/tests/app/${a.id}`}>Results</Link></td>
+              </tr>
+            ) : (
               <tr key={t.id}>
-                <td className="px-4 py-3"><Link href={`/admin/crm/tests/${t.id}`} className="font-semibold text-gray-900 hover:text-[#0056D2]">{t.name}</Link><div className="text-xs text-gray-500">{fmtDate(t.date)}</div></td>
+                <td className="px-4 py-3"><Link href={`/admin/crm/tests/${t.id}`} className="font-semibold text-gray-900 hover:text-[#0056D2]">{t.name}</Link><div className="mt-0.5 flex items-center gap-2 text-xs text-gray-500">{fmtDate(t.date)}<ModeBadge online={false} offline /></div></td>
                 <td className="px-4">{batches.find((b) => b.id === t.batch_id)?.name ?? 'All batches'}</td><td className="px-4">{maxMarks(t)}</td><td className="px-4">{t.taken}</td><td className="px-4">{t.best ?? '—'}</td><td className="px-4">{t.average ?? '—'}</td>
                 <td className="px-4 text-right whitespace-nowrap"><Link className={btnGhost} href={`/admin/crm/tests/${t.id}`}>Marks</Link><button className={btnGhost} onClick={() => open({ id: t.id, taken: t.taken, name: t.name, date: t.date, batch_id: t.batch_id, sections: t.sections })}>Edit</button></td>
               </tr>

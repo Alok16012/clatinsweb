@@ -3,6 +3,7 @@ import { byName } from './actor';
 import { CALL_RESULTS, isClosedLead, LEAD_SOURCES, todayISO, type CrmLead, type LeadDetails } from './crm';
 import { activityRow, deleteRow, getRow, insertRow, insertRows, leadsByPhone, listLeads, listRows, logActivity, normalizeLead, StoreError, updateRow, updateRows } from './crmStore';
 import { answerProblem, digitsOf, FIELD_TYPES, KNOWN_FIELDS, slugify, THANKS, type FormField, type LeadForm } from './leadForms';
+import { isOption, shownOptions } from './listStore';
 import type { Member } from './office';
 import { listMembers } from './team';
 
@@ -108,7 +109,7 @@ export async function addLead(who: Session, b: Record<string, unknown>): Promise
   }
   const to = all ? (await assigner(text(b.assigned_to)))() : who.name;
   const lead = normalizeLead(await insertRow<Record<string, unknown>>('leads', {
-    name, phone, email: text(b.email), program: text(b.program), exam: text(b.exam, 80), message: text(b.message, 2000), source: text(b.source, 40) || 'walk-in', status: text(b.status, 40) || 'new',
+    name, phone, email: text(b.email), program: text(b.program), exam: text(b.exam, 80), message: text(b.message, 2000), source: text(b.source, 80) || 'walk-in', status: (await isOption('stages', text(b.status, 80))) ? text(b.status, 80) : 'new',
     notes: text(b.notes, 5000), follow_up: text(b.follow_up, 10), city: text(b.city), ...(to ? { assigned_to: to } : {}), ...withDetails(mergeDetails({}, b.details)),
   }));
   await logActivity(lead.id, 'Status', to && to !== byName() ? `Lead added and given to ${to}` : 'Lead added');
@@ -119,8 +120,8 @@ export async function addLead(who: Session, b: Record<string, unknown>): Promise
 export async function importLeads(b: Record<string, unknown>): Promise<{ added: number; skipped: string[] }> {
   const rows = (Array.isArray(b.rows) ? b.rows : []) as Record<string, unknown>[];
   if (!rows.length || rows.length > 1000) throw new StoreError('Paste between 1 and 1000 leads', 400);
-  const source = text(b.source, 40);
-  if (!(source in LEAD_SOURCES)) throw new StoreError('Choose where these leads came from', 400);
+  const source = text(b.source, 80);
+  if (!(await isOption('sources', source))) throw new StoreError('Choose where these leads came from', 400);
   const seen = new Set((await listLeads()).map((l) => last10(l.phone))), skipped: string[] = [];
   const fresh = rows.flatMap((r, i) => {
     const name = text(r?.name), phone = text(r?.phone, 20);
@@ -196,8 +197,14 @@ async function freeCaller(wanted = ''): Promise<string> {
 
 const toForm = (r: LeadForm): LeadForm => ({ id: Number(r.id), slug: r.slug, title: r.title, subtitle: r.subtitle ?? '', source: r.source || 'form', fields: Array.isArray(r.fields) ? r.fields : [], success_message: r.success_message ?? '', assign_to: r.assign_to ?? '', active: r.active !== false });
 export const listForms = async () => (await listRows<LeadForm>('lead_forms')).map(toForm);
-/** The live form at a public address. */
-export const formBySlug = async (slug: string) => (await listForms()).find((f) => f.active && f.slug === slug) ?? null;
+/** The live form at a public address. Its course question always offers the website's current courses. */
+export async function formBySlug(slug: string): Promise<LeadForm | null> {
+  const form = (await listForms()).find((f) => f.active && f.slug === slug);
+  if (!form) return null;
+  const courses = form.fields.some((f) => f.key === 'program') ? await shownOptions('programs') : [];
+  if (!courses.length) return form;
+  return { ...form, fields: form.fields.map((f) => (f.key === 'program' ? { ...f, type: 'select', options: courses.map((o) => o.value), choices: courses.map(({ value, group, parent }) => ({ value, group, parent })) } : f)) };
+}
 
 export async function saveForm(id: number | null, b: Record<string, unknown>): Promise<LeadForm> {
   const all = await listForms();
@@ -220,7 +227,7 @@ export async function saveForm(id: number | null, b: Record<string, unknown>): P
   if (!title) throw new StoreError('Give the form a title', 400);
   if (slug.length < 3) throw new StoreError('The link needs at least 3 letters or numbers', 400);
   if (all.some((f) => f.slug === slug && f.id !== id)) throw new StoreError('Another form already uses this link', 409);
-  const row = { slug, title, subtitle: text(b.subtitle, 300), source: text(b.source, 40) in LEAD_SOURCES ? text(b.source, 40) : 'form', fields, success_message: text(b.success_message, 300) || THANKS, assign_to: assign ? (await assigner(assign))() : '', active: b.active !== false };
+  const row = { slug, title, subtitle: text(b.subtitle, 300), source: (await isOption('sources', text(b.source, 80))) ? text(b.source, 80) : 'form', fields, success_message: text(b.success_message, 300) || THANKS, assign_to: assign ? (await assigner(assign))() : '', active: b.active !== false };
   return toForm(id === null ? await insertRow<LeadForm>('lead_forms', row) : await updateRow<LeadForm>('lead_forms', id, row));
 }
 

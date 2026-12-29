@@ -23,12 +23,20 @@ export const CLAT_SECTIONS: TestSection[] = [{ name: 'English', max: 24 }, { nam
 
 export type ClassSlot = { day: number; from: string; to: string; subject: string; teacher: string };
 export type Batch = { id: number; name: string; course: string; room: string; capacity: number; start_date: string; end_date: string; timetable: ClassSlot[]; active: boolean };
+export const NEW_BATCH: Omit<Batch, 'id'> = { name: '', course: '', room: '', capacity: 0, start_date: '', end_date: '', timetable: [], active: true };
+/** A batch on the Batches screen. `id` is null for one that is only on the website so far. */
+export type BatchCard = Omit<Batch, 'id'> & { id: number | null; site: boolean; online: boolean; hint: string; students: number };
 export type KitItem = { item: string; date: string };
 export type Student = {
   id: number; created_at: string; roll: string; name: string; phone: string; email: string; dob: string; guardian_name: string; guardian_phone: string;
   address: string; school: string; target: string; batch_id: number | null; joined: string; status: string; left_on: string;
   documents: string[]; kit: KitItem[]; notes: string; lead_id: number | null;
 };
+/** A student from the office register, the app, or both. `id` is 0 when they are only in the app. */
+export type Person = Student & { app_id: string; online: boolean; offline: boolean; batches: string[] };
+export const MODES = [{ value: 'all', label: 'All' }, { value: 'offline', label: 'Offline' }, { value: 'online', label: 'Online' }] as const;
+export type Mode = (typeof MODES)[number]['value'];
+export const inMode = (x: { online: boolean; offline: boolean }, mode: Mode) => mode === 'all' || x[mode];
 /** All a teacher sees of a student. */
 export type StudentName = Pick<Student, 'id' | 'roll' | 'name' | 'batch_id' | 'joined' | 'status'>;
 export type StudentMark = { student_id: number; batch_id: number; date: string; status: StudentAttendanceStatus };

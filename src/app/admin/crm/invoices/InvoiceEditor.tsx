@@ -3,15 +3,16 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { adminApi } from '@/lib/adminApi';
-import { fmtDate, inr, invoiceTotals, INVOICE_STATUSES, feeDues, isOverdue, PAYMENT_MODES, statusMeta, todayISO, type Invoice } from '@/lib/crm';
+import { fmtDate, inr, invoiceTotals, INVOICE_STATUSES, feeDues, isOverdue, statusMeta, todayISO, type Invoice } from '@/lib/crm';
 import { Badge, btnGhost, btnPrimary, btnSecondary, inputCls, labelCls } from '@/components/admin/AdminUI';
 import Instalments from './Instalments';
-import BillFields, { NumInput, ShareButtons, Summary, type CatalogItem } from '@/components/crm/BillFields';
+import ListSelect from '@/components/crm/ListSelect';
+import BillFields, { NumInput, ShareButtons, Summary } from '@/components/crm/BillFields';
 
 export type InvoiceDraft = Omit<Invoice, 'id' | 'created_at' | 'number' | 'total' | 'paid'> & { id?: number; number?: string };
 const card = 'bg-white rounded-2xl border border-[#E5E9F2] p-5';
 
-export default function InvoiceEditor({ initial, catalog, homeState, instituteName, sharePath }: { initial: InvoiceDraft; catalog: CatalogItem[]; homeState: string; instituteName: string; sharePath?: string }) {
+export default function InvoiceEditor({ initial, homeState, instituteName, sharePath }: { initial: InvoiceDraft; homeState: string; instituteName: string; sharePath?: string }) {
   const router = useRouter();
   const [inv, setInv] = useState(initial);
   const [dirty, setDirty] = useState(false);
@@ -93,15 +94,15 @@ export default function InvoiceEditor({ initial, catalog, homeState, instituteNa
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end rounded-xl bg-[#F7F9FB] p-3">
                     <label className="block"><span className={labelCls}>Amount (₹)</span><NumInput label="Payment amount" value={pay.amount} onChange={(amount) => setPay({ ...pay, amount })} /></label>
                     <label className="block"><span className={labelCls}>Date</span><input type="date" className={inputCls} value={pay.date} onChange={(e) => setPay({ ...pay, date: e.target.value })} /></label>
-                    <label className="block"><span className={labelCls}>Mode</span><select className={inputCls} value={pay.mode} onChange={(e) => setPay({ ...pay, mode: e.target.value })}>{PAYMENT_MODES.map((m) => <option key={m}>{m}</option>)}</select></label>
+                    <ListSelect list="payment_modes" label="Mode" blank="Choose" value={pay.mode} onChange={(mode) => setPay({ ...pay, mode })} />
                     <label className="block"><span className={labelCls}>UTR / cheque no.</span><input className={inputCls} value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} /></label>
-                    <button type="button" onClick={addPayment} disabled={busy || !(pay.amount > 0)} className={`${btnPrimary} col-span-2`}>Record payment</button>
+                    <button type="button" onClick={addPayment} disabled={busy || !(pay.amount > 0) || !pay.mode} className={`${btnPrimary} col-span-2`}>Record payment</button>
                     <button type="button" onClick={() => setPay({ ...pay, amount: t.balance })} className="col-span-2 text-left text-xs font-semibold text-[#0056D2]">Use full balance: {inr(t.balance)}</button>
                   </div>
                 ))}
             </section>
           )}
-          <BillFields d={inv} set={set} catalog={catalog} disabled={cancelled} />
+          <BillFields d={inv} set={set} disabled={cancelled} />
           {!cancelled && <Instalments total={t.total} dues={feeDues(inv)} plan={inv.installments ?? []} onChange={(installments) => set({ installments })} />}
         </div>
 

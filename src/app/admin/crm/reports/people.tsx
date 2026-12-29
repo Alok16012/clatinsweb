@@ -1,7 +1,8 @@
 import { StatCard } from '@/components/admin/AdminUI';
 import { listAttendance } from '@/lib/accounts';
-import { fmtDate, followUpDue, isClosedLead, LEAD_SOURCES, LEAD_STATUSES, todayISO, type Activity } from '@/lib/crm';
+import { fmtDate, followUpDue, isClosedLead, LEAD_SOURCES, todayISO, type Activity } from '@/lib/crm';
 import { listLeads, listRows } from '@/lib/crmStore';
+import { shownOptions } from '@/lib/listStore';
 import { leadPeople } from '@/lib/leadStore';
 import { before, buckets, change, dayOf, daysBetween, groupBy, percent, sum, within, type Period } from '@/lib/reports';
 import { attendanceRate, maxMarks } from '@/lib/students';
@@ -37,6 +38,7 @@ export const LeadChart = ({ n, p }: { n: LeadN; p: Period }) => {
 
 export async function LeadsReport({ p }: { p: Period }) {
   const [n, team] = await Promise.all([leadNumbers(p), leadPeople().catch(() => [])]);
+  const stages = await shownOptions('stages');
   const tag = `${p.from}-to-${p.to}`, joined = (list: typeof n.fresh) => list.filter((l) => l.status === 'converted').length;
   const split = (title: string, file: string, first: string, name: (l: (typeof n.fresh)[number]) => string) => (
     <ReportTable title={title} file={`${file}-${tag}`} cols={[{ name: first }, { name: 'New leads', kind: 'number' }, { name: 'Joined so far', kind: 'number' }, { name: 'Joined %', kind: 'percent' }]} rows={groupBy(n.fresh, name).map((g) => [g.label, g.value, joined(g.rows), percent(joined(g.rows), g.value)])} />
@@ -48,7 +50,7 @@ export async function LeadsReport({ p }: { p: Period }) {
       <LeadCards n={n} p={p} />
       <LeadChart n={n} p={p} />
       <div className="grid gap-6 lg:grid-cols-3">
-        <Bars title="Where they are now" rows={LEAD_STATUSES.map((s) => ({ label: s.label, value: n.fresh.filter((l) => l.status === s.value).length }))} max={13} empty="No new leads." />
+        <Bars title="Where they are now" rows={stages.map((s) => ({ label: s.label, value: n.fresh.filter((l) => l.status === s.value).length }))} max={stages.length} empty="No new leads." />
         <Bars title="What calls ended in" rows={groupBy(n.calls, (c) => (c.text.length > 30 ? 'Other notes' : c.text))} empty="No calls were logged." />
         <Bars title="Why leads were lost" rows={groupBy(gone, (l) => l.details.lost_reason || 'No reason noted')} empty="No leads were lost." />
       </div>

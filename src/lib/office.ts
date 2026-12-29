@@ -63,6 +63,16 @@ export function salaryDue(salary: number, s: Pick<ReturnType<typeof monthSummary
   return Math.max(0, Math.round((salary * (s.days - s.absent - s.half / 2 - s.beforeJoining)) / s.days));
 }
 
+/** What a salary was made of on the day it was paid. Kept with the payment, so later changes do not alter an old slip. */
+export type Slip = {
+  name: string; designation: string; joined: string; salary: number; due: number; extra: number; extra_note: string; less: number; less_note: string;
+  days: number; present: number; half: number; absent: number; leave: number; holiday: number; notMarked: number; beforeJoining: number;
+};
+export const slipOf = (m: Pick<Member, 'id' | 'name' | 'designation' | 'joined' | 'salary'>, month: string, records: Attendance[]): Slip => {
+  const { days, present, half, absent, leave, holiday, notMarked, beforeJoining } = monthSummary(m, month, records), s = { days, present, half, absent, leave, holiday, notMarked, beforeJoining };
+  return { name: m.name, designation: m.designation ?? '', joined: m.joined ?? '', salary: Number(m.salary) || 0, due: salaryDue(Number(m.salary) || 0, s), extra: 0, extra_note: '', less: 0, less_note: '', ...s };
+};
+
 /* ── Accounts ────────────────────────────────────────────────────────────── */
 
 export const ACCOUNT_KINDS = ['Cash', 'Bank', 'UPI / Wallet'] as const;

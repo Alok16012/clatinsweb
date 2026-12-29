@@ -58,6 +58,8 @@ src/data/db/invoices.json
 src/data/db/quotations.json
 src/data/db/crm_activities.json
 src/data/db/crm-settings.json
+src/data/db/crm-lists.json
+src/data/db/crm-slip-*.json
 src/data/db/team_members.json
 src/data/db/staff_attendance.json
 src/data/db/money_accounts.json

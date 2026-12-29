@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Badge, btnGhost, btnPrimary, btnSecondary, inputCls, labelCls } from '@/components/admin/AdminUI';
 import Modal from '@/components/admin/Modal';
+import ListSelect, { useList } from '@/components/crm/ListSelect';
 import { adminApi } from '@/lib/adminApi';
 import { LEAD_SOURCES } from '@/lib/crm';
 import { DEFAULT_FIELDS, FIELD_TYPES, KNOWN_FIELDS, slugify, THANKS, type FieldType, type FormField, type LeadForm } from '@/lib/leadForms';
@@ -12,10 +13,13 @@ type EditField = FormField & { id: number; optionText: string };
 type Draft = Omit<LeadForm, 'id' | 'fields'> & { id: number | null; fields: EditField[] };
 let nextId = 1;
 const edit = (f: FormField): EditField => ({ ...f, id: nextId++, optionText: f.options.join('\n') });
-const blank = (): Draft => ({ id: null, title: '', slug: '', subtitle: '', source: 'form', success_message: THANKS, assign_to: '', active: true, fields: DEFAULT_FIELDS.map(edit) });
+const blank = (): Omit<Draft, 'fields'> => ({ id: null, title: '', slug: '', subtitle: '', source: 'form', success_message: THANKS, assign_to: '', active: true });
 const linkOf = (slug: string) => `${typeof window === 'undefined' ? '' : window.location.origin}/f/${slug}`;
 
 export default function FormsClient({ initial, counts, team, sharing }: { initial: LeadForm[]; counts: Record<number, { n: number; won: number }>; team: string[]; sharing: boolean }) {
+  const classes = useList('classes').shown, exams = useList('exams').shown, modes = useList('modes').shown;
+  /** A ready-made question starts with the CRM's own choices. */
+  const fresh = (f: FormField) => { const own = { class: classes, exam: exams, mode: modes }[f.key]; return edit(own ? { ...f, options: own.map((o) => o.label) } : f); };
   const [forms, setForms] = useState(initial);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,7 +63,7 @@ export default function FormsClient({ initial, counts, team, sharing }: { initia
 
   return (
     <>
-      <div className="flex justify-end mb-4"><button className={btnPrimary} onClick={() => open(blank())}>+ New form</button></div>
+      <div className="flex justify-end mb-4"><button className={btnPrimary} onClick={() => open({ ...blank(), fields: DEFAULT_FIELDS.map(fresh) })}>+ New form</button></div>
       {!sharing && <p className="mb-4 rounded-xl px-4 py-3 text-sm bg-[#FDF0DC] text-[#7A3A0C]">New leads are not given to anyone yet. In <Link href="/admin/crm/team" className="font-semibold underline">Team &amp; access</Link>, turn on “Give new leads to this person automatically” for your telecallers.</p>}
       {forms.length === 0 ? (
         <div className="bg-white rounded-2xl border border-[#E5E9F2] px-5 py-12 text-center"><p className="font-semibold text-[#07133B]">No forms yet</p><p className="mt-1 text-sm text-gray-600">Make one for each place you use it: a school seminar, a banner, an Instagram ad. Then you can see which one brings admissions.</p></div>
@@ -92,7 +96,7 @@ export default function FormsClient({ initial, counts, team, sharing }: { initia
             <label><span className={labelCls}>Title *</span><input className={inputCls} value={draft.title} placeholder="Free CLAT counselling" onChange={(e) => set({ title: e.target.value, ...(!draft.id && draft.slug === slugify(draft.title) ? { slug: slugify(e.target.value) } : {}) })} /></label>
             <label><span className={labelCls}>Link: /f/…</span><input className={inputCls} value={draft.slug} placeholder="free-clat-counselling" onChange={(e) => set({ slug: e.target.value })} onBlur={() => set({ slug: slugify(draft.slug) })} /></label>
             <label className="sm:col-span-2"><span className={labelCls}>Line under the title</span><input className={inputCls} value={draft.subtitle} placeholder="Fill this in and our counsellor will call you" onChange={(e) => set({ subtitle: e.target.value })} /></label>
-            <label><span className={labelCls}>Where will you use it?</span><select className={inputCls} value={draft.source} onChange={(e) => set({ source: e.target.value })}>{Object.entries(LEAD_SOURCES).filter(([k]) => !['contact', 'admission', 'clat-navigator', 'list'].includes(k)).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            <ListSelect list="sources" label="Where will you use it?" blank={null} omit={['contact', 'admission', 'clat-navigator', 'list']} value={draft.source} onChange={(v) => set({ source: v || 'form' })} />
             <label><span className={labelCls}>Give these leads to</span><select className={inputCls} value={draft.assign_to} onChange={(e) => set({ assign_to: e.target.value })}><option value="">Share equally</option>{[...new Set([...(draft.assign_to ? [draft.assign_to] : []), ...team])].map((n) => <option key={n}>{n}</option>)}</select></label>
             <label className="sm:col-span-2"><span className={labelCls}>Message after sending</span><input className={inputCls} value={draft.success_message} onChange={(e) => set({ success_message: e.target.value })} /></label>
           </div>
@@ -114,6 +118,7 @@ export default function FormsClient({ initial, counts, team, sharing }: { initia
                       {!fixed && <button type="button" className={`${btnGhost} !text-red-600`} onClick={() => set({ fields: draft.fields.filter((x) => x.id !== f.id) })}>Remove</button>}
                     </span>
                   </div>
+                  {f.key === 'program' && <p className="mt-2 text-xs text-gray-600">People choose from the courses and batches on the website. New ones appear by themselves.</p>}
                   {f.type === 'select' && <label className="mt-2 block"><span className={labelCls}>Options, one on each line</span><textarea rows={3} className={inputCls} value={f.optionText} onChange={(e) => setField(f.id, { optionText: e.target.value })} /></label>}
                 </li>
               );
@@ -121,7 +126,7 @@ export default function FormsClient({ initial, counts, team, sharing }: { initia
           </ol>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-gray-600">Add:</span>
-            {unused.map((k) => <button key={k.key} type="button" className={btnGhost} style={{ border: '1px solid #E5E9F2' }} onClick={() => set({ fields: [...draft.fields, edit(k)] })}>{k.label}</button>)}
+            {unused.map((k) => <button key={k.key} type="button" className={btnGhost} style={{ border: '1px solid #E5E9F2' }} onClick={() => set({ fields: [...draft.fields, fresh(k)] })}>{k.label}</button>)}
             <button type="button" className={btnSecondary} onClick={() => set({ fields: [...draft.fields, edit({ key: 'new', label: '', type: 'text', required: false, options: [] })] })}>+ Your own question</button>
           </div>
         </Modal>

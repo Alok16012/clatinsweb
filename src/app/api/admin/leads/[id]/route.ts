@@ -3,6 +3,7 @@ import { adminHandler, str } from '@/lib/apiHelpers';
 import { deleteRow, deleteTimeline, listInvoices, logActivity, normalizeLead, StoreError, updateRow } from '@/lib/crmStore';
 import { LEAD_STATUSES, statusMeta, fmtDate } from '@/lib/crm';
 import { leadFor, mergeDetails, needAllLeads, stageAfterCall } from '@/lib/leadStore';
+import { isOption } from '@/lib/listStore';
 import { dropPending, studentFromLead } from '@/lib/studentStore';
 
 const EDITABLE = ['name', 'phone', 'email', 'program', 'exam', 'message', 'source', 'status', 'notes', 'follow_up', 'city', 'assigned_to'] as const;
@@ -24,7 +25,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     }
     if ('name' in patch && !patch.name) throw new StoreError('Name is required', 400);
     if ('phone' in patch && !patch.phone) throw new StoreError('Phone is required', 400);
-    if ('status' in patch && !LEAD_STATUSES.some((s) => s.value === patch.status)) throw new StoreError('Unknown status', 400);
+    if ('status' in patch && !(await isOption('stages', String(patch.status)))) throw new StoreError('Unknown status', 400);
     if ('assigned_to' in patch && leadScope(who) !== 'all') throw new StoreError('Only a counsellor or admin can give a lead to someone else', 403);
 
     const lead = Object.keys(patch).length ? normalizeLead(await updateRow<Record<string, unknown>>('leads', id, patch)) : before;

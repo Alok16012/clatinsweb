@@ -2,8 +2,8 @@
 import { useMemo, useState } from 'react';
 import { btnPrimary, inputCls, labelCls } from '@/components/admin/AdminUI';
 import Modal from '@/components/admin/Modal';
+import ListSelect from '@/components/crm/ListSelect';
 import { adminApi } from '@/lib/adminApi';
-import { LEAD_SOURCES } from '@/lib/crm';
 
 const COLUMNS = ['name', 'phone', 'class', 'program', 'city', 'guardian_name', 'notes'] as const;
 function parse(text: string) {
@@ -40,7 +40,7 @@ export default function ImportLeads({ team, sharing, onClose }: { team: string[]
         <textarea aria-label="Rows from Excel" rows={8} className={`${inputCls} font-mono text-xs`} value={sheet} onChange={(e) => setSheet(e.target.value)} />
         {rows.length > 0 && <p className="mt-2 text-xs text-gray-600">First row reads as: {rows[0].name || '?'}, phone {rows[0].phone || '–'}, class {rows[0].class || '–'}, course {rows[0].program || '–'}, city {rows[0].city || '–'}.</p>}
         <div className="mt-3 grid sm:grid-cols-2 gap-3">
-          <label><span className={labelCls}>Where are these leads from?</span><select className={inputCls} value={source} onChange={(e) => setSource(e.target.value)}>{Object.entries(LEAD_SOURCES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <ListSelect list="sources" label="Where are these leads from?" blank={null} value={source} onChange={(v) => setSource(v || 'list')} />
           <label><span className={labelCls}>Give them to</span><select className={inputCls} value={to} onChange={(e) => setTo(e.target.value)}><option value="">Nobody yet</option>{sharing && <option value="share">Share equally</option>}{team.map((n) => <option key={n}>{n}</option>)}</select></label>
         </div>
         <p className="mt-2 text-xs text-gray-500">Numbers that are already leads are skipped.</p>

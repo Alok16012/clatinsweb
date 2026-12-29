@@ -1,11 +1,11 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { billTotals, INDIAN_STATES, inr, taxLines, type Invoice, type InvoiceItem, type Quotation } from '@/lib/crm';
+import ListSelect from './ListSelect';
 import { btnGhost, inputCls, labelCls } from '@/components/admin/AdminUI';
 
 /** Everything an invoice form and a quotation form share: customer, items, discount, tax, terms. */
 export type BillDraft = Pick<Invoice & Quotation, 'date' | 'lead_id' | 'bill_name' | 'bill_guardian' | 'bill_phone' | 'bill_email' | 'bill_address' | 'bill_state' | 'bill_gstin' | 'items' | 'discount' | 'tax_percent' | 'notes' | 'terms'>;
-export type CatalogItem = { label: string; rate: number };
 
 const card = 'bg-white rounded-2xl border border-[#E5E9F2] p-5';
 
@@ -19,8 +19,8 @@ export function NumInput({ value, onChange, label, disabled }: { value: number; 
   );
 }
 
-export default function BillFields({ d, set, catalog, disabled }: {
-  d: BillDraft; set: (patch: Partial<BillDraft>) => void; catalog: CatalogItem[]; disabled?: boolean;
+export default function BillFields({ d, set, disabled }: {
+  d: BillDraft; set: (patch: Partial<BillDraft>) => void; disabled?: boolean;
 }) {
   const setItem = (i: number, patch: Partial<InvoiceItem>) => set({ items: d.items.map((it, j) => (j === i ? { ...it, ...patch } : it)) });
   const field = (label: string, key: 'bill_name' | 'bill_guardian' | 'bill_phone' | 'bill_email' | 'bill_gstin', type = 'text') => (
@@ -48,17 +48,11 @@ export default function BillFields({ d, set, catalog, disabled }: {
 
       <section className={card}>
         <h2 className="font-bold text-[#07133B] mb-3">Items</h2>
-        <datalist id="crm-catalog">{catalog.map((c) => <option key={c.label} value={c.label}>{c.rate ? inr(c.rate) : ''}</option>)}</datalist>
         <div className="space-y-3">
           {d.items.map((it, i) => (
             <div key={i} className="grid grid-cols-[1fr_1fr_36px] sm:grid-cols-[1fr_64px_110px_90px_36px] gap-2 items-end border-b border-gray-100 pb-3 sm:border-0 sm:pb-0">
-              <label className="col-span-3 sm:col-span-1 block"><span className={labelCls}>Description</span>
-                <input list="crm-catalog" className={inputCls} value={it.description} placeholder="Pick a batch or type"
-                  onChange={(e) => {
-                    const hit = catalog.find((c) => c.label === e.target.value);
-                    setItem(i, { description: e.target.value, ...(hit?.rate && !it.rate ? { rate: hit.rate } : {}) });
-                  }} />
-              </label>
+              <ListSelect free list="programs" label="Description" className="col-span-3 sm:col-span-1" disabled={disabled} placeholder="Pick a course or batch, or type" value={it.description}
+                onChange={(description, o) => setItem(i, { description, ...(o?.rate && !it.rate ? { rate: o.rate } : {}) })} />
               <label className="block"><span className={labelCls}>Qty</span><NumInput label="Quantity" value={it.qty} onChange={(qty) => setItem(i, { qty })} /></label>
               <label className="block"><span className={labelCls}>Rate (₹)</span><NumInput label="Rate" value={it.rate} onChange={(rate) => setItem(i, { rate })} /></label>
               <span className="hidden sm:block text-right text-sm font-semibold pb-3">{inr(it.qty * it.rate)}</span>

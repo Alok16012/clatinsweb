@@ -4,20 +4,21 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { adminApi } from '@/lib/adminApi';
 import { downloadCsv } from '@/lib/csv';
-import { CALL_RESULTS, fmtDate, followUpDue, isClosedLead, LEAD_CLASSES, LEAD_MODES, LEAD_SOURCES, LEAD_STATUSES, LOST_REASONS, PAYMENT_MODES, statusMeta, todayISO, waLink, type LeadDetails, type CrmLead, type Invoice, type Quotation } from '@/lib/crm';
+import { CALL_RESULTS, fmtDate, followUpDue, isClosedLead, LEAD_SOURCES, LEAD_STATUSES, statusMeta, todayISO, waLink, type LeadDetails, type CrmLead, type Invoice, type Quotation } from '@/lib/crm';
+import ListSelect, { BatchSelect, useList } from '@/components/crm/ListSelect';
+import type { Batch } from '@/lib/students';
 import LeadTimeline from './LeadTimeline';
 import ImportLeads from './ImportLeads';
 import Modal from '@/components/admin/Modal';
 import { btnGhost, btnPrimary, btnSecondary, inputCls, labelCls } from '@/components/admin/AdminUI';
 
-const MANUAL_SOURCES = ['walk-in', 'phone', 'whatsapp', 'referral', 'social', 'school-visit', 'banner', 'justdial', 'meta-ads', 'google-ads'];
 const blankLead = { name: '', phone: '', email: '', city: '', program: '', exam: 'CLAT', source: 'walk-in', status: 'new', notes: '', follow_up: '', message: '', assigned_to: '', details: {} as LeadDetails, allow_duplicate: false };
 const ADDED = [{ value: 'any', label: 'Added any time', from: 0 }, { value: 'today', label: 'Added today', from: 0 }, { value: 'week', label: 'Added in last 7 days', from: -6 }, { value: 'month', label: 'Added in last 30 days', from: -29 }];
 /** The date in India, as the times are stored in UTC. */
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
 /** `all` is false for telecallers, who only have their own leads. `sharing`: someone is set to receive new leads. */
-type Access = { lmsStudentsHref: string; billing: boolean; admission: boolean; team: string[]; all: boolean; sharing: boolean; batches: string[] };
+type Access = { lmsStudentsHref: string; billing: boolean; admission: boolean; team: string[]; all: boolean; sharing: boolean; batches: Pick<Batch, 'id' | 'name' | 'course' | 'active'>[] };
 
 export default function LeadsClient({ initialLeads, invoices, quotations, lmsStudentsHref, billing, admission, team, all, sharing, batches, me }: Access & { initialLeads: CrmLead[]; invoices: Invoice[]; quotations: Quotation[]; me: string }) {
   const router = useRouter();
@@ -37,6 +38,9 @@ export default function LeadsClient({ initialLeads, invoices, quotations, lmsStu
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const today = todayISO();
+  const { shown: stages } = useList('stages');
+  // A removed stage keeps its tab while leads are still in it.
+  const stageTabs = [...stages.map((s) => s.value), ...new Set(leads.map((l) => l.status).filter((v) => !stages.some((s) => s.value === v)))].map((v) => ({ hint: '', ...statusMeta(LEAD_STATUSES, v) }));
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: leads.length, followups: 0 };
@@ -111,7 +115,7 @@ export default function LeadsClient({ initialLeads, invoices, quotations, lmsStu
       shown.map((l) => [l.id, fmtDate(l.created_at), l.name, l.phone, l.email, l.city, l.program, l.exam, LEAD_SOURCES[l.source] ?? l.source, statusMeta(LEAD_STATUSES, l.status).label, l.assigned_to, l.follow_up, l.details.class, l.details.school, l.details.mode, l.details.guardian_name, l.details.guardian_phone, l.details.lost_reason, l.notes, l.message, Object.entries(l.details.answers ?? {}).map(([k, v]) => `${k}: ${v}`).join(' | ')]));
   }
 
-  const tabs = [{ value: 'all', label: 'All', hint: '' }, { value: 'followups', label: 'Follow-ups due', hint: 'Call these people today' }, ...LEAD_STATUSES];
+  const tabs = [{ value: 'all', label: 'All', hint: '' }, { value: 'followups', label: 'Follow-ups due', hint: 'Call these people today' }, ...stageTabs];
 
   return (
     <div>
@@ -208,7 +212,7 @@ export default function LeadsClient({ initialLeads, invoices, quotations, lmsStu
                     <select value={l.status} onChange={(e) => quickStatus(l, e.target.value)} aria-label={`Stage of ${l.name}`}
                       className="text-xs font-semibold rounded-full px-2.5 py-1 border-0 cursor-pointer focus:ring-2 focus:ring-[#B8D0FF]"
                       style={{ color: st.color, background: st.bg }}>
-                      {LEAD_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                      {(stages.some((s) => s.value === l.status) ? stages : [st, ...stages]).map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                     </select>
                   </td>
                   <td className="px-4 py-3 text-xs whitespace-nowrap" style={{ color: due ? '#B42318' : '#4B5563', fontWeight: due ? 600 : 400 }}>{l.follow_up ? fmtDate(l.follow_up) : '—'}{all && l.assigned_to && <div className="font-normal text-gray-500">{l.assigned_to}</div>}</td>
@@ -299,20 +303,17 @@ function LeadModal({ lead, busy, error, onClose, onSave, onDelete, onChange, lms
         <div><label className={labelCls}>Name *</label><input className={inputCls} value={f.name} onChange={(e) => set('name', e.target.value)} /></div>
         <div><label className={labelCls}>Phone *</label><input className={inputCls} value={f.phone} onChange={(e) => set('phone', e.target.value)} /></div>
         <div>
-          <label className={labelCls}>Stage</label>
-          <select className={inputCls} value={f.status} onChange={(e) => set('status', e.target.value)}>
-            {LEAD_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-          </select>
+          <ListSelect list="stages" label="Stage" blank={null} value={f.status} onChange={(v) => set('status', v || 'new')} />
           <p className="mt-1 text-xs text-gray-500">{LEAD_STATUSES.find((s) => s.value === f.status)?.hint}</p>
         </div>
-        {['not_interested', 'lost'].includes(f.status) && <Pick label="Why?" value={f.details.lost_reason} options={LOST_REASONS} onChange={(v) => setD('lost_reason', v)} />}
+        {['not_interested', 'lost'].includes(f.status) && <ListSelect list="lost_reasons" label="Why?" value={f.details.lost_reason ?? ''} onChange={(v) => setD('lost_reason', v)} />}
         {f.status === 'converted' && !isNew && (
           <div className="sm:col-span-2 grid sm:grid-cols-2 gap-3 rounded-xl border border-[#CAF4DE] bg-[#F4FCF7] p-3">
             <p className="sm:col-span-2 text-sm text-gray-700"><b className="text-[#0F7A4E]">Admission.</b> Save, and the student goes to the Students section for the office to verify.</p>
-            <Pick label="Batch" value={f.details.batch} options={batches} onChange={(v) => setD('batch', v)} />
+            <BatchSelect label="Batch" batches={batches} value={f.details.batch ?? ''} onChange={(v) => setD('batch', v)} />
             <div><label className={labelCls}>Fee agreed (₹)</label><input type="number" min={0} className={inputCls} value={f.details.fee_agreed ?? ''} onChange={(e) => setD('fee_agreed', e.target.value)} /></div>
             <div><label className={labelCls}>Paid now (₹)</label><input type="number" min={0} className={inputCls} value={f.details.fee_paid ?? ''} onChange={(e) => setD('fee_paid', e.target.value)} /></div>
-            <Pick label="Paid by" value={f.details.pay_mode} options={PAYMENT_MODES} onChange={(v) => setD('pay_mode', v)} />
+            <ListSelect list="payment_modes" label="Paid by" value={f.details.pay_mode ?? ''} onChange={(v) => setD('pay_mode', v)} />
             <div className="sm:col-span-2"><label className={labelCls}>UPI / receipt reference</label><input className={inputCls} value={f.details.pay_ref ?? ''} onChange={(e) => setD('pay_ref', e.target.value)} /></div>
           </div>
         )}
@@ -324,19 +325,14 @@ function LeadModal({ lead, busy, error, onClose, onSave, onDelete, onChange, lms
         <div className="sm:col-span-2"><label className={labelCls}>Notes (call summary, fee discussed…)</label><textarea rows={3} className={inputCls} value={f.notes} onChange={(e) => set('notes', e.target.value)} /></div>
         <div><label className={labelCls}>Parent name</label><input className={inputCls} value={f.details.guardian_name ?? ''} onChange={(e) => setD('guardian_name', e.target.value)} /></div>
         <div><label className={labelCls}>Parent phone</label><input className={inputCls} value={f.details.guardian_phone ?? ''} onChange={(e) => setD('guardian_phone', e.target.value)} /></div>
-        <Pick label="Class" value={f.details.class} options={LEAD_CLASSES} onChange={(v) => setD('class', v)} />
+        <ListSelect list="classes" label="Class" value={f.details.class ?? ''} onChange={(v) => setD('class', v)} />
         <div><label className={labelCls}>School / college</label><input className={inputCls} value={f.details.school ?? ''} onChange={(e) => setD('school', e.target.value)} /></div>
-        <Pick label="Classroom or online" value={f.details.mode} options={LEAD_MODES} onChange={(v) => setD('mode', v)} />
+        <ListSelect list="modes" label="Classroom or online" value={f.details.mode ?? ''} onChange={(v) => setD('mode', v)} />
         <div><label className={labelCls}>Email</label><input className={inputCls} value={f.email} onChange={(e) => set('email', e.target.value)} /></div>
         <div><label className={labelCls}>City</label><input className={inputCls} value={f.city} onChange={(e) => set('city', e.target.value)} /></div>
-        <div><label className={labelCls}>Program interested in</label><input className={inputCls} value={f.program} onChange={(e) => set('program', e.target.value)} placeholder="Offline Batch, Mock tests…" /></div>
-        <div><label className={labelCls}>Exam</label><input className={inputCls} value={f.exam} onChange={(e) => set('exam', e.target.value)} /></div>
-        <div>
-          <label className={labelCls}>Source</label>
-          <select className={inputCls} value={f.source} onChange={(e) => set('source', e.target.value)}>
-            {Array.from(new Set([f.source, ...MANUAL_SOURCES, 'contact', 'admission', 'form', 'list'])).map((s) => <option key={s} value={s}>{LEAD_SOURCES[s] ?? s}</option>)}
-          </select>
-        </div>
+        <ListSelect list="programs" label="Course interested in" blank="Not decided" value={f.program} onChange={(v) => set('program', v)} />
+        <ListSelect list="exams" label="Exam" value={f.exam} onChange={(v) => set('exam', v)} />
+        <ListSelect list="sources" label="Source" blank={null} value={f.source} onChange={(v) => set('source', v || 'walk-in')} />
         {!isNew && f.message && (
           <div className="sm:col-span-2 rounded-lg bg-[#F2F3F8] px-3 py-2 text-sm text-gray-700"><span className="text-xs font-semibold text-gray-500 block mb-0.5">Message from form</span>{f.message}</div>
         )}
@@ -346,12 +342,5 @@ function LeadModal({ lead, busy, error, onClose, onSave, onDelete, onChange, lms
       )}
       {lead && <LeadTimeline key={calls} leadId={lead.id} invoices={invoices} quotations={quotations} />}
     </Modal>
-  );
-}
-
-function Pick({ label, value = '', options, onChange }: { label: string; value?: string; options: readonly string[]; onChange: (v: string) => void }) {
-  return (
-    <label className="block"><span className={labelCls}>{label}</span><select className={inputCls} value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">Not known</option>{Array.from(new Set([...options, ...(value ? [value] : [])])).map((o) => <option key={o}>{o}</option>)}</select></label>
   );
 }

@@ -1,26 +1,36 @@
 import { DbNotice, PageHeader } from '@/components/admin/AdminUI';
 import { requirePage } from '@/lib/auth';
-import { getBatches } from '@/lib/getData';
-import type { Batch } from '@/lib/students';
-import { listBatches, listStudentNames } from '@/lib/studentStore';
+import { NEW_BATCH, type Batch, type BatchCard, type Person } from '@/lib/students';
+import { listBatches, listStudents } from '@/lib/studentStore';
 import { listStaffNames } from '@/lib/team';
+import { batchChoices, isOnlineBatch, sameText } from '@/lib/lists';
+import { shownOptions } from '@/lib/listStore';
+import { everyone } from '@/lib/people';
 import BatchesClient from './BatchesClient';
 
 export const dynamic = 'force-dynamic';
 
 export default async function BatchesPage() {
   await requirePage('students');
-  let batches: Batch[] = [], strength: Record<number, number> = {}, warning: string | undefined;
+  let batches: Batch[] = [], people: Person[] = [], warning: string | undefined;
   try {
-    const [b, students] = await Promise.all([listBatches(), listStudentNames()]);
+    const [b, students] = await Promise.all([listBatches(), listStudents()]);
     batches = b;
-    strength = Object.fromEntries(b.map((x) => [x.id, students.filter((s) => s.batch_id === x.id && s.status === 'active').length]));
+    people = (await everyone(students, b)).people.filter((p) => p.status === 'active');
   } catch (e) { warning = (e as Error).message; }
-  const [teachers, courses] = await Promise.all([listStaffNames().catch(() => []), getBatches().catch(() => [])]);
+  const programs = await shownOptions('programs').catch(() => []);
+  const site = batchChoices(programs), known = (name: string) => batches.find((b) => sameText(b.name, name.slice(0, 80)));
+  const strength = (name: string) => people.filter((p) => p.batches.some((x) => sameText(x, name))).length;
+  // The website's batches come first, in its own order. One without a timetable yet has no id.
+  const cards: BatchCard[] = [
+    ...site.map((o) => { const b = known(o.value); return { ...(b ?? { ...NEW_BATCH, name: o.value, course: o.value }), id: b?.id ?? null, site: true, online: !!o.online, hint: [o.parent, o.hint].filter(Boolean).join(' · '), students: strength(o.value) }; }),
+    ...batches.filter((b) => !site.some((o) => sameText(o.value.slice(0, 80), b.name))).map((b) => ({ ...b, site: false, online: isOnlineBatch(programs, b), hint: b.course, students: strength(b.name) })),
+  ];
+  const teachers = await listStaffNames().catch(() => []);
   return (
     <div className="max-w-7xl">
-      <div className="print:hidden"><PageHeader eyebrow="CRM · Offline students" title="Batches & timetable" subtitle="Classroom batches, seats and the weekly class timetable." /><DbNotice message={warning} /></div>
-      <BatchesClient batches={batches} strength={strength} teachers={teachers.filter((t) => t.active).map((t) => t.name)} courses={courses.map((c) => c.name)} />
+      <div className="print:hidden"><PageHeader eyebrow="CRM · Students" title="Batches & timetable" subtitle="Batches come from the website by themselves. Make their weekly timetable here." /><DbNotice message={warning} /></div>
+      <BatchesClient cards={cards} teachers={teachers.filter((t) => t.active).map((t) => t.name)} />
     </div>
   );
 }

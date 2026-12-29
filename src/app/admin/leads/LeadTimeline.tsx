@@ -1,8 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import ListSelect from '@/components/crm/ListSelect';
 import { adminApi } from '@/lib/adminApi';
-import { ACTIVITY_TYPES, fmtDate, inr, INVOICE_STATUSES, QUOTE_STATUSES, quoteStatus, statusMeta, type Activity, type Invoice, type Quotation } from '@/lib/crm';
+import { fmtDate, inr, INVOICE_STATUSES, QUOTE_STATUSES, quoteStatus, statusMeta, type Activity, type Invoice, type Quotation } from '@/lib/crm';
 import { Badge, btnSecondary, inputCls } from '@/components/admin/AdminUI';
 
 /** Everything that happened with one lead: documents, calls, notes and status changes. */
@@ -40,7 +41,7 @@ export default function LeadTimeline({ leadId, invoices, quotations }: { leadId:
       )}
       <h4 className="font-bold text-sm text-[#07133B] mb-2">Activity</h4>
       <div className="flex flex-col sm:flex-row gap-2">
-        <select aria-label="Activity type" value={type} onChange={(e) => setType(e.target.value)} className={`${inputCls} sm:!w-32`}>{ACTIVITY_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+        <ListSelect hideLabel list="activities" label="Activity type" blank={null} className="sm:w-36 shrink-0" value={type} onChange={(v) => setType(v || 'Note')} />
         <input aria-label="What happened" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && text.trim() && !busy) add(); }} placeholder="Parent asked about the morning batch" className={inputCls} />
         <button onClick={add} disabled={busy || !text.trim()} className={btnSecondary}>Log</button>
       </div>

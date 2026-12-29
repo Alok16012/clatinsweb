@@ -1,22 +1,25 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Badge, btnPrimary, btnSecondary, inputCls, labelCls, StatCard } from '@/components/admin/AdminUI';
 import Modal from '@/components/admin/Modal';
+import WhatsApp from '@/components/crm/WhatsApp';
 import { adminApi } from '@/lib/adminApi';
 import { fmtDate, inr, todayISO } from '@/lib/crm';
 import { downloadCsv } from '@/lib/csv';
 import { addMonths, monthLabel, type Entry, type MoneyAccount } from '@/lib/office';
 
-export type SalaryRow = { id: number; name: string; designation: string; salary: number; present: number; half: number; absent: number; leave: number; notMarked: number; beforeJoining: number; due: number; paid: Entry | null };
+export type SalaryRow = { id: number; name: string; designation: string; salary: number; present: number; half: number; absent: number; leave: number; notMarked: number; beforeJoining: number; due: number; phone: string; slipPath: string; paid: Entry | null };
 
-export default function SalariesClient({ rows, month, accounts, withoutSalary }: { rows: SalaryRow[]; month: string; accounts: MoneyAccount[]; withoutSalary: string[] }) {
+export default function SalariesClient({ rows, month, institute, accounts, withoutSalary }: { institute: string; rows: SalaryRow[]; month: string; accounts: MoneyAccount[]; withoutSalary: string[] }) {
   const router = useRouter();
   const now = todayISO().slice(0, 7);
-  const [pay, setPay] = useState<{ row: SalaryRow; amount: string; date: string; account_id: number; reference: string; note: string } | null>(null);
+  const [pay, setPay] = useState<{ row: SalaryRow; extra: string; extra_note: string; less: string; less_note: string; date: string; account_id: number; reference: string; note: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const go = (m: string) => m && router.push(`/admin/crm/salaries?month=${m}`);
+  const net = pay ? pay.row.due + (Number(pay.extra) || 0) - (Number(pay.less) || 0) : 0;
   const unpaid = rows.filter((r) => !r.paid);
 
   async function save() {
@@ -50,8 +53,8 @@ export default function SalariesClient({ rows, month, accounts, withoutSalary }:
                 <td className="px-4 py-3 text-left"><div className="font-semibold text-gray-900">{r.name}</div><div className="text-xs text-gray-500">{r.designation}</div></td>
                 <td className="px-3">{inr(r.salary)}</td><td className="px-3">{r.present}</td><td className="px-3">{r.half}</td><td className="px-3">{r.absent}</td><td className="px-3">{r.leave}</td>
                 <td className="px-3" style={r.notMarked ? { color: '#A1450F', fontWeight: 600 } : undefined}>{r.notMarked}</td><td className="px-3 font-bold">{inr(r.due)}</td>
-                <td className="px-4 whitespace-nowrap">{r.paid ? <span className="inline-flex flex-col items-end"><Badge label={`Paid ${inr(r.paid.amount)}`} color="#0F7A4E" bg="#CAF4DE" /><span className="text-[11px] text-gray-500 mt-0.5">{fmtDate(r.paid.date)}</span></span>
-                  : <button className={btnPrimary} onClick={() => { setErr(''); setPay({ row: r, amount: String(r.due), date: todayISO(), account_id: accounts[0]?.id ?? 0, reference: '', note: '' }); }}>Mark as paid</button>}</td>
+                <td className="px-4 py-3 whitespace-nowrap">{r.paid ? <span className="inline-flex flex-col items-end"><Badge label={`Paid ${inr(r.paid.amount)}`} color="#0F7A4E" bg="#CAF4DE" /><span className="text-[11px] text-gray-500 mt-0.5">{fmtDate(r.paid.date)}</span><span className="mt-1.5 flex gap-1.5"><Link href={`/admin/crm/salaries/${r.paid.id}`} className="rounded-lg bg-[#E7EEFF] px-3 py-1.5 text-xs font-semibold text-[#0056D2]">Salary slip</Link>{r.phone && <WhatsApp phone={r.phone} label="Send slip" text={() => `Dear ${r.name}, your salary of ${inr(r.paid!.amount)} for ${monthLabel(month)} has been paid. Salary slip: ${window.location.origin}${r.slipPath}\n${institute}`} />}</span></span>
+                  : <button className={btnPrimary} onClick={() => { setErr(''); setPay({ row: r, extra: '', extra_note: '', less: '', less_note: '', date: todayISO(), account_id: accounts[0]?.id ?? 0, reference: '', note: '' }); }}>Mark as paid</button>}</td>
               </tr>
             ))}
           </tbody>
@@ -61,15 +64,20 @@ export default function SalariesClient({ rows, month, accounts, withoutSalary }:
       {withoutSalary.length > 0 && <p className="mt-1 text-xs text-gray-500">No salary set: {withoutSalary.join(', ')}.</p>}
 
       {pay && (
-        <Modal title={`${pay.row.name}: ${monthLabel(month)}`} onClose={() => setPay(null)} footer={<button className={btnPrimary} onClick={save} disabled={busy || !(Number(pay.amount) > 0)}>{busy ? 'Saving…' : 'Mark as paid'}</button>}>
+        <Modal title={`${pay.row.name}: ${monthLabel(month)}`} onClose={() => setPay(null)} footer={<button className={btnPrimary} onClick={save} disabled={busy || !(net > 0)}>{busy ? 'Saving…' : `Mark ${inr(Math.max(0, net))} as paid`}</button>}>
           {err && <p role="alert" className="mb-3 text-sm text-red-600">{err}</p>}
-          <p className="text-sm text-gray-600 mb-3">This only records the payment. Pay the money yourself.</p>
+          <p className="text-sm text-gray-600 mb-3">This records the payment and makes the salary slip. Pay the money yourself.</p>
           <div className="grid sm:grid-cols-2 gap-3">
-            <label><span className={labelCls}>Amount paid (₹)</span><input type="number" min={0} className={inputCls} value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} /></label>
+            <p className="sm:col-span-2 flex justify-between rounded-xl bg-[#F7F9FB] px-4 py-3 text-sm"><span>Salary after attendance</span><b>{inr(pay.row.due)}</b></p>
+            <label><span className={labelCls}>Bonus or extra (₹)</span><input type="number" min={0} className={inputCls} value={pay.extra} onChange={(e) => setPay({ ...pay, extra: e.target.value })} /></label>
+            <label><span className={labelCls}>What for?</span><input className={inputCls} placeholder="Bonus" value={pay.extra_note} onChange={(e) => setPay({ ...pay, extra_note: e.target.value })} /></label>
+            <label><span className={labelCls}>Take off (₹)</span><input type="number" min={0} className={inputCls} value={pay.less} onChange={(e) => setPay({ ...pay, less: e.target.value })} /></label>
+            <label><span className={labelCls}>What for?</span><input className={inputCls} placeholder="Advance, PF, TDS" value={pay.less_note} onChange={(e) => setPay({ ...pay, less_note: e.target.value })} /></label>
+            <p className="sm:col-span-2 flex justify-between rounded-xl bg-[#E7EEFF] px-4 py-3 font-bold text-[#0056D2]"><span>To pay</span><span>{inr(net)}</span></p>
             <label><span className={labelCls}>Date</span><input type="date" max={todayISO()} className={inputCls} value={pay.date} onChange={(e) => setPay({ ...pay, date: e.target.value })} /></label>
             <label><span className={labelCls}>Paid from</span><select className={inputCls} value={pay.account_id} onChange={(e) => setPay({ ...pay, account_id: Number(e.target.value) })}>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
             <label><span className={labelCls}>UTR / cheque no.</span><input className={inputCls} value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} /></label>
-            <label className="sm:col-span-2"><span className={labelCls}>Note (bonus, advance taken off…)</span><input className={inputCls} value={pay.note} onChange={(e) => setPay({ ...pay, note: e.target.value })} /></label>
+            <label className="sm:col-span-2"><span className={labelCls}>Note for the accounts</span><input className={inputCls} value={pay.note} onChange={(e) => setPay({ ...pay, note: e.target.value })} /></label>
           </div>
         </Modal>
       )}

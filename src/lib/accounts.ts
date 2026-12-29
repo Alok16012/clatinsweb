@@ -1,7 +1,9 @@
+import { isOption } from './listStore';
 import { byName } from './actor';
 import { inr, PAYMENT_MODES, todayISO } from './crm';
-import { deleteRow, deleteRows, getRow, insertRow, insertRows, listInvoices, listRows, StoreError, updateRow } from './crmStore';
-import { ACCOUNT_KINDS, ENTRY_KINDS, isDate, isMonth, monthLabel, type Attendance, type AttendanceStatus, type Entry, type MemberRow, type MoneyAccount, ATTENDANCE } from './office';
+import { deleteRow, deleteRows, getRow, insertRow, insertRows, listInvoices, listRows, readContent, StoreError, updateRow, writeContent } from './crmStore';
+import { ACCOUNT_KINDS, ENTRY_KINDS, isDate, isMonth, monthLabel, slipOf, type Attendance, type AttendanceStatus, type Entry, type MemberRow, type MoneyAccount, ATTENDANCE, type Slip } from './office';
+import { toMember } from './team';
 import { isSupabaseConfigured } from './supabase';
 
 const text = (v: unknown, max = 200) => String(v ?? '').trim().slice(0, max);
@@ -27,9 +29,11 @@ export async function listAccounts(): Promise<MoneyAccount[]> {
 export async function saveAccount(id: number | null, b: Record<string, unknown>): Promise<MoneyAccount> {
   const all = await listAccounts();
   if (id !== null && !all.some((a) => a.id === id)) throw new StoreError('Account not found', 404);
+  const modes: string[] = [];
+  for (const m of new Set((Array.isArray(b.modes) ? b.modes : []).map((x) => text(x, 80)))) if (await isOption('payment_modes', m)) modes.push(m);
   const row = {
     name: text(b.name, 60), kind: ACCOUNT_KINDS.find((k) => k === b.kind) ?? 'Bank', opening_balance: money(b.opening_balance),
-    modes: PAYMENT_MODES.filter((m) => Array.isArray(b.modes) && b.modes.includes(m)) as string[], active: b.active !== false,
+    modes, active: b.active !== false,
   };
   const others = all.filter((a) => a.id !== id);
   if (!row.name) throw new StoreError('Account name is required', 400);
@@ -110,12 +114,30 @@ export async function paySalary(b: Record<string, unknown>): Promise<Entry> {
   const paid = (await listEntries()).find((e) => e.member_id === member.id && e.salary_month === month);
   const already = (e?: Entry) => new StoreError(`${member.name}'s salary for ${monthLabel(month)} is already paid${e ? ` (${inr(e.amount)})` : ''}`, 409);
   if (paid) throw already(paid);
-  const row = await entryRow({ ...b, kind: 'expense', category: 'Salary', party: member.name, note: text(b.note) || `Salary for ${monthLabel(month)}` });
+  const extra = money(b.extra), less = money(b.less);
+  if (extra < 0 || less < 0) throw new StoreError('Write the bonus and the deduction as plain amounts', 400);
+  const slip: Slip = { ...slipOf(toMember(member), month, await listAttendance(`${month}-01`, `${month}-31`)), extra, extra_note: text(b.extra_note, 80), less, less_note: text(b.less_note, 80) };
+  const amount = money(slip.due + extra - less);
+  if (!(amount > 0)) throw new StoreError('Nothing is left to pay after the deduction', 400);
+  const row = await entryRow({ ...b, amount, kind: 'expense', category: 'Salary', party: member.name, note: text(b.note) || `Salary for ${monthLabel(month)}` });
   try {
-    return toEntry(await insertRow<Entry>('account_entries', { ...row, member_id: member.id, salary_month: month, by_name: byName(), updated_by: '' }));
+    const entry = toEntry(await insertRow<Entry>('account_entries', { ...row, member_id: member.id, salary_month: month, by_name: byName(), updated_by: '' }));
+    // The payment counts even if this fails; the slip is then worked out from attendance.
+    await writeContent(`slip-${entry.id}`, slip).catch((e) => console.error('[salary] slip not kept:', e));
+    return entry;
   } catch (e) {
     throw e instanceof StoreError && e.status === 409 ? already() : e;
   }
+}
+
+/** Everything a salary slip shows. The amount paid always comes from the accounts. */
+export async function salarySlip(entryId: number): Promise<{ entry: Entry; slip: Slip; phone: string; account: string } | null> {
+  const raw = Number.isInteger(entryId) ? await getRow<Entry>('account_entries', entryId) : null;
+  if (!raw?.salary_month || !raw.member_id) return null;
+  const entry = toEntry(raw), month = entry.salary_month;
+  const [kept, member, records, accounts] = await Promise.all([readContent<Slip>(`slip-${entryId}`).catch(() => null), getRow<MemberRow>('team_members', entry.member_id!), listAttendance(`${month}-01`, `${month}-31`), listAccounts()]);
+  if (!kept && !member) return null;
+  return { entry, slip: kept ?? slipOf(toMember(member!), month, records), phone: member?.phone ?? '', account: accounts.find((a) => a.id === entry.account_id)?.kind ?? '' };
 }
 
 /* ── Staff attendance ────────────────────────────────────────────────────── */

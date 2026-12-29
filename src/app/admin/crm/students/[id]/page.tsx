@@ -9,6 +9,10 @@ import { listInvoices } from '@/lib/crmStore';
 import { attendanceRate, maxMarks, parentPhone, rankOf, STUDENT_ATTENDANCE, STUDENT_STATUSES } from '@/lib/students';
 import { getStudent, listBatches, listStudentMarks, listTestMarks, listTests } from '@/lib/studentStore';
 import StudentActions from './StudentActions';
+import AppPanels from '@/components/crm/AppPanels';
+import { ModeBadge } from '@/components/crm/ModeTabs';
+import { appRecord } from '@/lib/lmsStudents';
+import { everyone } from '@/lib/people';
 import Checklist from './Checklist';
 
 export const dynamic = 'force-dynamic';
@@ -19,6 +23,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   if (!s) notFound();
   const billing = can(who, 'billing');
   const [batches, allMarks, tests, testMarks, bills] = await Promise.all([listBatches(), listStudentMarks(), listTests(), listTestMarks(), billing ? listInvoices() : []]);
+  const app = (await everyone([s], batches)).people.find((p) => p.id === s.id), record = app?.app_id ? await appRecord(app.app_id) : null;
   const batch = batches.find((b) => b.id === s.batch_id);
   const marks = allMarks.filter((m) => m.student_id === s.id).sort((a, b) => b.date.localeCompare(a.date));
   const month = marks.filter((m) => m.date.startsWith(todayISO().slice(0, 7)));
@@ -41,7 +46,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         {billing && <Link href={`/admin/crm/invoices/new?student=${s.id}`} className={btnPrimary}>+ Fee invoice</Link>}
         <StudentActions student={s} batches={batches} />
       </>} />
-      <div className="mb-5"><Badge {...statusMeta(STUDENT_STATUSES, s.status)} />{s.status === 'pending' && <Link href="/admin/crm/students" className="ml-3 text-sm font-semibold text-[#0056D2]">Verify this admission →</Link>}</div>
+      <div className="mb-5"><Badge {...statusMeta(STUDENT_STATUSES, s.status)} /> {app && <ModeBadge {...app} />}{s.status === 'pending' && <Link href="/admin/crm/students" className="ml-3 text-sm font-semibold text-[#0056D2]">Verify this admission →</Link>}</div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard label="Attendance this month" value={rate(attendanceRate(month))} />
         <StatCard label="Attendance in all" value={rate(attendanceRate(marks))} hint={marks.length ? `Absent on ${marks.filter((m) => m.status === 'absent').length} of ${marks.length} days` : undefined} />
@@ -58,14 +63,15 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
             )}
           </Panel>
         )}
-        <Panel title="Test results">
+        <Panel title="Offline test results">
           {results.length === 0 ? <p className="px-5 py-6 text-sm text-gray-500 text-center">No marks yet.</p> : (
             <ul className="divide-y divide-gray-50">{results.map((r) => <li key={r.t.id}><Link href={`/admin/crm/tests/${r.t.id}`} className="px-5 py-3 flex items-center gap-3 text-sm hover:bg-gray-50"><span className="flex-1 min-w-0"><span className="block font-semibold text-gray-900 truncate">{r.t.name}</span><span className="text-xs text-gray-500">{fmtDate(r.t.date)}</span></span><b>{r.total}/{maxMarks(r.t)}</b><span className="text-xs text-gray-500 w-20 text-right">Rank {r.rank} of {r.of}</span></Link></li>)}</ul>
           )}
         </Panel>
-        <Panel title="Last 15 days marked">
+        <Panel title="Classroom attendance, last 15 days">
           {marks.length === 0 ? <p className="px-5 py-6 text-sm text-gray-500 text-center">No attendance yet.</p> : <ul className="p-4 flex flex-wrap gap-2">{marks.slice(0, 15).map((m) => { const st = statusMeta(STUDENT_ATTENDANCE, m.status); return <li key={m.date} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold" style={{ color: st.color, background: st.bg }}>{fmtDate(m.date).slice(0, 6)} · {st.label}</li>; })}</ul>}
         </Panel>
+        {record && <AppPanels r={record} billing={billing} />}
       </div>
     </div>
   );
