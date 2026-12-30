@@ -1,6 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { billTotals, INDIAN_STATES, inr, taxLines, type Invoice, type InvoiceItem, type Quotation } from '@/lib/crm';
+import { billTotals, discountLines, discountName, INDIAN_STATES, inr, taxLines, withDiscounts, type Invoice, type InvoiceItem, type Quotation } from '@/lib/crm';
+import DiscountFields from './DiscountFields';
 import ListSelect from './ListSelect';
 import { btnGhost, inputCls, labelCls } from '@/components/admin/AdminUI';
 
@@ -22,7 +23,8 @@ export function NumInput({ value, onChange, label, disabled }: { value: number; 
 export default function BillFields({ d, set, disabled }: {
   d: BillDraft; set: (patch: Partial<BillDraft>) => void; disabled?: boolean;
 }) {
-  const setItem = (i: number, patch: Partial<InvoiceItem>) => set({ items: d.items.map((it, j) => (j === i ? { ...it, ...patch } : it)) });
+  const setItems = (items: InvoiceItem[]) => set(withDiscounts(items, discountLines(d)));
+  const setItem = (i: number, patch: Partial<InvoiceItem>) => setItems(d.items.map((it, j) => (j === i ? { ...it, ...patch } : it)));
   const field = (label: string, key: 'bill_name' | 'bill_guardian' | 'bill_phone' | 'bill_email' | 'bill_gstin', type = 'text') => (
     <label className="block"><span className={labelCls}>{label}</span><input type={type} className={inputCls} value={d[key]} onChange={(e) => set({ [key]: e.target.value })} /></label>
   );
@@ -56,14 +58,14 @@ export default function BillFields({ d, set, disabled }: {
               <label className="block"><span className={labelCls}>Qty</span><NumInput label="Quantity" value={it.qty} onChange={(qty) => setItem(i, { qty })} /></label>
               <label className="block"><span className={labelCls}>Rate (₹)</span><NumInput label="Rate" value={it.rate} onChange={(rate) => setItem(i, { rate })} /></label>
               <span className="hidden sm:block text-right text-sm font-semibold pb-3">{inr(it.qty * it.rate)}</span>
-              <button type="button" onClick={() => set({ items: d.items.filter((_, j) => j !== i) })} disabled={d.items.length === 1} aria-label={`Remove item ${i + 1}`} className="h-10 w-9 rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-30">×</button>
+              <button type="button" onClick={() => setItems(d.items.filter((_, j) => j !== i))} disabled={d.items.length === 1} aria-label={`Remove item ${i + 1}`} className="h-10 w-9 rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-30">×</button>
             </div>
           ))}
         </div>
-        <button type="button" onClick={() => set({ items: [...d.items, { description: '', qty: 1, rate: 0 }] })} className={`${btnGhost} mt-3`}>+ Add item</button>
-        <div className="grid sm:grid-cols-2 gap-3 mt-4 pt-4 border-t border-gray-100">
-          <label className="block"><span className={labelCls}>Discount / scholarship (₹)</span><NumInput label="Discount" value={d.discount} onChange={(discount) => set({ discount })} /></label>
-          <label className="block"><span className={labelCls}>GST (%)</span><NumInput label="GST percent" value={d.tax_percent} onChange={(tax_percent) => set({ tax_percent })} /></label>
+        <button type="button" onClick={() => setItems([...d.items, { description: '', qty: 1, rate: 0 }])} className={`${btnGhost} mt-3`}>+ Add item</button>
+        <div className="grid gap-3 mt-4 pt-4 border-t border-gray-100">
+          <DiscountFields base={billTotals(d).subtotal} lines={discountLines(d)} onChange={(lines) => set(withDiscounts(d.items, lines))} />
+          <label className="block sm:w-1/3"><span className={labelCls}>GST (%)</span><NumInput label="GST percent" value={d.tax_percent} onChange={(tax_percent) => set({ tax_percent })} /></label>
         </div>
       </section>
 
@@ -81,7 +83,7 @@ export function Summary({ d, homeState, children }: { d: BillDraft; homeState: s
   return (
     <dl className="text-sm space-y-1.5 text-gray-600">
       {row('Subtotal', inr(t.subtotal))}
-      {t.discount > 0 && row('Discount', `− ${inr(t.discount)}`)}
+      {discountLines(d).filter((l) => l.amount > 0).map((l) => row(discountName(l), `− ${inr(l.amount)}`))}
       {taxLines(t.tax, d.tax_percent, d.bill_state, homeState).map((l) => row(l.label, inr(l.amount)))}
       {row('Total', inr(t.total), 'pt-2 border-t border-gray-100 font-bold text-base text-[#07133B]')}
       {children}

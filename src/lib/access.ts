@@ -36,11 +36,13 @@ export const ROLES: Role[] = [
   { name: 'Content writer', about: 'Website pages and blogs', areas: ['website'] },
   { name: 'Academic head',  about: 'LMS, students, tests and their report', areas: ['students', 'classes', 'rep_students', 'lms'] },
 ];
+/** Ready-made roles still in use: not removed, and not replaced by an own role of the same name. */
+export const readyRoles = (removed: string[], custom: CustomRole[]) => ROLES.filter((r) => !removed.includes(r.name) && !custom.some((c) => c.name.toLowerCase() === r.name.toLowerCase()));
 /** The name of someone's access: their own role, a ready-made one with exactly these ticks, or 'Custom'. */
-export function roleOf(m: { is_admin: boolean; areas: readonly Area[]; role_id?: number | null }, custom: CustomRole[] = []): string {
+export function roleOf(m: { is_admin: boolean; areas: readonly Area[]; role_id?: number | null }, custom: CustomRole[], ready: Role[]): string {
   if (m.is_admin) return 'Admin';
   const own = custom.find((r) => r.id === m.role_id);
-  return own?.name ?? ROLES.find((r) => r.areas.length === m.areas.length && r.areas.every((a) => m.areas.includes(a)))?.name ?? 'Custom';
+  return own?.name ?? ready.find((r) => r.areas.length === m.areas.length && r.areas.every((a) => m.areas.includes(a)))?.name ?? 'Custom';
 }
 export type Area = (typeof AREAS)[number]['value'];
 /** 'admin' = only the owner and full-access members. */

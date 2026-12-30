@@ -1,7 +1,7 @@
 import type { Session } from './access';
 import { can } from './access';
 import { byName } from './actor';
-import { fmtDate, inr, invoiceTotals, todayISO, type Invoice } from './crm';
+import { cleanDiscounts, discountLines, discountName, discountSum, fmtDate, inr, invoiceTotals, priced, todayISO, withDiscounts, type Discount, type Invoice } from './crm';
 import { studentBill } from './crmPage';
 import { insertNumbered, invoiceRow, listInvoices, logActivity, normalizeInvoice, settingsOrDefault, StoreError } from './crmStore';
 import { docPath } from './docLink';
@@ -14,11 +14,13 @@ export type Welcome = { student: { id: number; name: string; roll: string }; pho
 
 /** Checked before the admission is saved, so a wrong fee never leaves half an admission behind. */
 export async function admissionFee(who: Session, b: Record<string, unknown>) {
-  const none = { fee: 0, paid: 0, mode: '', reference: '' };
+  const none = { fee: 0, off: [] as Discount[], paid: 0, mode: '', reference: '' };
   if (!can(who, 'billing')) return none;
   const n = (v: unknown, what: string) => { const x = Number(v || 0); if (!Number.isFinite(x) || x < 0) throw new StoreError(`${what} is not valid`, 400); return Math.round(x * 100) / 100; };
-  const f = { fee: n(b.fee, 'The fee'), paid: n(b.paid_now, 'The amount paid'), mode: String(b.pay_mode ?? '').trim(), reference: String(b.pay_ref ?? '').trim().slice(0, 160) };
-  if (f.paid > f.fee) throw new StoreError('The amount paid is more than the fee', 400);
+  const f = { fee: n(b.fee, 'The fee'), off: priced(cleanDiscounts(b.discounts), n(b.fee, 'The fee')), paid: n(b.paid_now, 'The amount paid'), mode: String(b.pay_mode ?? '').trim(), reference: String(b.pay_ref ?? '').trim().slice(0, 160) };
+  const net = f.fee - discountSum(f.off);
+  if (net < 0) throw new StoreError('The discounts are more than the course fee', 400);
+  if (f.paid > net) throw new StoreError(`The amount paid is more than the fee${f.off.length ? ` after discount (${inr(net)})` : ''}`, 400);
   if (f.paid && !(f.mode && await isOption('payment_modes', f.mode))) throw new StoreError('Choose how the fee was paid', 400);
   return f;
 }
@@ -33,15 +35,16 @@ export async function welcome(who: Session, student: Student, f: Awaited<ReturnT
     if (!inv && f.fee > 0) {
       const bill = await studentBill(student, s.tax_percent, s.invoice_terms);
       const payments = f.paid ? [{ date: todayISO(), amount: f.paid, mode: f.mode, reference: f.reference, by: byName() }] : [];
-      inv = normalizeInvoice(await insertNumbered<Invoice>('invoices', (number) => invoiceRow({ ...bill, items: [{ ...bill.items[0], rate: f.fee }], due_date: todayISO(s.invoice_due_days), student_id: student.id, payments, status: '' }, number)));
+      inv = normalizeInvoice(await insertNumbered<Invoice>('invoices', (number) => invoiceRow({ ...bill, ...withDiscounts([{ ...bill.items[0], rate: f.fee }], f.off), due_date: todayISO(s.invoice_due_days), student_id: student.id, payments, status: '' }, number)));
       await logActivity(inv.lead_id, 'Invoice', `Invoice ${inv.number} created for ${inr(inv.total)}${f.paid ? `, ${inr(f.paid)} received by ${f.mode}` : ''}`);
     }
   } catch (e) { console.error('[admission] invoice:', e); problem = `The admission is saved, but the invoice could not be made: ${(e as Error).message}`; }
-  const t = inv && invoiceTotals(inv);
+  const t = inv && invoiceTotals(inv), off = inv ? discountLines(inv) : [];
   const lines = [
     `Dear ${student.guardian_name || student.name}, welcome to ${s.name}! The admission of ${student.name} is confirmed.`, '',
     `Roll no.: ${student.roll}`, ...(batch ? [`Batch: ${batch}`] : []), `Joining date: ${fmtDate(student.joined)}`,
-    ...(t ? [`Fee: ${inr(t.total)}, paid ${inr(t.paid)}, balance ${inr(t.balance)}`] : []),
+    ...(t && off.length ? [`Course fee: ${inr(t.subtotal)}`, ...off.map((l) => `${discountName(l)}: − ${inr(l.amount)}`)] : []),
+    ...(t ? [`${off.length ? 'Fee to pay' : 'Fee'}: ${inr(t.total)}, paid ${inr(t.paid)}, balance ${inr(t.balance)}`] : []),
     ...(s.phone ? [`For any help call ${s.phone}.`] : []), ...(inv ? ['', `Fee invoice ${inv.number}:`] : []),
   ];
   return {

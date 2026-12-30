@@ -1,9 +1,9 @@
 import { readJSON, writeJSON } from './dataStore';
 import { isSupabaseConfigured, supabaseAdmin } from './supabase';
 import { byName } from './actor';
-import type { Activity, CrmLead, CrmSettings, Invoice, InvoicePayment, Quotation } from './crm';
+import type { Activity, CrmLead, CrmSettings, Invoice, InvoiceItem, InvoicePayment, Quotation } from './crm';
 import { isDate } from './office';
-import { billTotals, DEFAULT_SETTINGS, invoiceTotals, inr, QUOTE_STATUSES, todayISO } from './crm';
+import { billTotals, cleanDiscounts, discountSum, DEFAULT_SETTINGS, invoiceTotals, inr, QUOTE_STATUSES, todayISO } from './crm';
 
 /**
  * Storage for CRM / LMS records.
@@ -207,9 +207,12 @@ export const normalizeQuotation = (q: Quotation): Quotation => ({
 
 /** Fields shared by both documents, cleaned and checked. */
 function billRow(body: Partial<Invoice & Quotation>) {
-  const items = (body.items ?? [])
+  const items: InvoiceItem[] = (body.items ?? [])
     .map((it) => ({ description: text(it.description), qty: num(it.qty), rate: num(it.rate), ...(text(it.sac) ? { sac: text(it.sac) } : {}) }))
     .filter((it) => it.description || it.rate);
+  // The discount's parts are kept only while they add up to it.
+  const off = cleanDiscounts(body.items?.find((it) => it.off)?.off);
+  if (items[0] && off.length && discountSum(off) === num(body.discount)) items[0] = { ...items[0], off };
   const row = {
     date: text(body.date) || todayISO(),
     bill_name: text(body.bill_name), bill_phone: text(body.bill_phone), bill_email: text(body.bill_email), bill_address: text(body.bill_address),

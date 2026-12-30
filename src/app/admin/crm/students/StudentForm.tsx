@@ -7,7 +7,7 @@ import ListSelect, { BatchSelect } from '@/components/crm/ListSelect';
 import { adminApi } from '@/lib/adminApi';
 import { todayISO } from '@/lib/crm';
 import type { Welcome } from '@/lib/admission';
-import { AdmissionDone, FeeFields, NO_FEE, type Fee } from './Admission';
+import { AdmissionDone, FeeFields, NO_FEE, useBatchFee, withFee, type Fee } from './Admission';
 import { STUDENT_STATUSES, type Batch, type Student } from '@/lib/students';
 
 export type StudentDraft = Partial<Student> & { batch_name?: string; fee?: string; billed?: string };
@@ -18,6 +18,7 @@ export default function StudentForm({ initial, batches, billing, onClose }: { in
   const [f, setF] = useState<StudentDraft>({ joined: todayISO(), status: 'active', ...initial });
   const [batch, setBatch] = useState(batches.find((b) => b.id === initial.batch_id)?.name ?? initial.batch_name ?? '');
   const [fee, setFee] = useState<Fee>({ ...NO_FEE, fee: initial.fee ?? '' });
+  const feeOf = useBatchFee();
   const [done, setDone] = useState<Welcome | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -43,7 +44,7 @@ export default function StudentForm({ initial, batches, billing, onClose }: { in
       <div className="grid sm:grid-cols-2 gap-3">
         {field('name', 'Student name *')}{field('phone', 'Student phone', 'tel')}
         {field('guardian_name', 'Parent / guardian name')}{field('guardian_phone', 'Parent phone (WhatsApp)', 'tel')}
-        <BatchSelect label="Batch" blank="Not decided" batches={batches} value={batch} onChange={(v, o) => { setBatch(v); if (o?.rate && !fee.fee) setFee({ ...fee, fee: String(o.rate) }); }} />
+        <BatchSelect label="Batch" blank="Not decided" batches={batches} value={batch} onChange={(v, o) => { setBatch(v); if (o?.rate && (!fee.fee || Number(fee.fee) === feeOf(batch))) setFee(withFee(fee, String(o.rate))); }} />
         {field('joined', 'Joining date', 'date')}
         <ListSelect free list="targets" label="Target exam and year" placeholder="CLAT 2028" value={f.target ?? ''} onChange={(target) => set({ target })} />{field('school', 'School / class', 'text', 'DAV, class 12')}
         {field('dob', 'Date of birth', 'date')}{field('email', 'Email', 'email')}
@@ -52,7 +53,7 @@ export default function StudentForm({ initial, batches, billing, onClose }: { in
         <label className="block sm:col-span-2"><span className={labelCls}>Address</span><textarea rows={2} className={inputCls} value={f.address ?? ''} onChange={(e) => set({ address: e.target.value })} /></label>
         <label className="block sm:col-span-2"><span className={labelCls}>Notes</span><textarea rows={2} className={inputCls} value={f.notes ?? ''} onChange={(e) => set({ notes: e.target.value })} /></label>
       </div>
-      {!f.id && billing && <FeeFields value={fee} onChange={setFee} billed={f.billed} />}
+      {!f.id && billing && <FeeFields batch={batch} value={fee} onChange={setFee} billed={f.billed} />}
     </Modal>
   );
 }

@@ -90,7 +90,11 @@ export const LEAD_SOURCES: Record<string, string> = {
 export type Activity = { id: number; created_at: string; lead_id: number; type: string; text: string; by_name?: string };
 export const ACTIVITY_TYPES = ['Call', 'WhatsApp', 'Meeting', 'Email', 'Note'] as const;
 
-export type InvoiceItem = { description: string; qty: number; rate: number; sac?: string };
+/** One reason for a lower fee. With `percent`, the amount follows the fee. */
+export type Discount = { label: string; amount: number; percent?: number };
+export const DISCOUNTS = ['Course discount', 'Scholarship', 'Additional discount'];
+/** `off` is kept on the first item only: how the bill's discount is made up. */
+export type InvoiceItem = { description: string; qty: number; rate: number; sac?: string; off?: Discount[] };
 /** `receipt` is given once by the server and never reused, so printed receipts stay valid. */
 export type InvoicePayment = { date: string; amount: number; mode: string; reference: string; receipt?: string; by?: string };
 
@@ -167,6 +171,29 @@ export function billTotals(d: Pick<BillDoc, 'items' | 'discount' | 'tax_percent'
   const taxable = r2(subtotal - discount);
   const tax = r2((taxable * Math.max(Number(d.tax_percent) || 0, 0)) / 100);
   return { subtotal, discount, taxable, tax, total: r2(taxable + tax) };
+}
+
+/** Percent discounts worked out again for this fee. */
+export const priced = (lines: Discount[], base: number): Discount[] => lines.map((l) => (l.percent === undefined ? l : { ...l, amount: r2((base * l.percent) / 100) }));
+export const discountSum = (lines: Discount[]) => r2(lines.reduce((s, l) => s + l.amount, 0));
+/** The discounts of a bill, one by one. Older bills have a single amount. */
+export function discountLines(d: Pick<BillDoc, 'items' | 'discount'>): Discount[] {
+  const off = d.items?.[0]?.off ?? [];
+  if (off.length && discountSum(off) === r2(d.discount)) return off;
+  return d.discount > 0 ? [{ label: 'Discount / scholarship', amount: d.discount }] : [];
+}
+export const discountName = (l: Discount) => (l.percent ? `${l.label} (${l.percent}%)` : l.label);
+/** Items and discount that belong together, with percentages worked out for these items. */
+export function withDiscounts(items: InvoiceItem[], lines: Discount[]): Pick<BillDoc, 'items' | 'discount'> {
+  const off = priced(lines, billTotals({ items, discount: 0, tax_percent: 0 }).subtotal);
+  return { items: items.map(({ off: _, ...it }, i) => (i === 0 && off.length ? { ...it, off } : it)), discount: discountSum(off) };
+}
+/** Discounts sent by a browser: known shape only, empty ones dropped. */
+export function cleanDiscounts(v: unknown): Discount[] {
+  return (Array.isArray(v) ? v : []).slice(0, 10).flatMap((l) => {
+    const label = String(l?.label ?? '').trim().slice(0, 60), amount = r2(Number(l?.amount) || 0), percent = Number(l?.percent) || 0;
+    return label && (amount > 0 || percent > 0) ? [{ label, amount, ...(percent > 0 ? { percent } : {}) }] : [];
+  });
 }
 
 /** GST split: same state → CGST + SGST, another state → IGST. */

@@ -1,7 +1,7 @@
 import QRCode from 'qrcode';
 import type { ReactNode } from 'react';
 import {
-  amountInWords, billTotals, feeDues, fmtDate, inr, INVOICE_STATUSES, invoiceTotals, QUOTE_STATUSES, quoteStatus, statusMeta, taxLines,
+  amountInWords, billTotals, discountLines, discountName, feeDues, fmtDate, inr, INVOICE_STATUSES, invoiceTotals, QUOTE_STATUSES, quoteStatus, statusMeta, taxLines,
   type CrmSettings, type Invoice, type InvoicePayment, type Quotation,
 } from '@/lib/crm';
 
@@ -110,7 +110,7 @@ function Totals({ d, s, children }: { d: Invoice | Quotation; s: CrmSettings; ch
       </div>
       <dl className="w-full sm:w-[270px] print:w-[270px] shrink-0 space-y-1">
         <Row k="Subtotal" v={money(t.subtotal)} />
-        {t.discount > 0 && <Row k="Discount / scholarship" v={`− ${money(t.discount)}`} color="#0F7A4E" />}
+        {discountLines(d).filter((l) => l.amount > 0).map((l) => <Row key={l.label} k={discountName(l)} v={`− ${money(l.amount)}`} color="#0F7A4E" />)}
         {t.tax > 0 && t.discount > 0 && <Row k="Taxable value" v={money(t.taxable)} />}
         {taxLines(t.tax, d.tax_percent, d.bill_state, s.state).map((l) => <Row key={l.label} k={l.label} v={money(l.amount)} />)}
         <div className="!mt-2 rounded px-3 py-2 text-[15px] text-white" style={{ background: BLUE }}><Row k="Total" v={money(t.total)} strong /></div>

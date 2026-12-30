@@ -7,7 +7,7 @@ import ListSelect, { BatchSelect } from '@/components/crm/ListSelect';
 import { adminApi } from '@/lib/adminApi';
 import { fmtDate, inr, type LeadDetails } from '@/lib/crm';
 import type { Welcome } from '@/lib/admission';
-import { AdmissionDone, FeeFields, NO_FEE, type Fee } from './Admission';
+import { AdmissionDone, FeeFields, NO_FEE, useBatchFee, withFee, type Fee } from './Admission';
 import { DOCUMENTS, type Batch, type Student } from '@/lib/students';
 
 /** A won lead waiting for the office. `twin` is a student who already has this number. */
@@ -39,6 +39,7 @@ function VerifyForm({ w, batches, billing, onClose }: { w: Waiting; batches: Bat
   const [f, setF] = useState(w.student);
   const [batch, setBatch] = useState(batches.find((b) => b.id === w.student.batch_id)?.name ?? w.details.batch ?? '');
   const [fee, setFee] = useState<Fee>({ ...NO_FEE, fee: w.details.fee_agreed ?? '', pay_mode: w.details.pay_mode ?? '', pay_ref: w.details.pay_ref ?? '' });
+  const feeOf = useBatchFee();
   const [done, setDone] = useState<Welcome | null>(null);
   const [back, setBack] = useState(false);
   const [reason, setReason] = useState('');
@@ -78,11 +79,11 @@ function VerifyForm({ w, batches, billing, onClose }: { w: Waiting; batches: Bat
         </div>
         <div className="grid sm:grid-cols-2 gap-3">
           {field('name', 'Student name *')}{field('phone', 'Student phone', 'tel')}{field('guardian_name', 'Parent name')}{field('guardian_phone', 'Parent phone (WhatsApp)', 'tel')}
-          <BatchSelect label="Batch" blank="Not decided" batches={batches} value={batch} onChange={(v, o) => { setBatch(v); if (o?.rate && !fee.fee) setFee({ ...fee, fee: String(o.rate) }); }} />
+          <BatchSelect label="Batch" blank="Not decided" batches={batches} value={batch} onChange={(v, o) => { setBatch(v); if (o?.rate && (!fee.fee || Number(fee.fee) === feeOf(batch))) setFee(withFee(fee, String(o.rate))); }} />
           {field('joined', 'Joining date', 'date')}<ListSelect free list="targets" label="Target exam and year" value={f.target} onChange={(target) => set({ target })} />{field('school', 'School / class')}{field('dob', 'Date of birth', 'date')}{field('email', 'Email', 'email')}
         </div>
         <fieldset className="mt-4"><legend className={labelCls}>Papers received</legend><div className="flex flex-wrap gap-x-5 gap-y-2">{DOCUMENTS.map((x) => <label key={x} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.documents.includes(x)} onChange={(e) => set({ documents: e.target.checked ? [...f.documents, x] : f.documents.filter((y) => y !== x) })} />{x}</label>)}</div></fieldset>
-        {billing && <FeeFields value={fee} onChange={setFee} billed={w.billed} />}
+        {billing && <FeeFields batch={batch} value={fee} onChange={setFee} billed={w.billed} />}
         <p className="mt-4 text-xs text-gray-500">Approving gives the roll number. Write “Received now” only after you have checked the money yourself. A student in an online batch is listed under Online.</p>
       </>}
     </Modal>

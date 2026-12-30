@@ -1,7 +1,7 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { AREAS, ROLES, type Area, type CustomRole, type Session } from './access';
-import { deleteRow, getRow, insertRow, listRows, StoreError, updateRow, updateRows } from './crmStore';
+import { AREAS, readyRoles, roleOf, type Area, type CustomRole, type Session } from './access';
+import { deleteRow, getRow, insertRow, listRows, readContent, StoreError, updateRow, updateRows, writeContent } from './crmStore';
 import { isDate, type Attendance, type Entry, type Member, type MemberRow, type StaffName } from './office';
 
 /** Team members: staff records, with an optional login of their own. */
@@ -81,25 +81,47 @@ function cleanAreas(v: unknown): Area[] {
 export const listRoles = async (): Promise<CustomRole[]> =>
   (await listRows<CustomRole>('crm_roles')).map((r) => ({ id: Number(r.id), name: r.name, about: r.about ?? '', areas: cleanAreas(r.areas) })).sort(byNameOrder);
 
-/** Everyone who has the role gets its new access at once. */
+/** Names of ready-made roles the admin deleted or changed. */
+export const removedRoles = async (): Promise<string[]> => (await readContent<{ removed: string[] }>('roles'))?.removed ?? [];
+/** A ready-made role that is still in use, and the people who have it. They are known by its exact ticks. */
+async function readyRole(name: unknown) {
+  const [custom, removed, members] = await Promise.all([listRoles(), removedRoles(), listMembers()]);
+  const ready = readyRoles(removed, custom);
+  if (!ready.some((r) => r.name === name)) throw new StoreError('Role not found. Reload the page.', 404);
+  return { name: String(name), removed, people: members.filter((m) => !m.is_admin && m.areas.length > 0 && roleOf(m, custom, ready) === name) };
+}
+const inUse = (people: { name: string }[]) => { if (people.length) throw new StoreError(`${people.map((m) => m.name).join(', ')} ${people.length === 1 ? 'has' : 'have'} this role. Give them another role first.`, 409); };
+export async function deleteReadyRole(name: string): Promise<void> {
+  const r = await readyRole(name);
+  inUse(r.people);
+  await writeContent('roles', { removed: [...r.removed, r.name] });
+}
+export async function restoreReadyRole(name: string): Promise<void> {
+  if ((await listRoles()).some((r) => r.name.toLowerCase() === name.toLowerCase())) throw new StoreError('There is already a role with this name', 409);
+  await writeContent('roles', { removed: (await removedRoles()).filter((n) => n !== name) });
+}
+
+/** Everyone who has the role gets its new access at once. Changing a ready-made role (`replaces`) turns it into an own one. */
 export async function saveRole(id: number | null, b: Record<string, unknown>): Promise<CustomRole> {
-  const all = await listRoles();
+  const [all, removed] = await Promise.all([listRoles(), removedRoles()]);
+  const old = id === null && b.replaces ? await readyRole(b.replaces) : null;
   if (id !== null && !all.some((r) => r.id === id)) throw new StoreError('Role not found', 404);
   const row = { name: text(b.name, 60), about: text(b.about, 160), areas: cleanAreas(b.areas) };
   if (!row.name) throw new StoreError('Give the role a name', 400);
   if (!row.areas.length) throw new StoreError('Tick at least one thing this role can open', 400);
-  if ([...ROLES.map((r) => r.name), 'Admin', 'Custom', ...all.filter((r) => r.id !== id).map((r) => r.name)].some((n) => n.toLowerCase() === row.name.toLowerCase())) throw new StoreError('There is already a role with this name', 409);
+  if ([...readyRoles(removed, all).map((r) => r.name).filter((n) => n !== old?.name), 'Admin', 'Custom', ...all.filter((r) => r.id !== id).map((r) => r.name)].some((n) => n.toLowerCase() === row.name.toLowerCase())) throw new StoreError('There is already a role with this name', 409);
   const saved = id === null ? await insertRow<CustomRole>('crm_roles', row) : await updateRow<CustomRole>('crm_roles', id, row);
-  if (id !== null) {
-    const opensLeads = row.areas.includes('leads') || row.areas.includes('my_leads');
-    await updateRows('team_members', 'role_id', [id], { areas: row.areas, ...(opensLeads ? {} : { takes_leads: false }) });
+  const opensLeads = row.areas.includes('leads') || row.areas.includes('my_leads'), access = { areas: row.areas, ...(opensLeads ? {} : { takes_leads: false }) };
+  if (id !== null) await updateRows('team_members', 'role_id', [id], access);
+  if (old) {
+    if (old.people.length) await updateRows('team_members', 'id', old.people.map((m) => m.id), { ...access, role_id: Number(saved.id) });
+    await writeContent('roles', { removed: [...old.removed, old.name] });
   }
   return { id: Number(saved.id), ...row };
 }
 
 export async function deleteRole(id: number): Promise<void> {
-  const people = (await listMembers()).filter((m) => m.role_id === id).map((m) => m.name);
-  if (people.length) throw new StoreError(`${people.join(', ')} ${people.length === 1 ? 'has' : 'have'} this role. Give them another role first.`, 409);
+  inUse((await listMembers()).filter((m) => m.role_id === id));
   await deleteRow('crm_roles', id);
 }
 

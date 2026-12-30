@@ -1,12 +1,13 @@
 'use client';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
+import CourseOptions from '@/components/CourseOptions';
 import { fieldProblem, type FormField, type PublicLeadForm } from '@/lib/leadForms';
 
 const HINTS: Record<string, string> = { name: 'name', phone: 'tel', email: 'email', city: 'address-level2' };
 const HOLDERS: Record<string, string> = { phone: '10-digit number', email: 'name@gmail.com' };
-/** Few choices are buttons to tap; a long list, such as the courses, opens the phone's own picker. */
-const asButtons = (f: FormField) => f.type === 'select' && !f.choices && f.options.length <= 8;
+/** Short questions share a line on the phone, so the whole form fits one screen. */
+const isShort = (f: FormField) => f.label.length <= 22 && (f.key === 'city' || (f.type === 'select' && !f.choices && f.options.every((o) => o.length <= 18)));
 
 export default function PublicForm({ form, phone }: { form: PublicLeadForm; phone: string }) {
   const ref = useRef<HTMLFormElement>(null);
@@ -42,42 +43,41 @@ export default function PublicForm({ form, phone }: { form: PublicLeadForm; phon
     </div>
   );
 
+  // Pairs of short questions sit side by side; one left alone takes the full line.
+  const wide = new Set<string>();
+  let half = '';
+  for (const f of form.fields) {
+    if (isShort(f)) half = half ? '' : f.key;
+    else { wide.add(f.key); if (half) wide.add(half); half = ''; }
+  }
+  if (half) wide.add(half);
+
   const field = (f: FormField) => {
     const bad = wrong[f.key], id = `q-${f.key}`, value = values[f.key] ?? '';
-    const box = `w-full rounded-xl border bg-white px-4 text-base text-gray-900 placeholder:text-gray-500 focus:outline-none focus:border-[#0056D2] focus:ring-3 focus:ring-[#D3E1FF] ${bad ? 'border-red-500' : 'border-[#CBD5E6]'}`;
+    const box = 'block w-full rounded-xl bg-transparent px-3 pt-6 pb-1.5 text-base text-gray-900 placeholder:text-gray-400 focus:outline-none';
     const common = { id, name: f.key, value, 'aria-required': f.required, 'aria-invalid': !!bad, 'aria-describedby': bad ? `${id}-e` : undefined, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => set(f.key, e.target.value) };
-    const title = <>{f.label}{!f.required && <span className="font-normal text-gray-500"> (optional)</span>}</>;
-    const problem = bad && <p id={`${id}-e`} className="mt-1.5 text-sm font-medium text-red-700">{bad[0].toUpperCase() + bad.slice(1)}</p>;
-    if (asButtons(f)) return (
-      <fieldset key={f.key} aria-describedby={bad ? `${id}-e` : undefined}>
-        <legend className="mb-2 text-[15px] font-semibold text-[#07133B]">{title}</legend>
-        <div className="flex flex-wrap gap-2">{f.options.map((o) => (
-          <label key={o} className={`relative flex min-h-11 cursor-pointer items-center rounded-xl border px-4 text-[15px] font-medium focus-within:ring-3 focus-within:ring-[#D3E1FF] ${value === o ? 'border-[#0056D2] bg-[#0056D2] text-white' : `bg-white text-gray-800 hover:border-[#0056D2] ${bad ? 'border-red-500' : 'border-[#CBD5E6]'}`}`}>
-            <input type="radio" name={f.key} value={o} checked={value === o} onChange={() => set(f.key, o)} onClick={() => { if (value === o && !f.required) set(f.key, ''); }} className="absolute inset-0 cursor-pointer opacity-0" />{o}</label>))}</div>
-        {problem}
-      </fieldset>
-    );
-    const groups = [...new Set((f.choices ?? []).map((c) => c.group ?? ''))];
     return (
-      <div key={f.key}>
-        <label htmlFor={id} className="mb-2 block text-[15px] font-semibold text-[#07133B]">{title}</label>
-        {f.type === 'textarea' ? <textarea rows={3} {...common} maxLength={2000} className={`${box} py-3`} />
-          : f.type === 'select' ? (
-            <div className="relative"><select {...common} className={`${box} h-13 appearance-none truncate !pr-11 ${value ? '' : '!text-gray-500'}`}><option value="">Choose one</option>
-              {f.choices ? groups.map((g) => <optgroup key={g} label={g || 'Courses'}>{f.choices!.filter((c) => (c.group ?? '') === g).map((c) => <option key={c.value} value={c.value}>{c.parent ? `\u00a0\u00a0\u00a0${c.value}` : c.value}</option>)}</optgroup>) : f.options.map((o) => <option key={o}>{o}</option>)}</select>
-              <svg aria-hidden="true" viewBox="0 0 20 20" className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 8 4 4 4-4" /></svg></div>
-          ) : <input {...common} className={`${box} h-13`} autoComplete={HINTS[f.key]} placeholder={HOLDERS[f.type]} type={{ phone: 'tel', email: 'email', number: 'text', text: 'text' }[f.type]} inputMode={f.type === 'phone' ? 'tel' : f.type === 'number' ? 'decimal' : undefined} maxLength={200} />}
-        {problem}
+      <div key={f.key} className={`min-w-0 ${wide.has(f.key) ? 'col-span-2' : ''}`}>
+        <div className={`relative rounded-xl border bg-white transition-colors focus-within:border-[#0056D2] focus-within:ring-3 focus-within:ring-[#D3E1FF] ${bad ? 'border-red-500' : 'border-[#CBD5E6]'}`}>
+          <label htmlFor={id} className="pointer-events-none absolute inset-x-3 top-2 truncate text-[11px] leading-4 font-medium sm:text-xs text-gray-600">{f.label}{f.required && <span className="text-red-600"> *</span>}</label>
+          {f.type === 'textarea' ? <textarea rows={2} {...common} maxLength={2000} className={`${box} resize-none`} />
+            : f.type === 'select' ? <>
+              <select {...common} className={`${box} h-14 cursor-pointer appearance-none truncate !pr-9 ${value ? '' : '!text-gray-500'}`}><option value="">Select</option>
+                {f.choices ? <CourseOptions choices={f.choices} /> : f.options.map((o) => <option key={o}>{o}</option>)}</select>
+              <svg aria-hidden="true" viewBox="0 0 20 20" className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[#0056D2]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 8 4 4 4-4" /></svg>
+            </> : <input {...common} className={`${box} h-14`} autoComplete={HINTS[f.key]} placeholder={HOLDERS[f.type]} type={{ phone: 'tel', email: 'email', number: 'text', text: 'text' }[f.type]} inputMode={f.type === 'phone' ? 'tel' : f.type === 'number' ? 'decimal' : undefined} maxLength={200} />}
+        </div>
+        {bad && <p id={`${id}-e`} className="mt-1 text-[13px] font-medium text-red-700">{bad[0].toUpperCase() + bad.slice(1)}</p>}
       </div>
     );
   };
   return (
-    <form ref={ref} onSubmit={send} noValidate className="space-y-5">
-      {form.fields.map(field)}
+    <form ref={ref} onSubmit={send} noValidate>
+      <div className="grid grid-cols-2 items-start gap-2.5 sm:gap-3">{form.fields.map(field)}</div>
       <div aria-hidden="true" className="absolute -left-[9999px]"><label>Website<input tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} /></label></div>
-      {err && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{err}</p>}
-      <button disabled={busy} className="!mt-7 min-h-13 w-full rounded-xl bg-[#0056D2] text-base font-bold text-white transition-colors hover:bg-[#0047B3] disabled:opacity-60">{busy ? 'Sending…' : 'Send my details'}</button>
-      <p className="!mt-3 text-center text-xs leading-relaxed text-gray-600">We use your details only to contact you about CLATians courses.</p>
+      {err && <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{err}</p>}
+      <button disabled={busy} className="mt-4 min-h-13 w-full rounded-xl bg-[#0056D2] text-base font-bold text-white transition-colors hover:bg-[#0047B3] disabled:opacity-60">{busy ? 'Sending…' : 'Request a call back'}</button>
+      <p className="mt-3 text-center text-xs leading-relaxed text-gray-600">We use your details only to contact you about our courses. <Link href="/privacy-policy" target="_blank" className="underline">Privacy policy</Link></p>
     </form>
   );
 }
