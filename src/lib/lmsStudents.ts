@@ -13,7 +13,8 @@ export type AppResult = { id: string; name: string; total: number; max: number; 
 
 export const appConnected = () => !!lmsPool();
 const istDay = (v: string) => utc(v).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-const r1 = (n: number) => Math.round(n * 10) / 10;
+/** Two decimals: CLAT marking takes off 0.25 for a wrong answer. */
+const r2 = (n: number) => Math.round(n * 100) / 100;
 
 async function ask<T>(sql: string, args: unknown[] = []): Promise<T[] | null> {
   const db = lmsPool();
@@ -66,11 +67,11 @@ const BEST = "SELECT DISTINCT ON (a.test_id, a.user_id) a.*, COUNT(*) OVER (PART
 export async function appTests(): Promise<AppTest[] | null> {
   const rows = await ask<{ id: string; title: string; type: string; created_at: string; course: string | null; max: number | null; taken: string; best: number | null; average: number | null; last: string | null }>(`SELECT t.id, t.title, t.type, t.created_at, c.name AS course, COALESCE(MAX(b.total), (SELECT SUM(q.marks) FROM questions q WHERE q.test_id = t.id)) AS max, COUNT(b.id) AS taken, MAX(b.score) AS best, AVG(b.score) AS average, MAX(b.submitted_at) AS last
     FROM tests t LEFT JOIN courses c ON c.id = t.course_id LEFT JOIN (${BEST}) b ON b.test_id = t.id WHERE t.status <> 'draft' OR b.id IS NOT NULL GROUP BY t.id, c.name`);
-  return rows && rows.map((r) => ({ id: r.id, name: r.title, type: r.type, course: r.course ?? '', date: istDay(r.last ?? r.created_at), max: r1(Number(r.max) || 0), taken: Number(r.taken), best: r.best === null ? null : r1(Number(r.best)), average: r.average === null ? null : r1(Number(r.average)) }));
+  return rows && rows.map((r) => ({ id: r.id, name: r.title, type: r.type, course: r.course ?? '', date: istDay(r.last ?? r.created_at), max: r2(Number(r.max) || 0), taken: Number(r.taken), best: r.best === null ? null : r2(Number(r.best)), average: r.average === null ? null : r2(Number(r.average)) }));
 }
 
 type Tried = { user_id: string; test_id: string; name: string; score: number; total: number; correct_cnt: number; wrong_cnt: number; unattempted: number; tries: string; submitted_at: string | null; started_at: string };
-const toResult = (r: Tried): AppResult => ({ id: r.user_id, name: r.name, total: r1(Number(r.score)), max: r1(Number(r.total)), correct: r.correct_cnt, wrong: r.wrong_cnt, skipped: r.unattempted, tries: Number(r.tries), date: istDay(r.submitted_at ?? r.started_at) });
+const toResult = (r: Tried): AppResult => ({ id: r.user_id, name: r.name, total: r2(Number(r.score)), max: r2(Number(r.total)), correct: r.correct_cnt, wrong: r.wrong_cnt, skipped: r.unattempted, tries: Number(r.tries), date: istDay(r.submitted_at ?? r.started_at) });
 export async function appResults(testId: string): Promise<AppResult[] | null> {
   const rows = await ask<Tried>(`SELECT b.*, u.name FROM (${BEST}) b JOIN users u ON u.id = b.user_id WHERE b.test_id = $1 ORDER BY b.score DESC, u.name`, [testId]);
   return rows && rows.map(toResult);
