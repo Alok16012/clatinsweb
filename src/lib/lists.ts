@@ -5,9 +5,9 @@ import { SUBJECTS } from './students';
 
 /**
  * `group` is the heading it stands under, `parent` the course a batch belongs to.
- * `locked` choices cannot be removed, because the CRM itself uses them.
+ * `slug` is its address on the website. `locked` choices cannot be removed, because the CRM itself uses them.
  */
-export type Option = { value: string; label: string; group?: string; parent?: string; hint?: string; rate?: number; online?: boolean; locked?: boolean };
+export type Option = { value: string; label: string; group?: string; parent?: string; hint?: string; rate?: number; online?: boolean; slug?: string; locked?: boolean };
 export type ListEdit = { added: string[]; hidden: string[] };
 
 const plain = (values: readonly string[]): Option[] => values.map((v) => ({ value: v, label: v }));

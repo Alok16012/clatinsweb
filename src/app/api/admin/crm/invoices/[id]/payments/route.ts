@@ -1,5 +1,7 @@
+import { after } from 'next/server';
 import { byName } from '@/lib/actor';
 import { adminHandler, str } from '@/lib/apiHelpers';
+import { syncBills } from '@/lib/appSync';
 import { getRow, invoiceRow, leadPaid, logActivity, normalizeInvoice, StoreError, updateRow } from '@/lib/crmStore';
 import { studentFromLead } from '@/lib/studentStore';
 import { inr, type Invoice, type InvoicePayment } from '@/lib/crm';
@@ -12,7 +14,9 @@ async function change(params: Ctx['params'], edit: (inv: Invoice) => InvoicePaym
   const current = normalizeInvoice(raw);
   if (current.status === 'cancelled') throw new StoreError('This invoice is cancelled. Restore it to change payments.', 409);
   const row = invoiceRow({ ...current, payments: edit(current) }, current.number, current.payments);
-  return normalizeInvoice(await updateRow<Invoice>('invoices', current.id, row));
+  const saved = normalizeInvoice(await updateRow<Invoice>('invoices', current.id, row));
+  after(() => syncBills(saved));
+  return saved;
 }
 
 /** Record one payment; the server gives it a receipt number. */

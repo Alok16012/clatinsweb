@@ -5,8 +5,9 @@ import { Pool } from 'pg';
  * its own admin, database and logins. The website owns the course catalog
  * (courses, batches, categories, faculty) and the LMS syncs it from
  * /api/courses, /api/batches and /api/course-categories. Everything else —
- * students, teachers, parents, classes, tests, free resources, doubts, fees —
- * is managed in the LMS admin, which this admin links into.
+ * app logins, classes, tests, free resources, doubts — is managed in the LMS
+ * admin, which this admin links into. Leads, admissions and fees belong to the
+ * CRM, which sends them to the app (see appSync.ts).
  */
 
 export const LMS_URL = (process.env.LMS_URL || process.env.NEXT_PUBLIC_LMS_URL || 'https://clatians-lms-one.vercel.app').replace(/\/+$/, '');
@@ -20,15 +21,13 @@ export type LmsGroup = { title: string; items: LmsSection[] };
 /** Mirrors the LMS admin's own navigation (app/admin/(panel)/layout.tsx). */
 export const LMS_GROUPS: LmsGroup[] = [
   { title: 'People', items: [
-    { href: '/admin/students', label: 'Students', icon: '🧑‍🎓', desc: 'Accounts, enrollments, progress', stat: 'students' },
+    { href: '/admin/students', label: 'Students', icon: '🧑‍🎓', desc: 'App logins, blocking, progress', stat: 'students' },
     { href: '/admin/parents', label: 'Parents', icon: '👪', desc: 'Parent portal logins & linked children', stat: 'parents' },
     { href: '/admin/staff', label: 'Teachers & Staff', icon: '👩‍🏫', desc: 'Teacher portal accounts', stat: 'teachers' },
-    { href: '/admin/faculty', label: 'Faculty Profiles', icon: '🏅', desc: 'Teacher profiles & batches in the app' },
-    { href: '/admin/leads', label: 'Admissions', icon: '📣', desc: 'App enquiries & conversions', stat: 'newAdmissions' },
   ] },
   { title: 'Courses & Learning', items: [
-    { href: '/admin/courses', label: 'Courses in app', icon: '📚', desc: 'Enrollments, roster, catalog sync', stat: 'courses' },
-    { href: '/admin/batches', label: 'Batches in app', icon: '🗂️', desc: 'Batch rosters & enrollment', stat: 'batches' },
+    { href: '/admin/courses', label: 'Courses in app', icon: '📚', desc: 'Study content, students', stat: 'courses' },
+    { href: '/admin/batches', label: 'Batches in app', icon: '🗂️', desc: 'Who is in which batch', stat: 'batches' },
     { href: '/admin/subjects', label: 'Subjects & Syllabus', icon: '📖', desc: 'Chapters, topics, unlock order' },
   ] },
   { title: 'Live Classes', items: [
@@ -52,9 +51,8 @@ export const LMS_GROUPS: LmsGroup[] = [
     { href: '/admin/announcements', label: 'Announcements', icon: '🔔', desc: 'Push to students' },
     { href: '/admin/reels', label: 'Reels', icon: '▶️', desc: 'Short videos in the app' },
   ] },
-  { title: 'Fees & Payments', items: [
-    { href: '/admin/payments', label: 'Payments', icon: '🧾', desc: 'App payments & offline fees' },
-    { href: '/admin/fees', label: 'Fee Dues', icon: '👛', desc: 'Instalments & overdue', stat: 'overdueFees' },
+  { title: 'Payments', items: [
+    { href: '/admin/payments', label: 'Online Payments', icon: '🧾', desc: 'Paid by students in the app' },
     { href: '/admin/referrals', label: 'Referrals & Credit', icon: '🤝', desc: 'Refer-a-friend rewards' },
   ] },
   { title: 'Settings', items: [
@@ -66,9 +64,9 @@ export const LMS_GROUPS: LmsGroup[] = [
 ];
 
 export type LmsStats = {
-  students: number; teachers: number; parents: number; newAdmissions: number;
+  students: number; teachers: number; parents: number;
   courses: number; batches: number; upcomingClasses: number; tests: number;
-  pendingContent: number; openDoubts: number; overdueFees: number;
+  pendingContent: number; openDoubts: number;
 };
 
 let pool: Pool | null = null;
@@ -87,7 +85,6 @@ export function lmsPool(): Pool | null {
 export async function getLmsStats(): Promise<LmsStats | null> {
   const p = lmsPool();
   if (!p) return null;
-  const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); // IST date, as the LMS stores it
   const q = async (sql: string, args: unknown[] = []) => {
     try { const r = await p.query(sql, args); return Number(r.rows[0]?.n ?? 0); } catch { return 0; }
   };
@@ -96,18 +93,16 @@ export async function getLmsStats(): Promise<LmsStats | null> {
   } catch {
     return null;
   }
-  const [students, teachers, parents, newAdmissions, courses, batches, upcomingClasses, tests, pendingContent, openDoubts, overdueFees] = await Promise.all([
+  const [students, teachers, parents, courses, batches, upcomingClasses, tests, pendingContent, openDoubts] = await Promise.all([
     q("SELECT COUNT(*) AS n FROM users WHERE role = 'student'"),
     q("SELECT COUNT(*) AS n FROM users WHERE role = 'teacher'"),
     q("SELECT COUNT(*) AS n FROM users WHERE role = 'parent'"),
-    q("SELECT COUNT(*) AS n FROM leads WHERE status = 'new'"),
     q('SELECT COUNT(*) AS n FROM courses'),
     q('SELECT COUNT(*) AS n FROM batches'),
     q("SELECT COUNT(*) AS n FROM live_classes WHERE status = 'scheduled' AND start_at >= $1", [new Date().toISOString()]),
     q('SELECT COUNT(*) AS n FROM tests'),
     q("SELECT COUNT(*) AS n FROM content WHERE status = 'pending'"),
     q("SELECT COUNT(*) AS n FROM doubts WHERE status = 'open'"),
-    q("SELECT COUNT(*) AS n FROM fee_installments WHERE status = 'pending' AND due_date < $1", [today]),
   ]);
-  return { students, teachers, parents, newAdmissions, courses, batches, upcomingClasses, tests, pendingContent, openDoubts, overdueFees };
+  return { students, teachers, parents, courses, batches, upcomingClasses, tests, pendingContent, openDoubts };
 }

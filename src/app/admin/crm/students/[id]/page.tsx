@@ -13,6 +13,7 @@ import AppPanels from '@/components/crm/AppPanels';
 import { ModeBadge } from '@/components/crm/ModeTabs';
 import { appRecord } from '@/lib/lmsStudents';
 import { everyone } from '@/lib/people';
+import { appLogin } from '@/lib/appSync';
 import Checklist from './Checklist';
 
 export const dynamic = 'force-dynamic';
@@ -23,6 +24,8 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   if (!s) notFound();
   const billing = can(who, 'billing');
   const [batches, allMarks, tests, testMarks, bills] = await Promise.all([listBatches(), listStudentMarks(), listTests(), listTestMarks(), billing ? listInvoices() : []]);
+  // First, because it may put the student into the batch that is shown below.
+  const login = await appLogin(s);
   const app = (await everyone([s], batches)).people.find((p) => p.id === s.id), record = app?.app_id ? await appRecord(app.app_id) : null;
   const batch = batches.find((b) => b.id === s.batch_id);
   const marks = allMarks.filter((m) => m.student_id === s.id).sort((a, b) => b.date.localeCompare(a.date));
@@ -47,6 +50,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         <StudentActions student={s} batches={batches} />
       </>} />
       <div className="mb-5"><Badge {...statusMeta(STUDENT_STATUSES, s.status)} /> {app && <ModeBadge {...app} />}{s.status === 'pending' && <Link href="/admin/crm/students" className="ml-3 text-sm font-semibold text-[#0056D2]">Verify this admission →</Link>}</div>
+      {login && <p className={`mb-5 rounded-xl px-4 py-3 text-sm ${login.ok ? 'bg-[#E7F6EE] text-[#0F7A4E]' : 'bg-[#FEF4E8] text-[#A1450F]'}`}>{login.text}</p>}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard label="Attendance this month" value={rate(attendanceRate(month))} />
         <StatCard label="Attendance in all" value={rate(attendanceRate(marks))} hint={marks.length ? `Absent on ${marks.filter((m) => m.status === 'absent').length} of ${marks.length} days` : undefined} />

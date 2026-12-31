@@ -50,6 +50,7 @@ export function AdmissionDone({ w, onClose }: { w: Welcome; onClose: () => void 
     <Modal title="Admission done" onClose={onClose} footer={<Link className={btnPrimary} href={`/admin/crm/students/${w.student.id}`} onClick={onClose}>Open the student</Link>}>
       <p className="text-lg font-bold text-[#07133B]">{w.student.name} <span className="text-[#0056D2]">{w.student.roll}</span></p>
       {w.problem && <p role="alert" className="mt-2 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{w.problem}</p>}
+      {w.app && <p className={`mt-2 rounded-xl px-4 py-3 text-sm ${w.app.ok ? 'bg-[#E7F6EE] text-[#0F7A4E]' : 'bg-[#FEF4E8] text-[#A1450F]'}`}>{w.app.text}</p>}
       <h4 className="mt-4 mb-1 text-xs font-semibold text-gray-600">{w.invoice ? `Send the welcome message and invoice ${w.invoice}` : 'Send the welcome message'}</h4>
       <p className="mb-3 whitespace-pre-line rounded-xl border border-[#E5E9F2] bg-[#F7F9FB] px-4 py-3 text-sm text-gray-800">{w.message}{w.path && <span className="block text-[#0056D2]">(link to the invoice)</span>}</p>
       {w.path ? <ShareButtons path={w.path} phone={w.phone} email={w.email} subject={w.subject} message={w.message} /> : <WhatsApp phone={w.phone} text={w.message} label="Send on WhatsApp" />}

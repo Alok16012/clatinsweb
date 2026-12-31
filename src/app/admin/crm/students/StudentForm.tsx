@@ -47,7 +47,7 @@ export default function StudentForm({ initial, batches, billing, onClose }: { in
         <BatchSelect label="Batch" blank="Not decided" batches={batches} value={batch} onChange={(v, o) => { setBatch(v); if (o?.rate && (!fee.fee || Number(fee.fee) === feeOf(batch))) setFee(withFee(fee, String(o.rate))); }} />
         {field('joined', 'Joining date', 'date')}
         <ListSelect free list="targets" label="Target exam and year" placeholder="CLAT 2028" value={f.target ?? ''} onChange={(target) => set({ target })} />{field('school', 'School / class', 'text', 'DAV, class 12')}
-        {field('dob', 'Date of birth', 'date')}{field('email', 'Email', 'email')}
+        {field('dob', 'Date of birth', 'date')}{field('email', 'Email (for the app login)', 'email')}
         {f.id && f.status !== 'pending' && <label className="block"><span className={labelCls}>Status</span><select className={inputCls} value={f.status} onChange={(e) => set({ status: e.target.value })}>{STUDENT_STATUSES.filter((s) => s.value !== 'pending').map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>}
         {f.id && f.status !== 'active' && f.status !== 'pending' && field('left_on', 'Last day', 'date')}
         <label className="block sm:col-span-2"><span className={labelCls}>Address</span><textarea rows={2} className={inputCls} value={f.address ?? ''} onChange={(e) => set({ address: e.target.value })} /></label>

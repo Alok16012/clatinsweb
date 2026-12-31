@@ -14,19 +14,18 @@ export default async function LmsHub() {
       <PageHeader
         eyebrow="LMS · Learning Management"
         title="CLATians LMS"
-        subtitle="Student app, teacher portal, parent portal — one place to run classes, tests, free resources and fees."
+        subtitle="Student app, teacher portal, parent portal — one place to run classes, tests and free resources. Admissions and fees are in the CRM."
         actions={<a href={lmsLink('/admin')} target="_blank" rel="noopener noreferrer" className={btnPrimary}>Open LMS Admin ↗</a>}
       />
 
       {/* Live numbers from the LMS database */}
       {stats ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-8">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mb-8">
           <StatCard label="Students" value={stats.students} href={lmsLink('/admin/students')} tone="#6D28D9" />
           <StatCard label="Teachers" value={stats.teachers} href={lmsLink('/admin/staff')} />
           <StatCard label="Parents" value={stats.parents} href={lmsLink('/admin/parents')} />
           <StatCard label="Upcoming classes" value={stats.upcomingClasses} href={lmsLink('/admin/classes')} tone="#0F7A4E" />
           <StatCard label="Open doubts" value={stats.openDoubts} href={lmsLink('/admin/doubts')} tone={stats.openDoubts ? '#B42318' : '#0056D2'} />
-          <StatCard label="Overdue fees" value={stats.overdueFees} href={lmsLink('/admin/fees')} tone={stats.overdueFees ? '#B42318' : '#0056D2'} />
         </div>
       ) : (
         <div className="mb-8 rounded-xl px-4 py-3 text-sm" style={{ background: '#F5F8FF', color: '#1F3A8A', border: '1px solid #DCE6FF' }}>
@@ -38,7 +37,7 @@ export default async function LmsHub() {
       <div className="flex items-end justify-between gap-3 mb-3">
         <div>
           <h2 className="font-semibold text-gray-900">Course catalog</h2>
-          <p className="text-xs text-gray-500">Edited here — shows on clatians.com and syncs into the LMS app (LMS Admin → Courses → Sync catalog).</p>
+          <p className="text-xs text-gray-500">Edited here — shows on clatians.com and appears in the app within a few minutes.</p>
         </div>
       </div>
       <div className="grid sm:grid-cols-3 gap-4 mb-10">

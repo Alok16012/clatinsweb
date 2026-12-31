@@ -5,7 +5,7 @@ import { lmsPool } from './lms';
 
 /**
  * Brings enquiries and new sign-ups from the app / LMS into the CRM.
- * The LMS database is only read, never changed. Runs when someone opens the CRM.
+ * Nothing is changed in the LMS. Runs when someone opens the CRM.
  */
 
 export type LmsSync = 'ok' | 'off' | 'setup' | 'error';
@@ -39,6 +39,7 @@ async function run(): Promise<LmsSync> {
     // Someone who has already joined a course is a student, not a lead.
     db.query(`SELECT id, name, '' AS phone, email, '' AS interest, '' AS demo_date, '' AS message, 'new' AS status, created_at, 'u' AS kind FROM users u
       WHERE role = 'student' AND NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = u.id) AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.user_id = u.id)
+        AND COALESCE(to_jsonb(u)->>'crm_ref', '') = ''
       ORDER BY created_at DESC LIMIT 3000`),
   ]);
   const key = (r: LmsRow) => `${r.kind}:${r.id}`;
@@ -106,13 +107,13 @@ async function bringIn(rows: LmsRow[]) {
 }
 
 export type AppPayment = { date: string; amount: number; method: string; name: string; course: string; invoice: string };
-/** Course fees paid inside the app, for reports. Null when the LMS is not connected. */
+/** Batches bought inside the app, for reports. Fee dues paid there are on the CRM's invoices already. Null when the LMS is not connected. */
 export async function appPayments(from: string, to: string): Promise<AppPayment[] | null> {
   const db = lmsPool();
   if (!db) return null;
   try {
     const r = await db.query(`SELECT p.amount, p.method, p.invoice_no, p.created_at, u.name, c.name AS course FROM payments p LEFT JOIN users u ON u.id = p.user_id LEFT JOIN courses c ON c.id = p.course_id
-      WHERE p.status = 'paid' ORDER BY p.created_at DESC LIMIT 5000`);
+      WHERE p.status = 'paid' AND COALESCE(to_jsonb(p)->>'crm_bill', '') = '' ORDER BY p.created_at DESC LIMIT 5000`);
     return r.rows.map((p) => ({ date: utc(p.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }), amount: Number(p.amount) || 0, method: p.method ?? '', name: p.name ?? '', course: p.course ?? '', invoice: p.invoice_no ?? '' }))
       .filter((p) => p.date >= from && p.date <= to);
   } catch (e) { console.error('[lms payments]', e); return null; }

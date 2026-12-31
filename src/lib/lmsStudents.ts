@@ -3,7 +3,7 @@ import { utc } from './lmsLeads';
 
 /**
  * Students, live-class attendance, tests and payments from the app / LMS.
- * Its database is only read, never changed. Every function gives null when the
+ * Only read here; changes go through appSync.ts. Every function gives null when the
  * LMS is not connected or cannot be reached, so the CRM keeps working without it.
  */
 export type AppStudent = { id: string; name: string; email: string; phone: string; active: boolean; courses: string[]; batches: string[]; online: boolean; offline: boolean; joined: string };
@@ -84,7 +84,7 @@ export async function appRecord(id: string): Promise<AppRecord | null> {
     ask<{ id: string; title: string; start_at: string; present: boolean }>(`SELECT lc.id, lc.title, lc.start_at, EXISTS (SELECT 1 FROM class_attendance a WHERE a.class_id = lc.id AND a.user_id = $1) AS present FROM live_classes lc
       WHERE lc.status IN ('live', 'ended') AND lc.course_id IN (SELECT course_id FROM enrollments WHERE user_id = $1) ORDER BY lc.start_at DESC`, [id]),
     ask<Tried & { rank: string; of: string }>(`SELECT * FROM (SELECT b.*, t.title AS name, RANK() OVER (PARTITION BY b.test_id ORDER BY b.score DESC) AS rank, COUNT(*) OVER (PARTITION BY b.test_id) AS of FROM (${BEST}) b JOIN tests t ON t.id = b.test_id) x WHERE x.user_id = $1 ORDER BY x.submitted_at DESC`, [id]),
-    ask<{ created_at: string; amount: number; method: string; course: string | null; invoice_no: string }>("SELECT p.created_at, p.amount, p.method, p.invoice_no, c.name AS course FROM payments p LEFT JOIN courses c ON c.id = p.course_id WHERE p.user_id = $1 AND p.status = 'paid' ORDER BY p.created_at DESC", [id]),
+    ask<{ created_at: string; amount: number; method: string; course: string | null; invoice_no: string }>("SELECT p.created_at, p.amount, p.method, p.invoice_no, c.name AS course FROM payments p LEFT JOIN courses c ON c.id = p.course_id WHERE p.user_id = $1 AND p.status = 'paid' AND COALESCE(to_jsonb(p)->>'crm_bill', '') = '' ORDER BY p.created_at DESC", [id]),
   ]);
   if (!classes || !tests || !payments) return null;
   return {

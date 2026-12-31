@@ -7,9 +7,11 @@ import { loadCrm } from '@/lib/adminData';
 import { inr } from '@/lib/crm';
 import { btnPrimary, DbNotice, PageHeader, StatCard } from '@/components/admin/AdminUI';
 import InvoicesList from './InvoicesList';
+import { syncAppFirst } from '@/lib/appSync';
 
 export default async function InvoicesPage() {
   const who = await requirePage('billing');
+  await syncAppFirst();
   const { invoices, warning } = await loadCrm('invoices');
   const live = invoices.filter((i) => i.status !== 'cancelled');
   const billed = live.reduce((s, i) => s + i.total, 0);

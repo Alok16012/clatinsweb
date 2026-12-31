@@ -6,6 +6,8 @@ import type { Batch, Student } from '@/lib/students';
 import { listBatches, listStudents } from '@/lib/studentStore';
 import { listInvoices, listLeads } from '@/lib/crmStore';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
+import { syncApp } from '@/lib/appSync';
 import { AppNotice } from '@/components/crm/ModeTabs';
 import { batchChoices, sameText } from '@/lib/lists';
 import { appConnected } from '@/lib/lmsStudents';
@@ -19,6 +21,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ lead?: string; app?: string; batch?: string }> }) {
   const who = await requirePage('students');
+  after(syncApp);
   const q = await searchParams;
   const billing = can(who, 'billing');
   let students: Student[] = [], batches: Batch[] = [], warning: string | undefined;

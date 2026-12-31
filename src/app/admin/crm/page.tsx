@@ -5,6 +5,8 @@ import { shownOptions } from '@/lib/listStore';
 import { can, CRM_AREAS, leadScope, REPORT_AREAS } from '@/lib/access';
 import { loadCrm } from '@/lib/adminData';
 import { syncLmsLeads } from '@/lib/lmsLeads';
+import { after } from 'next/server';
+import { syncApp } from '@/lib/appSync';
 import { canOpenLead } from '@/lib/leadStore';
 import { attendanceRate } from '@/lib/students';
 import { listStudentMarks, listStudentNames } from '@/lib/studentStore';
@@ -14,6 +16,7 @@ import { Badge, btnPrimary, btnSecondary, DbNotice, HubLink, PageHeader, Panel, 
 export default async function CrmHub() {
   const who = await requirePage(...CRM_AREAS);
   const scope = leadScope(who), seesLeads = !!scope, seesBills = can(who, 'billing');
+  after(syncApp);
   await (seesLeads && syncLmsLeads());
   // Only what this person may open is loaded at all.
   const { leads: allLeads, invoices, quotations, warning } = await loadCrm(...(seesLeads ? ['leads' as const] : []), ...(seesBills ? ['invoices' as const, 'quotations' as const] : []));

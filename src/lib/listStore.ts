@@ -20,10 +20,10 @@ export async function websitePrograms(): Promise<Option[]> {
       const online = kind !== 'offline';
       const twice = courses.some((x) => x.slug !== c.slug && sameText(x.title, title));
       const course = twice ? `${title} (${group.replace(/ courses?$/i, '')})` : title;
-      add({ value: course, label: course, group, online, rate: feeNumber(c.fee) ?? undefined });
+      add({ value: course, label: course, group, online, slug: c.slug, rate: feeNumber(c.fee) ?? undefined });
       for (const b of batches.filter((x) => x.courseSlug === c.slug)) {
         const name = b.name.trim(), rate = feeNumber(b.fee) ?? undefined;
-        add({ value: name, label: name, group, parent: course, online, rate, hint: [rate && inr(rate), b.startDate?.trim()].filter(Boolean).join(' · ') });
+        add({ value: name, label: name, group, parent: course, online, slug: b.slug, rate, hint: [rate && inr(rate), b.startDate?.trim()].filter(Boolean).join(' · ') });
       }
     }
   }

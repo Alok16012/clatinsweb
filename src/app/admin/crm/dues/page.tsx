@@ -5,15 +5,18 @@ import { listInvoices, settingsOrDefault } from '@/lib/crmStore';
 import { docPath } from '@/lib/docLink';
 import { parentPhone } from '@/lib/students';
 import { listBatches, listStudents } from '@/lib/studentStore';
+import { heldPayments, syncAppFirst } from '@/lib/appSync';
 import DuesClient, { type DueRow } from './DuesClient';
+import HeldPayments from './HeldPayments';
 
 export const dynamic = 'force-dynamic';
 
 export default async function DuesPage() {
   await requirePage('billing');
+  await syncAppFirst();
   let invoices: Invoice[] = [], warning: string | undefined;
   try { invoices = await listInvoices(); } catch (e) { warning = (e as Error).message; }
-  const [students, batches, inst] = await Promise.all([listStudents().catch(() => []), listBatches().catch(() => []), settingsOrDefault()]);
+  const [held, students, batches, inst] = await Promise.all([heldPayments(), listStudents().catch(() => []), listBatches().catch(() => []), settingsOrDefault()]);
   const rows: DueRow[] = invoices.flatMap((i) => {
     const dues = feeDues(i);
     if (!dues.length) return [];
@@ -24,6 +27,7 @@ export default async function DuesPage() {
     <div className="max-w-7xl">
       <PageHeader eyebrow="CRM · Fees" title="Fee dues" subtitle="Who has to pay, how much, and since when. Remind them on WhatsApp in one click." />
       <DbNotice message={warning} />
+      <HeldPayments rows={held.map((h) => ({ ...h, number: invoices.find((i) => i.id === h.invoice_id)?.number ?? '' }))} />
       <DuesClient rows={rows} institute={inst.name} />
     </div>
   );
