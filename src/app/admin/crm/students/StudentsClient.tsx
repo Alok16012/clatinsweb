@@ -25,7 +25,7 @@ export default function StudentsClient({ students: live, deleted, batches, billi
   const router = useRouter();
   const [q, setQ] = useState('');
   const [mode, setMode] = useState<Mode>('all');
-  const [status, setStatus] = useState('active');
+  const [status, setStatus] = useState(startBatch ? 'active' : 'all'); // a batch is opened to see who studies in it
   const [batch, setBatch] = useState(startBatch);
   const [form, setForm] = useState<StudentDraft | null>(start);
   const [sheet, setSheet] = useState<string | null>(null);
@@ -35,7 +35,9 @@ export default function StudentsClient({ students: live, deleted, batches, billi
   const gone = status === DELETED.value, students = gone ? deleted : live;
   const names = [...new Set(students.flatMap((s) => s.batches))].sort();
   if (startBatch && !names.includes(startBatch)) names.unshift(startBatch);
-  const wanted = students.filter((s) => status === 'all' || s.status === status), count = (m: Mode) => wanted.filter((s) => inMode(s, m)).length;
+  // With everyone shown, those who have left come after the rest.
+  const wanted = status === 'all' ? [...students].sort((a, b) => Number(a.status === 'left') - Number(b.status === 'left')) : students.filter((s) => s.status === status);
+  const count = (m: Mode) => wanted.filter((s) => inMode(s, m)).length;
   const kind = (s: Person) => [s.offline && 'Offline', s.online && 'Online'].filter(Boolean).join(' + ');
   const page = (s: Person) => (s.id ? `/admin/crm/students/${s.id}` : `/admin/crm/students/app/${s.app_id}`);
   const parsed = useMemo(() => parseSheet(sheet ?? ''), [sheet]);
@@ -71,7 +73,7 @@ export default function StudentsClient({ students: live, deleted, batches, billi
         <ModeTabs value={mode} onChange={setMode} counts={{ all: count('all'), offline: count('offline'), online: count('online') }} />
         <input aria-label="Search" placeholder="Search name, roll no., phone, parent…" className={`${inputCls} sm:max-w-sm`} value={q} onChange={(e) => setQ(e.target.value)} />
         <select aria-label="Batch" className={`${inputCls} sm:max-w-[220px]`} value={batch} onChange={(e) => setBatch(e.target.value)}><option value="">All batches</option><option value="-">Without a batch</option>{names.map((b) => <option key={b}>{b}</option>)}</select>
-        <select aria-label="Status" className={`${inputCls} sm:max-w-[160px]`} value={status} onChange={(e) => setStatus(e.target.value)}>{STUDENT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}<option value="all">Everyone</option>{deleted.length > 0 && <option value={DELETED.value}>Deleted ({deleted.length})</option>}</select>
+        <select aria-label="Status" className={`${inputCls} sm:max-w-[190px]`} value={status} onChange={(e) => setStatus(e.target.value)}><option value="all">All students ({live.length})</option>{STUDENT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label} ({live.filter((x) => x.status === s.value).length})</option>)}{deleted.length > 0 && <option value={DELETED.value}>Deleted ({deleted.length})</option>}</select>
       </div>
       {bulk.bar(gone ? <BulkButton onClick={() => change('restore', '', 'restored')}>Restore</BulkButton> : <>
         <BulkPick label="Move to batch" options={batches.filter((b) => b.active).map((b) => ({ value: b.name, label: b.name }))} onPick={(v) => confirm(`Move ${bulk.names()} to ${v}? Their app access moves too.`) && change('batch', v, `moved to ${v}`)} />
@@ -92,7 +94,7 @@ export default function StudentsClient({ students: live, deleted, batches, billi
                 <td className="px-4 py-3"><div>{s.guardian_name || '—'}</div><div className="text-xs text-gray-500">{s.guardian_phone}</div></td>
                 <td className="px-4 py-3">{s.batches.join(', ') || <span className="text-[#A1450F]">Not decided</span>}</td>
                 <td className="px-4 py-3 text-xs text-gray-600 whitespace-nowrap">{fmtDate(s.joined)}</td>
-                <td className="px-4 py-3"><Badge {...statusMeta([...STUDENT_STATUSES, DELETED], s.status)} /></td>
+                <td className="px-4 py-3"><Badge {...statusMeta([...STUDENT_STATUSES, DELETED], s.status)} />{s.status === 'left' && s.left_on && <div className="mt-1 text-xs text-gray-500 whitespace-nowrap">on {fmtDate(s.left_on)}</div>}</td>
                 <td className="px-4 py-3 text-right"><Link href={page(s)} className={btnGhost}>Open</Link></td>
               </tr>
             ))}
