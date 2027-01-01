@@ -4,10 +4,11 @@ import { Badge, btnPrimary, btnSecondary, PageHeader, Panel, StatCard } from '@/
 import WhatsApp from '@/components/crm/WhatsApp';
 import { can } from '@/lib/access';
 import { requirePage } from '@/lib/auth';
-import { feeDues, fmtDate, inr, INVOICE_STATUSES, invoiceTotals, overdueAmount, refundedOf, statusMeta, todayISO } from '@/lib/crm';
+import { feeDues, fmtDate, inr, INVOICE_STATUSES, invoiceTotals, keptOf, overdueAmount, refundedOf, statusMeta, todayISO } from '@/lib/crm';
 import { listInvoices } from '@/lib/crmStore';
 import { attendanceRate, DELETED, maxMarks, parentPhone, rankOf, STUDENT_ATTENDANCE, STUDENT_STATUSES } from '@/lib/students';
 import { getStudent, listBatches, listStudentMarks, listTestMarks, listTests } from '@/lib/studentStore';
+import CancelAdmission from './CancelAdmission';
 import StudentActions from './StudentActions';
 import AppPanels from '@/components/crm/AppPanels';
 import { ModeBadge } from '@/components/crm/ModeTabs';
@@ -39,6 +40,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   const balance = live.reduce((n, i) => n + invoiceTotals(i).balance, 0), late = live.reduce((n, i) => n + overdueAmount(i), 0);
   const next = live.flatMap(feeDues).filter((d) => d.date >= todayISO()).sort((a, b) => a.date.localeCompare(b.date))[0];
   const back = mine.reduce((n, i) => n + refundedOf(i), 0);
+  const kept = mine.reduce((n, i) => n + Math.max(0, keptOf(i)), 0);
   const rate = (r: number | null) => (r === null ? '—' : `${r}%`);
   const info: [string, string][] = [['Student phone', s.phone], ['Parent', s.guardian_name], ['Parent phone', s.guardian_phone], ['Email', s.email], ['Date of birth', s.dob && fmtDate(s.dob)], ['School / class', s.school], ['Target', s.target], ['Address', s.address], ['Joined', fmtDate(s.joined)], ...(s.status === 'active' ? [] : [['Last day', fmtDate(s.left_on)] as [string, string]]), ['Notes', s.notes]];
 
@@ -49,6 +51,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         <WhatsApp phone={parentPhone(s)} text={`Dear ${s.guardian_name || 'Parent'}, `} label="WhatsApp parent" />
         <Link href={`/admin/crm/students/${s.id}/card`} className={btnSecondary}>ID card</Link>
         {billing && !gone && <Link href={`/admin/crm/invoices/new?student=${s.id}`} className={btnPrimary}>+ Fee invoice</Link>}
+        {s.status === 'active' && <CancelAdmission id={s.id} name={s.name} kept={billing ? kept : null} due={billing ? balance : null} mode={mine.flatMap((i) => i.payments).at(-1)?.mode ?? 'Cash'} />}
         <StudentActions student={s} batches={batches} />
       </>} />
       <div className="mb-5"><Badge {...statusMeta([...STUDENT_STATUSES, DELETED], s.status)} /> {app && <ModeBadge {...app} />}{s.status === 'pending' && <Link href="/admin/crm/students" className="ml-3 text-sm font-semibold text-[#0056D2]">Verify this admission →</Link>}</div>
