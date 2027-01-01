@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Badge, btnGhost, btnPrimary, btnSecondary, inputCls, labelCls } from '@/components/admin/AdminUI';
 import Modal from '@/components/admin/Modal';
 import ListSelect, { useList } from '@/components/crm/ListSelect';
+import { BulkButton, useBulk } from '@/components/crm/Bulk';
 import { adminApi } from '@/lib/adminApi';
 import { LEAD_SOURCES } from '@/lib/crm';
 import { DEFAULT_FIELDS, FIELD_TYPES, KNOWN_FIELDS, slugify, THANKS, type FieldType, type FormField, type LeadForm } from '@/lib/leadForms';
@@ -55,6 +56,8 @@ export default function FormsClient({ initial, counts, team, sharing }: { initia
     if (!confirm(`Delete the form "${f.title}"? Its link stops working. The leads it brought stay.`)) return;
     try { await adminApi(`/api/admin/crm/lead-forms/${f.id}`, 'DELETE'); setForms((l) => l.filter((x) => x.id !== f.id)); } catch (e) { alert((e as Error).message); }
   }
+  const bulk = useBulk(forms, (f) => f.id, (f) => f.title);
+  const turn = (active: boolean) => bulk.each(active ? 'opened' : 'closed', (f) => send({ ...f, active }));
   async function showQr(form: LeadForm) {
     const { default: QRCode } = await import('qrcode');
     setQr({ form, image: await QRCode.toDataURL(linkOf(form.slug), { width: 800, margin: 2 }) });
@@ -68,12 +71,15 @@ export default function FormsClient({ initial, counts, team, sharing }: { initia
       {forms.length === 0 ? (
         <div className="bg-white rounded-2xl border border-[#E5E9F2] px-5 py-12 text-center"><p className="font-semibold text-[#07133B]">No forms yet</p><p className="mt-1 text-sm text-gray-600">Make one for each place you use it: a school seminar, a banner, an Instagram ad. Then you can see which one brings admissions.</p></div>
       ) : (
+        <><label className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-gray-700">{bulk.allBox} Select all</label>
+        {bulk.bar(<><BulkButton onClick={() => turn(true)}>Open</BulkButton><BulkButton onClick={() => turn(false)}>Close</BulkButton>
+          <BulkButton danger onClick={() => confirm(`Delete ${bulk.names()}? Their links stop working. The leads they brought stay.`) && bulk.each('deleted', async (f) => { await adminApi(`/api/admin/crm/lead-forms/${f.id}`, 'DELETE'); setForms((l) => l.filter((x) => x.id !== f.id)); })}>Delete</BulkButton></>)}
         <div className="grid md:grid-cols-2 gap-4">
           {forms.map((f) => {
             const c = counts[f.id] ?? { n: 0, won: 0 };
             return (
               <article key={f.id} className="bg-white rounded-2xl border border-[#E5E9F2] p-5">
-                <div className="flex items-start justify-between gap-3"><h2 className="font-bold text-[#07133B]">{f.title}</h2><Badge {...(f.active ? { label: 'Open', color: '#0F7A4E', bg: '#CAF4DE' } : { label: 'Closed', color: '#6B7280', bg: '#F3F4F6' })} /></div>
+                <div className="flex items-start justify-between gap-3"><h2 className="font-bold text-[#07133B] flex items-start gap-2"><span>{bulk.box(f)}</span>{f.title}</h2><Badge {...(f.active ? { label: 'Open', color: '#0F7A4E', bg: '#CAF4DE' } : { label: 'Closed', color: '#6B7280', bg: '#F3F4F6' })} /></div>
                 <p className="mt-1 text-sm break-all"><a className="font-semibold text-[#0056D2]" href={`/f/${f.slug}`} target="_blank" rel="noopener noreferrer">/f/{f.slug}</a></p>
                 <p className="mt-2 text-sm text-gray-600"><b className="text-gray-900">{c.n}</b> leads, <b className="text-gray-900">{c.won}</b> admissions · {LEAD_SOURCES[f.source] ?? f.source} · {f.assign_to ? `goes to ${f.assign_to}` : 'shared equally'}</p>
                 <div className="mt-4 flex flex-wrap gap-2">
@@ -86,7 +92,7 @@ export default function FormsClient({ initial, counts, team, sharing }: { initia
               </article>
             );
           })}
-        </div>
+        </div></>
       )}
 
       {draft && (

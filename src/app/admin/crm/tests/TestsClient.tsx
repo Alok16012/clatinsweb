@@ -6,6 +6,7 @@ import { btnGhost, btnPrimary, btnSecondary, inputCls, labelCls } from '@/compon
 import Modal from '@/components/admin/Modal';
 import ModeTabs, { ModeBadge } from '@/components/crm/ModeTabs';
 import type { AppTest } from '@/lib/lmsStudents';
+import { BulkButton, BulkPick, useBulk } from '@/components/crm/Bulk';
 import { adminApi } from '@/lib/adminApi';
 import { fmtDate, todayISO } from '@/lib/crm';
 import { CLAT_SECTIONS, maxMarks, type Mode, type OfflineTest } from '@/lib/students';
@@ -18,6 +19,8 @@ export default function TestsClient({ tests, app, start, batches, admin }: { app
   const [mode, setMode] = useState(start);
   const rows = [...tests.map((t) => ({ online: false, date: t.date, t, a: undefined })), ...app.map((a) => ({ online: true, date: a.date, t: undefined, a }))]
     .filter((r) => mode === 'all' || r.online === (mode === 'online')).sort((x, y) => y.date.localeCompare(x.date));
+  const bulk = useBulk(rows, (r) => r.t?.id ?? null, (r) => r.t?.name ?? '');
+  const moveTests = (batch_id: number | null) => bulk.each('changed', ({ t }) => adminApi(`/api/admin/crm/tests/${t!.id}`, 'PUT', { name: t!.name, date: t!.date, sections: t!.sections, batch_id }));
   const [d, setD] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -42,24 +45,30 @@ export default function TestsClient({ tests, app, start, batches, admin }: { app
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-3"><ModeTabs value={mode} onChange={setMode} counts={{ all: tests.length + app.length, offline: tests.length, online: app.length }} />
       <button className={btnPrimary} onClick={() => open({ id: null, taken: 0, name: '', date: todayISO(), batch_id: null, sections: [{ name: 'Marks', max: 100 }] })}>+ New offline test</button></div>
+      {bulk.bar(<>
+        <BulkPick label="Change batch" options={[{ value: '0', label: 'All batches' }, ...batches.filter((b) => b.active).map((b) => ({ value: String(b.id), label: b.name }))]} onPick={(v) => moveTests(Number(v) || null)} />
+        <BulkButton danger onClick={() => { const n = bulk.chosen.reduce((s, r) => s + (r.t?.taken ?? 0), 0); if (confirm(`Delete ${bulk.names()}${n ? ` and ${n} students’ marks` : ''}? This cannot be undone.`)) bulk.each('deleted', ({ t }) => adminApi(`/api/admin/crm/tests/${t!.id}`, 'DELETE')); }}>Delete</BulkButton>
+      </>)}
       <div className="bg-white rounded-2xl border border-[#E5E9F2] overflow-x-auto">
         <table className="w-full text-sm min-w-[720px]">
-          <thead><tr className="text-left text-xs text-gray-500 border-b border-gray-100">{['Test', 'Batch / course', 'Out of', 'Students', 'Highest', 'Average', ''].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
+          <thead><tr className="text-left text-xs text-gray-500 border-b border-gray-100"><th className="pl-4 w-8">{bulk.allBox}</th>{['Test', 'Batch / course', 'Out of', 'Students', 'Highest', 'Average', ''].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-gray-50">
-            {rows.length === 0 && <tr><td colSpan={7} className="px-4 py-12 text-center text-gray-500">No tests yet.</td></tr>}
-            {rows.map(({ t, a }) => a ? (
+            {rows.length === 0 && <tr><td colSpan={8} className="px-4 py-12 text-center text-gray-500">No tests yet.</td></tr>}
+            {rows.map((row) => { const { t, a } = row; return a ? (
               <tr key={a.id}>
+                <td />
                 <td className="px-4 py-3"><Link href={`/admin/crm/tests/app/${a.id}`} className="font-semibold text-gray-900 hover:text-[#0056D2]">{a.name}</Link><div className="mt-0.5 flex items-center gap-2 text-xs text-gray-500">{fmtDate(a.date)}<ModeBadge online offline={false} /></div></td>
                 <td className="px-4">{a.course || 'Everyone'}</td><td className="px-4">{a.max}</td><td className="px-4">{a.taken}</td><td className="px-4">{a.best ?? '—'}</td><td className="px-4">{a.average ?? '—'}</td>
                 <td className="px-4 text-right"><Link className={btnGhost} href={`/admin/crm/tests/app/${a.id}`}>Results</Link></td>
               </tr>
             ) : (
               <tr key={t.id}>
+                <td className="pl-4">{bulk.box(row)}</td>
                 <td className="px-4 py-3"><Link href={`/admin/crm/tests/${t.id}`} className="font-semibold text-gray-900 hover:text-[#0056D2]">{t.name}</Link><div className="mt-0.5 flex items-center gap-2 text-xs text-gray-500">{fmtDate(t.date)}<ModeBadge online={false} offline /></div></td>
                 <td className="px-4">{batches.find((b) => b.id === t.batch_id)?.name ?? 'All batches'}</td><td className="px-4">{maxMarks(t)}</td><td className="px-4">{t.taken}</td><td className="px-4">{t.best ?? '—'}</td><td className="px-4">{t.average ?? '—'}</td>
                 <td className="px-4 text-right whitespace-nowrap"><Link className={btnGhost} href={`/admin/crm/tests/${t.id}`}>Marks</Link><button className={btnGhost} onClick={() => open({ id: t.id, taken: t.taken, name: t.name, date: t.date, batch_id: t.batch_id, sections: t.sections })}>Edit</button></td>
               </tr>
-            ))}
+            ); })}
           </tbody>
         </table>
       </div>

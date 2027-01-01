@@ -5,12 +5,14 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { adminFetch } from '@/lib/adminFetch';
 
+export const DELETE_NOTE = (name: string) => `Delete ${name}? They leave the website and the app. In the CRM they are removed too, or marked as left if they have salary or attendance records.`;
+
 export default function FacultyListActions({ slug, name }: { slug: string; name: string }) {
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
 
   async function handleDelete() {
-    if (!confirm(`Delete ${name}?`)) return;
+    if (!confirm(DELETE_NOTE(name))) return;
 
     setDeleting(true);
     const res = await adminFetch(`/api/admin/faculty/${slug}`, { method: 'DELETE' });

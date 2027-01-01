@@ -43,9 +43,9 @@ export function Panel({ title, action, children }: { title: string; action?: Rea
   );
 }
 
-export function HubLink({ href, icon, title, desc, count }: { href: string; icon: string; title: string; desc: string; count?: ReactNode }) {
+export function HubLink({ href, icon, title, desc, count, external }: { href: string; icon: string; title: string; desc: string; count?: ReactNode; /** Opens in a new tab, such as an LMS page. */ external?: boolean }) {
   return (
-    <Link href={href} className="group bg-white rounded-2xl p-5 border border-[#E5E9F2] flex items-start gap-4 card-hover hover:border-[#B8D0FF]">
+    <Link href={href} {...(external ? { target: '_blank', prefetch: false } : {})} className="group bg-white rounded-2xl p-5 border border-[#E5E9F2] flex items-start gap-4 card-hover hover:border-[#B8D0FF]">
       <span className="w-11 h-11 rounded-full flex items-center justify-center text-2xl flex-shrink-0" style={{ background: '#E7EEFF' }}>{icon}</span>
       <span className="flex-1 min-w-0">
         <span className="flex items-center justify-between gap-2">

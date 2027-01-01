@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { can } from '@/lib/access';
 import { requirePage } from '@/lib/auth';
 import FacultyForm from '../FacultyForm';
 import type { FacultyMember } from '@/data/faculty';
@@ -11,6 +12,6 @@ const emptyMember: FacultyMember = {
 };
 
 export default async function NewFacultyPage() {
-  await requirePage('lms');
-  return <FacultyForm member={emptyMember} isNew={true} />;
+  const who = await requirePage('lms');
+  return <FacultyForm member={emptyMember} isNew={true} staff={can(who, 'accounts') ? { phone: '', joined: '', salary: '' } : null} />;
 }

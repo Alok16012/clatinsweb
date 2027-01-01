@@ -5,6 +5,7 @@ import Modal from '@/components/admin/Modal';
 import AreaPicker from '@/components/admin/AreaPicker';
 import { AREAS, readyRoles, roleOf, ROLES, type CustomRole } from '@/lib/access';
 import RoleForm, { type RoleDraft } from './RoleForm';
+import { BulkButton, useBulk } from '@/components/crm/Bulk';
 import { adminApi } from '@/lib/adminApi';
 import { fmtDate, inr } from '@/lib/crm';
 import type { Member } from '@/lib/office';
@@ -84,21 +85,29 @@ export default function TeamClient({ initial, myId, initialRoles, initialRemoved
     setBusy(true); setRoleErr('');
     try { await fn(); } catch (e) { setRoleErr((e as Error).message); } finally { setBusy(false); }
   }
+  const bulk = useBulk(members, (m) => (m.id === myId ? null : m.id), (m) => m.name);
+  const login = (on: boolean) => bulk.each(on ? 'can log in again' : 'logins stopped', async (m) => { if (on && !(m.username && (m.is_admin || m.areas.length))) throw new Error('no login was set up'); await store({ ...m, can_login: on, password: '' }); }, 1);
   const access = (m: Member) => (m.is_admin ? 'Everything' : AREAS.filter((a) => m.areas.includes(a.value)).map((a) => a.label).join(', '));
   const loginText = given && `CLATians login\nPage: ${typeof window === 'undefined' ? '' : window.location.origin}/admin/login?team=1\nEmail: ${given.username}\nPassword: ${given.password}`;
 
   return (
     <>
       <div className="flex flex-wrap justify-end gap-2 mb-4"><button className={btnSecondary} onClick={() => setRoleForm({ id: null, name: '', about: '', areas: [] })}>+ New role</button><button className={btnPrimary} onClick={() => open(blank)}>+ Add user</button></div>
+      {bulk.bar(<>
+        <BulkButton onClick={() => login(true)}>Allow login</BulkButton>
+        <BulkButton onClick={() => confirm(`Stop the login of ${bulk.names()}? They are logged out at once.`) && login(false)}>Stop login</BulkButton>
+        <BulkButton danger onClick={() => confirm(`Delete ${bulk.names()}? This cannot be undone. People with salary or attendance records are kept.`) && bulk.each('deleted', async (m) => { await adminApi(`/api/admin/crm/team/${m.id}`, 'DELETE'); setMembers((l) => l.filter((x) => x.id !== m.id)); }, 1)}>Delete</BulkButton>
+      </>)}
       <div className="bg-white rounded-2xl border border-[#E5E9F2] overflow-x-auto">
-        <table className="w-full text-sm min-w-[940px]">
-          <thead><tr className="text-left text-xs text-gray-500 border-b border-gray-100">{['Name', 'Login email', 'Access', 'Last login', 'Login', ''].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
+        <table className="w-full text-sm min-w-[980px]">
+          <thead><tr className="text-left text-xs text-gray-500 border-b border-gray-100"><th className="pl-4 w-8">{bulk.allBox}</th>{['Name', 'Login email', 'Access', 'Last login', 'Login', ''].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-gray-50">
-            {members.length === 0 && <tr><td colSpan={6} className="px-4 py-12 text-center text-gray-500">No users yet. Add the first one.</td></tr>}
+            {members.length === 0 && <tr><td colSpan={7} className="px-4 py-12 text-center text-gray-500">No users yet. Add the first one.</td></tr>}
             {members.map((m) => {
               const hasAccess = !!m.username && (m.is_admin || m.areas.length > 0);
               return (
                 <tr key={m.id} className="hover:bg-gray-50/60 align-top">
+                  <td className="pl-4 py-3">{bulk.box(m)}</td>
                   <td className="px-4 py-3"><div className="font-semibold text-gray-900">{m.name}{m.id === myId && <span className="font-normal text-gray-500"> (you)</span>}</div><div className="text-xs text-gray-500">{[m.designation, m.phone, m.salary ? `${inr(m.salary)}/month` : ''].filter(Boolean).join(' · ')}</div></td>
                   <td className="px-4 py-3 text-gray-700 whitespace-nowrap">{m.username || <span className="text-gray-500">Not set</span>}</td>
                   <td className="px-4 py-3 max-w-[300px]">{hasAccess ? <><span className="font-semibold text-gray-900">{roleOf(m, roles, ready)}</span><div className="text-xs text-gray-500">{access(m)}</div>{m.takes_leads && <div className="text-xs font-semibold text-[#0F7A4E]">Gets new leads automatically</div>}</> : <span className="text-gray-500">Staff record only</span>}</td>

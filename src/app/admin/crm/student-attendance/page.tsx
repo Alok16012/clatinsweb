@@ -5,7 +5,7 @@ import { can } from '@/lib/access';
 import { requirePage } from '@/lib/auth';
 import { todayISO } from '@/lib/crm';
 import { settingsOrDefault } from '@/lib/crmStore';
-import { isDate, isMonth } from '@/lib/office';
+import { dateSpan, isDate, isMonth } from '@/lib/office';
 import { parentPhone, STUDENT_ATTENDANCE, type Batch, type Mode, type Student, type StudentMark } from '@/lib/students';
 import { listBatches, listStudentMarks, listStudents } from '@/lib/studentStore';
 import ModeTabs, { AppNotice } from '@/components/crm/ModeTabs';
@@ -17,17 +17,17 @@ import DayForm from './DayForm';
 
 export const dynamic = 'force-dynamic';
 
-export default async function StudentAttendancePage({ searchParams }: { searchParams: Promise<{ show?: string; batch?: string; date?: string; month?: string }> }) {
+export default async function StudentAttendancePage({ searchParams }: { searchParams: Promise<{ show?: string; batch?: string; date?: string; month?: string; from?: string; to?: string }> }) {
   const who = await requirePage('students', 'classes');
   const q = await searchParams, base = '/admin/crm/student-attendance';
   const tabs = (value: Mode) => <ModeTabs value={value} omit={['all']} href={(m) => (m === 'online' ? `${base}?show=online` : base)} />;
   const month = isMonth(q.month) ? q.month : null, date = isDate(q.date) && q.date <= todayISO() ? q.date : todayISO();
   if (q.show === 'online') {
-    const m = month && month <= todayISO().slice(0, 7) ? month : todayISO().slice(0, 7), classes = await appClasses(`${m}-01`, `${m}-31`);
+    const span = dateSpan(q.from, q.to), classes = await appClasses(span.from, span.to);
     return (
       <div className="max-w-7xl">
         <PageHeader eyebrow="CRM · Students" title="Student attendance" subtitle="Live classes in the app. Attendance is taken by itself." actions={tabs('online')} />
-        {classes ? <OnlineClasses key={m} classes={classes} month={m} /> : <AppNotice connected={appConnected()} admin={who.admin} />}
+        {classes ? <OnlineClasses classes={classes} {...span} /> : <AppNotice connected={appConnected()} admin={who.admin} />}
       </div>
     );
   }

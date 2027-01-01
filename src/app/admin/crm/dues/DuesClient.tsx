@@ -1,12 +1,15 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { btnSecondary, inputCls, StatCard } from '@/components/admin/AdminUI';
+import { Badge, btnPrimary, btnSecondary, inputCls, StatCard } from '@/components/admin/AdminUI';
 import WhatsApp from '@/components/crm/WhatsApp';
-import { fmtDate, inr, todayISO, type Installment } from '@/lib/crm';
+import { fmtDate, inr, todayISO, waLink, type Installment } from '@/lib/crm';
+import { BulkButton, useBulk } from '@/components/crm/Bulk';
+import { adminApi } from '@/lib/adminApi';
+import { DELETED } from '@/lib/students';
 import { downloadCsv } from '@/lib/csv';
 
-export type DueRow = { id: number; number: string; name: string; phone: string; batch: string; dues: Installment[]; overdue: number; path: string };
+export type DueRow = { id: number; number: string; name: string; phone: string; batch: string; dues: Installment[]; overdue: number; path: string; deleted: boolean };
 const TABS = [{ value: 'overdue', label: 'Overdue' }, { value: 'week', label: 'Due in 7 days' }, { value: 'all', label: 'All unpaid' }];
 
 export default function DuesClient({ rows, institute }: { rows: DueRow[]; institute: string }) {
@@ -24,7 +27,9 @@ export default function DuesClient({ rows, institute }: { rows: DueRow[]; instit
     const what = r.overdue ? `a fee of ${inr(r.overdue)} is overdue since ${fmtDate(r.dues[0].date)}` : next ? `a fee of ${inr(next.amount)} is due on ${fmtDate(next.date)}` : `a fee of ${inr(sum(r.dues))} is still to be paid`;
     return `Dear Parent, this is a reminder from ${institute}. For ${r.name}, ${what}. Invoice and ways to pay: ${window.location.origin}${r.path}\nPlease ignore this if you have already paid.`;
   };
-  const exportCsv = () => downloadCsv(`fee-dues-${today}`, ['Student', 'Phone', 'Batch', 'Invoice', 'Overdue', 'Days late', 'Next date', 'Still to pay'], shown.map((r) => [r.name, r.phone, r.batch, r.number, r.overdue, daysLate(r), r.dues.find((d) => d.date >= today)?.date ?? '', sum(r.dues)]));
+  const bulk = useBulk(shown, (r) => r.id, (r) => r.name), [sent, setSent] = useState<Set<number>>(new Set());
+  const next = bulk.chosen.find((r) => !sent.has(r.id) && r.phone.replace(/\D/g, '').length >= 10), left = bulk.chosen.filter((r) => !sent.has(r.id) && r.phone.replace(/\D/g, '').length >= 10).length;
+  const exportCsv = (list = shown) => downloadCsv(`fee-dues-${today}`, ['Student', 'Phone', 'Batch', 'Invoice', 'Overdue', 'Days late', 'Next date', 'Still to pay'], list.map((r) => [r.name, r.phone, r.batch, r.number, r.overdue, daysLate(r), r.dues.find((d) => d.date >= today)?.date ?? '', sum(r.dues)]));
 
   return (
     <div>
@@ -37,15 +42,21 @@ export default function DuesClient({ rows, institute }: { rows: DueRow[]; instit
         <div className="flex gap-1.5">{TABS.map((t) => <button key={t.value} aria-pressed={tab === t.value} onClick={() => setTab(t.value)} className="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap" style={tab === t.value ? { background: '#0056D2', color: 'white' } : { background: 'white', color: '#374151', border: '1px solid #E5E7EB' }}>{t.label}</button>)}</div>
         <input aria-label="Search" placeholder="Search name, phone, invoice…" className={`${inputCls} sm:max-w-xs sm:ml-auto`} value={q} onChange={(e) => setQ(e.target.value)} />
         <select aria-label="Batch" className={`${inputCls} sm:max-w-[180px]`} value={batch} onChange={(e) => setBatch(e.target.value)}><option value="">All batches</option>{[...new Set(rows.map((r) => r.batch).filter(Boolean))].map((b) => <option key={b}>{b}</option>)}</select>
-        <button className={btnSecondary} onClick={exportCsv}>Export CSV</button>
+        <button className={btnSecondary} onClick={() => exportCsv()}>Export CSV</button>
       </div>
+      {bulk.bar(<>
+        {next ? <a className={`${btnPrimary} !py-2`} target="_blank" rel="noopener noreferrer" href={waLink(next.phone)} onClick={(e) => { e.currentTarget.href = waLink(next.phone, message(next)); setSent(new Set([...sent, next.id])); }}>Remind {next.name} ({left} left)</a> : <span className="text-sm text-[#0F7A4E] font-semibold">Everyone with a number is reminded</span>}
+        <BulkButton onClick={() => exportCsv(bulk.chosen)}>Export</BulkButton>
+        <BulkButton danger onClick={() => confirm(`Cancel the invoices of ${bulk.names()}? They stay on record but nothing more is due.`) && bulk.each('cancelled', (r) => adminApi(`/api/admin/crm/invoices/${r.id}`, 'PATCH', { status: 'cancelled' }))}>Cancel invoices</BulkButton>
+      </>)}
       <div className="bg-white rounded-2xl border border-[#E5E9F2] overflow-x-auto">
-        <table className="w-full text-sm min-w-[820px]"><thead><tr className="text-left text-xs text-gray-500 border-b border-gray-100">{['Student', 'Invoice', 'Overdue', 'Next instalment', 'Still to pay', ''].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
+        <table className="w-full text-sm min-w-[860px]"><thead><tr className="text-left text-xs text-gray-500 border-b border-gray-100"><th className="pl-4 w-8">{bulk.allBox}</th>{['Student', 'Invoice', 'Overdue', 'Next instalment', 'Still to pay', ''].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-gray-50">
-            {shown.length === 0 && <tr><td colSpan={6} className="px-4 py-12 text-center text-gray-500">{tab === 'overdue' ? 'No fee is overdue.' : 'Nothing here.'}</td></tr>}
+            {shown.length === 0 && <tr><td colSpan={7} className="px-4 py-12 text-center text-gray-500">{tab === 'overdue' ? 'No fee is overdue.' : 'Nothing here.'}</td></tr>}
             {shown.map((r) => { const next = r.dues.find((d) => d.date >= today); return (
               <tr key={r.id}>
-                <td className="px-4 py-3"><div className="font-semibold text-gray-900">{r.name}</div><div className="text-xs text-gray-500">{[r.batch, r.phone].filter(Boolean).join(' · ')}</div></td>
+                <td className="pl-4">{bulk.box(r)}</td>
+                <td className="px-4 py-3"><div className="font-semibold text-gray-900">{r.name}{r.deleted && <span className="ml-2"><Badge {...DELETED} /></span>}</div><div className="text-xs text-gray-500">{[r.batch, r.phone].filter(Boolean).join(' · ')}</div></td>
                 <td className="px-4"><Link href={`/admin/crm/invoices/${r.id}`} className="font-semibold text-[#0056D2] hover:underline">{r.number}</Link></td>
                 <td className="px-4">{r.overdue ? <><b className="text-[#B42318]">{inr(r.overdue)}</b><div className="text-xs text-gray-500">{daysLate(r)} {daysLate(r) === 1 ? 'day' : 'days'} late</div></> : '—'}</td>
                 <td className="px-4">{next ? <>{inr(next.amount)}<div className="text-xs text-gray-500">{fmtDate(next.date)}</div></> : '—'}</td>

@@ -1,19 +1,20 @@
 export const dynamic = "force-dynamic";
 import Link from 'next/link';
 import { requirePage } from '@/lib/auth';
+import { syncFacultyTeam } from '@/lib/facultyTeam';
 import { getFaculty } from '@/lib/getData';
 import FacultyListActions from './FacultyListActions';
 
 export default async function AdminFaculty() {
   await requirePage('lms');
-  const faculty = await getFaculty();
+  const [faculty] = await Promise.all([getFaculty(), syncFacultyTeam()]);
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold" style={{ color: '#1043E9' }}>Faculty</h1>
-          <p className="text-gray-500 text-sm mt-0.5">{faculty.length} faculty members</p>
+          <p className="text-gray-500 text-sm mt-0.5">{faculty.length} teachers. They show on the website, in the app, in LMS Teachers &amp; Staff and in CRM salaries.</p>
         </div>
         <Link href="/admin/faculty/new"
           className="px-5 py-2.5 rounded-xl font-bold text-white text-sm"

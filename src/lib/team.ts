@@ -125,6 +125,13 @@ export async function deleteRole(id: number): Promise<void> {
   await deleteRow('crm_roles', id);
 }
 
+/** Leads, forms and notes carry people's names, so a new name goes there too. */
+export async function renameInCrm(from: string, to: string): Promise<void> {
+  await updateRows('leads', 'assigned_to', [from], { assigned_to: to });
+  await updateRows('lead_forms', 'assign_to', [from], { assign_to: to }).catch((e) => console.error('[team] lead forms keep the old name:', e));
+  await updateRows('crm_activities', 'by_name', [from], { by_name: to }).catch((e) => console.error('[team] old notes keep the old name:', e));
+}
+
 export async function saveMember(who: Session, id: number | null, b: Record<string, unknown>): Promise<Member> {
   const all = await listRows<MemberRow>('team_members');
   const current = id === null ? null : all.find((m) => m.id === id);
@@ -160,11 +167,7 @@ export async function saveMember(who: Session, id: number | null, b: Record<stri
   if (takes || current?.takes_leads) row.takes_leads = takes;
   if (role || current?.role_id) row.role_id = role?.id ?? null;
   const saved = toMember(current ? await updateRow<MemberRow>('team_members', current.id, row) : await insertRow<MemberRow>('team_members', row));
-  if (current && current.name !== saved.name) {
-    await updateRows('leads', 'assigned_to', [current.name], { assigned_to: saved.name });
-    await updateRows('lead_forms', 'assign_to', [current.name], { assign_to: saved.name }).catch((e) => console.error('[team] lead forms keep the old name:', e));
-    await updateRows('crm_activities', 'by_name', [current.name], { by_name: saved.name }).catch((e) => console.error('[team] old notes keep the old name:', e));
-  }
+  if (current && current.name !== saved.name) await renameInCrm(current.name, saved.name);
   return saved;
 }
 

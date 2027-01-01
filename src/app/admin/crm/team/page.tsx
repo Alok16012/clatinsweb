@@ -1,6 +1,7 @@
 import { DbNotice, PageHeader } from '@/components/admin/AdminUI';
 import { requirePage } from '@/lib/auth';
 import type { Member } from '@/lib/office';
+import { syncFacultyTeam } from '@/lib/facultyTeam';
 import { listMembers, listRoles, removedRoles } from '@/lib/team';
 import TeamClient from './TeamClient';
 
@@ -8,6 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function TeamPage() {
   const who = await requirePage('admin');
+  await syncFacultyTeam();
   let members: Member[] = [], warning: string | undefined;
   try { members = await listMembers(); } catch (e) { warning = (e as Error).message; }
   const roles = await listRoles().catch((e) => { warning ??= (e as Error).message; return []; });

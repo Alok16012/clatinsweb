@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { can } from '@/lib/access';
 import { requirePage } from '@/lib/auth';
 import { loadCrm } from '@/lib/adminData';
-import { inr } from '@/lib/crm';
+import { inr, refundedOf } from '@/lib/crm';
 import { btnPrimary, DbNotice, PageHeader, StatCard } from '@/components/admin/AdminUI';
 import InvoicesList from './InvoicesList';
 import { syncAppFirst } from '@/lib/appSync';
@@ -16,6 +16,7 @@ export default async function InvoicesPage() {
   const live = invoices.filter((i) => i.status !== 'cancelled');
   const billed = live.reduce((s, i) => s + i.total, 0);
   const collected = live.reduce((s, i) => s + i.paid, 0);
+  const refunded = invoices.reduce((s, i) => s + refundedOf(i), 0);
 
   return (
     <div className="max-w-7xl">
@@ -25,7 +26,7 @@ export default async function InvoicesPage() {
       {can(who, 'rep_fees') && <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard label="Invoices" value={live.length} />
         <StatCard label="Billed" value={inr(billed)} />
-        <StatCard label="Collected" value={inr(collected)} tone="#0F7A4E" />
+        <StatCard label="Collected" value={inr(collected)} hint={refunded ? `${inr(refunded)} refunded in all` : undefined} tone="#0F7A4E" />
         <StatCard label="Outstanding" value={inr(billed - collected)} tone="#B42318" />
       </div>}
       <Suspense><InvoicesList invoices={invoices} /></Suspense>

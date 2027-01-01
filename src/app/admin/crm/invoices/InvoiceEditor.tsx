@@ -3,16 +3,17 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { adminApi } from '@/lib/adminApi';
-import { fmtDate, inr, invoiceTotals, INVOICE_STATUSES, feeDues, isOverdue, statusMeta, todayISO, type Invoice } from '@/lib/crm';
+import { fmtDate, inr, invoiceTotals, INVOICE_STATUSES, feeDues, isOverdue, refundedOf, statusMeta, todayISO, type Invoice } from '@/lib/crm';
 import { Badge, btnGhost, btnPrimary, btnSecondary, inputCls, labelCls } from '@/components/admin/AdminUI';
 import Instalments from './Instalments';
+import Refunds from '@/components/crm/Refunds';
 import ListSelect from '@/components/crm/ListSelect';
 import BillFields, { NumInput, ShareButtons, Summary } from '@/components/crm/BillFields';
 
 export type InvoiceDraft = Omit<Invoice, 'id' | 'created_at' | 'number' | 'total' | 'paid'> & { id?: number; number?: string };
 const card = 'bg-white rounded-2xl border border-[#E5E9F2] p-5';
 
-export default function InvoiceEditor({ initial, homeState, instituteName, sharePath }: { initial: InvoiceDraft; homeState: string; instituteName: string; sharePath?: string }) {
+export default function InvoiceEditor({ initial, homeState, instituteName, sharePath, admin }: { admin?: boolean; initial: InvoiceDraft; homeState: string; instituteName: string; sharePath?: string }) {
   const router = useRouter();
   const [inv, setInv] = useState(initial);
   const [dirty, setDirty] = useState(false);
@@ -93,7 +94,7 @@ export default function InvoiceEditor({ initial, homeState, instituteName, share
                 : (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end rounded-xl bg-[#F7F9FB] p-3">
                     <label className="block"><span className={labelCls}>Amount (₹)</span><NumInput label="Payment amount" value={pay.amount} onChange={(amount) => setPay({ ...pay, amount })} /></label>
-                    <label className="block"><span className={labelCls}>Date</span><input type="date" className={inputCls} value={pay.date} onChange={(e) => setPay({ ...pay, date: e.target.value })} /></label>
+                    <label className="block"><span className={labelCls}>Date</span><input type="date" max={todayISO()} className={inputCls} value={pay.date} onChange={(e) => setPay({ ...pay, date: e.target.value })} /></label>
                     <ListSelect list="payment_modes" label="Mode" blank="Choose" value={pay.mode} onChange={(mode) => setPay({ ...pay, mode })} />
                     <label className="block"><span className={labelCls}>UTR / cheque no.</span><input className={inputCls} value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} /></label>
                     <button type="button" onClick={addPayment} disabled={busy || !(pay.amount > 0) || !pay.mode} className={`${btnPrimary} col-span-2`}>Record payment</button>
@@ -102,6 +103,8 @@ export default function InvoiceEditor({ initial, homeState, instituteName, share
                 ))}
             </section>
           )}
+          {inv.id && (inv.payments.length > 0 || !!inv.refunds?.length) && <section className="bg-white rounded-2xl border border-[#E5E9F2]"><h2 className="px-5 pt-5 font-bold text-[#07133B]">Refunds</h2>
+            <Refunds bills={[{ ...inv, id: inv.id, number: inv.number ?? '' }]} admin={!!admin} onSaved={(i) => setInv((p) => ({ ...p, refunds: i.refunds, status: i.status }))} /></section>}
           <BillFields d={inv} set={set} disabled={cancelled} />
           {!cancelled && <Instalments total={t.total} dues={feeDues(inv)} plan={inv.installments ?? []} onChange={(installments) => set({ installments })} />}
         </div>
@@ -114,6 +117,7 @@ export default function InvoiceEditor({ initial, homeState, instituteName, share
             </div>
             <Summary d={inv} homeState={homeState}>
               <div className="flex justify-between text-[#0F7A4E]"><dt>Paid</dt><dd>{inr(t.paid)}</dd></div>
+              {refundedOf(inv) > 0 && <div className="flex justify-between text-[#B42318]"><dt>Refunded</dt><dd>− {inr(refundedOf(inv))}</dd></div>}
               <div className="flex justify-between font-bold" style={{ color: t.balance > 0 ? '#B42318' : '#0F7A4E' }}><dt>Balance due</dt><dd>{inr(t.balance)}</dd></div>
             </Summary>
           </div>

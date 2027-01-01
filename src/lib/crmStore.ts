@@ -1,9 +1,9 @@
 import { readJSON, writeJSON } from './dataStore';
 import { isSupabaseConfigured, supabaseAdmin } from './supabase';
 import { byName } from './actor';
-import type { Activity, CrmLead, CrmSettings, Invoice, InvoiceItem, InvoicePayment, Quotation } from './crm';
+import type { Activity, CrmLead, CrmSettings, Invoice, InvoiceItem, InvoicePayment, Quotation, Refund } from './crm';
 import { isDate } from './office';
-import { billTotals, cleanDiscounts, discountSum, DEFAULT_SETTINGS, invoiceTotals, inr, QUOTE_STATUSES, todayISO } from './crm';
+import { billTotals, cleanDiscounts, discountSum, DEFAULT_SETTINGS, invoiceTotals, inr, QUOTE_STATUSES, refundedOf, todayISO } from './crm';
 
 /**
  * Storage for CRM / LMS records.
@@ -117,7 +117,8 @@ export async function insertRows(table: Table, rows: Record<string, unknown>[], 
 }
 
 /** The same change on every row whose `column` is one of `values`. */
-export async function updateRows(table: Table, column: string, values: (string | number)[], patch: Record<string, unknown>): Promise<void> {
+export async function updateRows(table: Table, column: string, values: (string | number)[], change: Record<string, unknown>): Promise<void> {
+  const patch = HAS_UPDATED_AT.includes(table) ? { ...change, updated_at: new Date().toISOString() } : change;
   if (isSupabaseConfigured()) {
     // In parts, because the list travels in the address of the request.
     for (let i = 0; i < values.length; i += 200) {
@@ -133,8 +134,11 @@ export async function updateRows(table: Table, column: string, values: (string |
 export async function deleteRows(table: Table, where: Record<string, string | number>, column: string, ids: number[]): Promise<void> {
   if (!ids.length) return;
   if (isSupabaseConfigured()) {
-    const { error } = await supabaseAdmin().from(table).delete().match(where).in(column, ids);
-    return wrap(error, table);
+    for (let i = 0; i < ids.length; i += 200) {
+      const { error } = await supabaseAdmin().from(table).delete().match(where).in(column, ids.slice(i, i + 200));
+      wrap(error, table);
+    }
+    return;
   }
   writeJSON(fileOf(table), readJSON<Row[]>(fileOf(table), []).filter((r) => !(ids.includes(Number(r[column])) && Object.entries(where).every(([k, v]) => r[k] === v))));
 }
@@ -193,12 +197,16 @@ const normalizeBill = (d: Partial<Invoice & Quotation>) => ({
   discount: num(d.discount), tax_percent: num(d.tax_percent), total: num(d.total),
 });
 
-export const normalizeInvoice = (i: Invoice): Invoice => ({
-  ...i, ...normalizeBill(i),
-  quotation_id: i.quotation_id ? Number(i.quotation_id) : null,
-  payments: Array.isArray(i.payments) ? i.payments : [],
-  paid: num(i.paid),
-});
+export const normalizeInvoice = (i: Invoice): Invoice => {
+  const money = (Array.isArray(i.payments) ? i.payments : []) as (InvoicePayment & Partial<Refund> & { refund?: boolean })[];
+  return {
+    ...i, ...normalizeBill(i),
+    quotation_id: i.quotation_id ? Number(i.quotation_id) : null,
+    payments: money.filter((p) => !p.refund),
+    refunds: i.refunds ?? money.filter((p) => p.refund).map((p) => ({ date: p.date, amount: num(p.amount), mode: p.mode, reference: p.reference ?? '', reason: p.reason ?? '', voucher: p.voucher ?? '', by: p.by, account_id: p.account_id })),
+    paid: num(i.paid),
+  };
+};
 
 export const normalizeQuotation = (q: Quotation): Quotation => ({
   ...q, ...normalizeBill(q), subject: q.subject ?? '', valid_until: q.valid_until ?? '',
@@ -243,22 +251,26 @@ function installmentPlan(v: unknown, total: number) {
 export function invoiceRow(body: Partial<Invoice> & { receipt_seq?: number }, number: string, previous: InvoicePayment[] = [], clearPlan = false) {
   const bill = billRow(body);
   const cleaned = (body.payments ?? [])
-    .map((p) => ({ date: text(p.date) || todayISO(), amount: num(p.amount), mode: text(p.mode) || 'Cash', reference: text(p.reference), receipt: text(p.receipt), ...(text(p.by) ? { by: text(p.by) } : {}) }))
+    .map((p) => ({ date: text(p.date) || todayISO(), amount: num(p.amount), mode: text(p.mode) || 'Cash', reference: text(p.reference), receipt: text(p.receipt), ...(text(p.by) ? { by: text(p.by) } : {}), ...(Number(p.account_id) ? { account_id: Number(p.account_id) } : {}) }))
     .filter((p) => p.amount !== 0);
   if (cleaned.some((p) => p.amount < 0)) throw new StoreError('A payment cannot be negative', 400);
   // Only receipt numbers this invoice already issued are kept; new payments get the next one.
-  const seq = (r?: string) => Number(r?.match(/-R(\d+)$/)?.[1] ?? 0);
+  const seq = (r?: string) => Number(r?.match(/-RF?(\d+)$/)?.[1] ?? 0);
   const issued = new Set(previous.map((p) => p.receipt).filter(Boolean));
-  let next = Math.max(0, ...previous.map((p) => seq(p.receipt)), num(body.receipt_seq));
+  let next = Math.max(0, ...previous.map((p) => seq(p.receipt)), ...(body.refunds ?? []).map((r) => seq(r.voucher)), num(body.receipt_seq));
   const payments: InvoicePayment[] = cleaned.map((p) => {
     if (p.receipt && issued.delete(p.receipt)) return p;
     return { ...p, receipt: `${number}-R${++next}` };
   });
   const t = invoiceTotals({ ...bill, payments, status: text(body.status) });
   if (t.balance < 0) throw new StoreError(`Payments (${inr(t.paid)}) are more than the invoice total (${inr(t.total)})`, 400);
+  // Refund vouchers share the counter of the receipts: CLT-2026-0001-R1, -R2, -RF3.
+  const refunds = (body.refunds ?? []).map((r) => ({ ...r, refund: true, voucher: r.voucher || `${number}-RF${++next}` }));
+  const back = refundedOf({ refunds });
+  if (back > t.paid) throw new StoreError(`${inr(back)} of this invoice was refunded, so at least that much must stay recorded as received`, 400);
   const plan = installmentPlan(body.installments, t.total);
   return {
-    ...bill, payments, due_date: plan.at(-1)?.date ?? text(body.due_date), receipt_seq: next,
+    ...bill, payments: [...payments, ...refunds], due_date: plan.at(-1)?.date ?? text(body.due_date), receipt_seq: next,
     // Left out when there is nothing to store, so databases without the column keep working.
     ...(plan.length || clearPlan ? { installments: plan } : {}),
     student_id: body.student_id ? Number(body.student_id) : null,
@@ -309,16 +321,6 @@ export async function logActivity(leadId: number | null | undefined, type: strin
     console.error('[crm] could not log activity:', e);
     return null;
   }
-}
-
-/** Removes a deleted lead's timeline along with it. */
-export async function deleteTimeline(leadId: number): Promise<void> {
-  if (isSupabaseConfigured()) {
-    const { error } = await supabaseAdmin().from('crm_activities').delete().eq('lead_id', leadId);
-    if (error) console.error('[crm] timeline not deleted:', error.message);
-    return;
-  }
-  writeJSON('crm_activities.json', readJSON<Activity[]>('crm_activities.json', []).filter((a) => a.lead_id !== leadId));
 }
 
 /** A first payment or an admission means they joined: mark the lead converted. True if it was not already. */

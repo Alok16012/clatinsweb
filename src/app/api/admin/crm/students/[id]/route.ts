@@ -1,7 +1,7 @@
 import { after } from 'next/server';
 import { adminHandler } from '@/lib/apiHelpers';
-import { releaseStudent, syncStudent } from '@/lib/appSync';
-import { deleteStudent, editStudent, getStudent } from '@/lib/studentStore';
+import { syncMany, syncStudent } from '@/lib/appSync';
+import { changeStudents, editStudent } from '@/lib/studentStore';
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -13,10 +13,10 @@ export async function PATCH(req: Request, { params }: Ctx) {
   });
 }
 
+/** Takes the student out of the lists. Invoices, attendance and marks stay. */
 export async function DELETE(req: Request, { params }: Ctx) {
   return adminHandler(req, async () => {
-    const student = await getStudent(Number((await params).id));
-    await deleteStudent(Number((await params).id));
-    if (student && student.status !== 'pending') after(() => releaseStudent(student));
+    const { before, now } = await changeStudents([(await params).id], { action: 'delete' });
+    after(() => syncMany(before, now));
   });
 }

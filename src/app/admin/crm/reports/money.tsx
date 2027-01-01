@@ -3,26 +3,29 @@ import { loadBook } from '@/lib/accounts';
 import { feeDues, fmtDate, inr, overdueAmount, todayISO, type Invoice } from '@/lib/crm';
 import { listInvoices } from '@/lib/crmStore';
 import { appPayments } from '@/lib/lmsLeads';
-import { accountBalance, buildLedger, FEES } from '@/lib/office';
+import { accountBalance, buildLedger, FEES, NOT_PROFIT, sumOf } from '@/lib/office';
 import { before, buckets, change, daysBetween, groupBy, shiftDay, sum, within, type Period } from '@/lib/reports';
-import { listBatches, listStudents } from '@/lib/studentStore';
+import { allStudents, listBatches } from '@/lib/studentStore';
 import { BLUE, Bars, Columns, ORANGE } from './Charts';
 import ReportTable from './ReportTable';
 
 /** Every payment on every invoice. A cancelled invoice's payment still came in, as in Accounts. */
 const payments = (invoices: Invoice[]) => invoices.flatMap((i) => i.payments.map((p) => ({ ...p, inv: i })));
 
+const refunds = (invoices: Invoice[]) => invoices.flatMap((i) => (i.refunds ?? []).map((r) => ({ ...r, inv: i })));
+
 export async function feeNumbers(p: Period) {
-  const invoices = await listInvoices(), live = invoices.filter((i) => i.status !== 'cancelled'), all = payments(invoices);
-  const got = all.filter((x) => within(x.date, p)), prev = before(p);
+  const invoices = await listInvoices(), live = invoices.filter((i) => i.status !== 'cancelled'), all = payments(invoices), given = refunds(invoices);
+  const got = all.filter((x) => within(x.date, p)), back = given.filter((x) => within(x.date, p)), prev = before(p), inPrev = (list: { date: string; amount: number }[]) => sum(list.filter((x) => within(x.date, prev)), (x) => x.amount);
   return {
-    invoices, live, got, collected: sum(got, (x) => x.amount), earlier: sum(all.filter((x) => within(x.date, prev)), (x) => x.amount),
+    // Fees given back are taken off, as in Accounts.
+    invoices, live, got, back, received: sum(got, (x) => x.amount), refunded: sum(back, (x) => x.amount), collected: sum(got, (x) => x.amount) - sum(back, (x) => x.amount), earlier: inPrev(all) - inPrev(given),
     billed: sum(live.filter((i) => within(i.date, p)), (i) => i.total), pending: sum(live, (i) => i.total - i.paid), overdue: sum(live, overdueAmount),
   };
 }
 export const FeeCards = ({ n, p }: { n: Awaited<ReturnType<typeof feeNumbers>>; p: Period }) => (
   <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-    <StatCard label="Fees received" value={inr(n.collected)} hint={change(n.collected, n.earlier, daysBetween(p.from, p.to))} tone="#0F7A4E" />
+    <StatCard label="Fees received" value={inr(n.collected)} hint={n.refunded ? `${inr(n.received)} received, ${inr(n.refunded)} refunded` : change(n.collected, n.earlier, daysBetween(p.from, p.to))} tone="#0F7A4E" />
     <StatCard label="New invoices made" value={inr(n.billed)} hint={`${n.live.filter((i) => within(i.date, p)).length} invoices`} />
     <StatCard label="Still to receive (today)" value={inr(n.pending)} hint={`${n.live.filter((i) => i.total > i.paid).length} students have a balance`} tone="#A1450F" />
     <StatCard label="Overdue (today)" value={inr(n.overdue)} hint={`${n.live.filter((i) => overdueAmount(i) > 0).length} invoices are late`} tone="#B42318" />
@@ -30,11 +33,11 @@ export const FeeCards = ({ n, p }: { n: Awaited<ReturnType<typeof feeNumbers>>; 
 );
 export const FeeChart = ({ n, p }: { n: Awaited<ReturnType<typeof feeNumbers>>; p: Period }) => {
   const b = buckets(p);
-  return <Columns title="Fees received" money labels={b.map((x) => x.label)} series={[{ name: 'Received', color: BLUE, values: b.map((x) => sum(n.got.filter((g) => within(g.date, x)), (g) => g.amount)) }]} empty="No fee was received in this period." />;
+  return <Columns title={n.refunded ? 'Fees received, before refunds' : 'Fees received'} money labels={b.map((x) => x.label)} series={[{ name: 'Received', color: BLUE, values: b.map((x) => sum(n.got.filter((g) => within(g.date, x)), (g) => g.amount)) }]} empty="No fee was received in this period." />;
 };
 
 export async function FeesReport({ p }: { p: Period }) {
-  const [n, students, batches, app] = await Promise.all([feeNumbers(p), listStudents().catch(() => []), listBatches().catch(() => []), appPayments(p.from, p.to)]);
+  const [n, students, batches, app] = await Promise.all([feeNumbers(p), allStudents().catch(() => []), listBatches().catch(() => []), appPayments(p.from, p.to)]);
   const today = todayISO(), tag = `${p.from}-to-${p.to}`;
   const batchOf = (i: Invoice) => { const s = students.find((x) => x.id === i.student_id); return batches.find((b) => b.id === s?.batch_id)?.name ?? 'No batch'; };
   const due = n.live.flatMap((i) => { const d = feeDues(i); return d.length ? [{ i, balance: i.total - i.paid, late: overdueAmount(i), oldest: d[0].date }] : []; }).sort((a, b) => b.late - a.late || b.balance - a.balance);
@@ -62,6 +65,7 @@ export async function FeesReport({ p }: { p: Period }) {
         rows={due.map(({ i, balance, late: l, oldest }) => [i.bill_name, i.number, batchOf(i), i.total, i.paid, balance, l, oldest ? fmtDate(oldest) : ''])} empty="Every fee is paid." />
       <ReportTable title="Receipts" file={`receipts-${tag}`} total cols={[{ name: 'Student' }, { name: 'Date' }, { name: 'Receipt' }, { name: 'Paid by' }, { name: 'Reference' }, { name: 'Received by' }, { name: 'Amount', kind: 'money' }]}
         rows={[...n.got].sort((a, b) => b.date.localeCompare(a.date)).map((g) => [g.inv.bill_name, fmtDate(g.date), g.receipt ?? g.inv.number, g.mode, g.reference, g.by || 'Main admin', g.amount])} />
+      {n.back.length > 0 && <ReportTable title="Refunds" file={`refunds-${tag}`} total cols={[{ name: 'Student' }, { name: 'Date' }, { name: 'Voucher' }, { name: 'Given by' }, { name: 'Reason' }, { name: 'Recorded by' }, { name: 'Amount', kind: 'money' }]} rows={n.back.map((g) => [g.inv.bill_name, fmtDate(g.date), g.voucher, g.mode, g.reason, g.by || 'Main admin', g.amount])} />}
       {app && <ReportTable title="Paid inside the app (separate from the fees above)" file={`app-payments-${tag}`} total cols={[{ name: 'Student' }, { name: 'Date' }, { name: 'Course' }, { name: 'Paid by' }, { name: 'Invoice' }, { name: 'Amount', kind: 'money' }]} rows={app.map((a) => [a.name, fmtDate(a.date), a.course, a.method, a.invoice, a.amount])} />}
     </div>
   );
@@ -69,7 +73,7 @@ export async function FeesReport({ p }: { p: Period }) {
 
 export async function moneyNumbers(p: Period) {
   const book = await loadBook(), ledger = buildLedger(book.invoices, book.entries, book.accounts), rows = ledger.filter((r) => within(r.date, p)), old = ledger.filter((r) => within(r.date, before(p)));
-  const of = (list: typeof rows, kind: string) => sum(list.filter((r) => r.kind === kind), (r) => r.amount);
+  const of = (list: typeof rows, kind: 'income' | 'expense') => sumOf(list, kind);
   return { book, ledger, rows, income: of(rows, 'income'), expense: of(rows, 'expense'), oldIncome: of(old, 'income'), oldExpense: of(old, 'expense') };
 }
 export const MoneyCards = ({ n, p }: { n: Awaited<ReturnType<typeof moneyNumbers>>; p: Period }) => {
@@ -86,7 +90,7 @@ export const MoneyCards = ({ n, p }: { n: Awaited<ReturnType<typeof moneyNumbers
 
 export async function MoneyReport({ p }: { p: Period }) {
   const n = await moneyNumbers(p), b = buckets(p), tag = `${p.from}-to-${p.to}`;
-  const income = n.rows.filter((r) => r.kind === 'income'), expense = n.rows.filter((r) => r.kind === 'expense');
+  const earned = n.rows.filter((r) => !NOT_PROFIT.includes(r.category)), income = earned.filter((r) => r.kind === 'income'), expense = earned.filter((r) => r.kind === 'expense'), other = n.rows.filter((r) => NOT_PROFIT.includes(r.category));
   const at = (list: typeof income, x: { from: string; to: string }) => sum(list.filter((r) => within(r.date, x)), (r) => r.amount);
   const kinds = [...groupBy(income, (r) => r.category, (r) => r.amount).map((g) => ['Income', g.label, g.value] as [string, string, number]), ...groupBy(expense, (r) => r.category, (r) => r.amount).map((g) => ['Expense', g.label, g.value] as [string, string, number])];
   return (
@@ -102,6 +106,7 @@ export async function MoneyReport({ p }: { p: Period }) {
         rows={b.map((x) => { const fee = at(income.filter((r) => r.category === FEES), x), inc = at(income, x), exp = at(expense, x); return [x.label, fee, inc - fee, exp, inc - exp]; }).filter((r) => Number(r[1]) || Number(r[2]) || Number(r[3]))} />
       <ReportTable title="Money in each account (today)" file={`balances-${todayISO()}`} total cols={[{ name: 'Account' }, { name: 'Kind' }, { name: 'In, this period', kind: 'money' }, { name: 'Out, this period', kind: 'money' }, { name: 'Balance now', kind: 'money' }]}
         rows={n.book.accounts.map((a) => [a.name, a.kind, sum(n.rows.filter((r) => (r.kind === 'income' && r.account_id === a.id) || (r.kind === 'transfer' && r.to_account_id === a.id)), (r) => r.amount), sum(n.rows.filter((r) => r.kind !== 'income' && r.account_id === a.id), (r) => r.amount), accountBalance(a, n.ledger)])} />
+      {other.length > 0 && <ReportTable title="Owner’s money and loans (not in the profit)" file={`capital-${tag}`} cols={[{ name: 'What' }, { name: 'Date' }, { name: 'Name' }, { name: 'Note' }, { name: 'In', kind: 'money' }, { name: 'Out', kind: 'money' }]} rows={other.map((r) => [r.category, fmtDate(r.date), r.party, r.note, r.kind === 'income' ? r.amount : 0, r.kind === 'expense' ? r.amount : 0])} />}
       <ReportTable title="All expenses" file={`expenses-${tag}`} total cols={[{ name: 'Category' }, { name: 'Date' }, { name: 'Paid to' }, { name: 'Note' }, { name: 'Added by' }, { name: 'Amount', kind: 'money' }]} rows={expense.map((r) => [r.category, fmtDate(r.date), r.party, r.note, r.by || 'Main admin', r.amount])} />
     </div>
   );

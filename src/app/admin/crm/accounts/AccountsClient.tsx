@@ -2,16 +2,17 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Badge, btnGhost, btnPrimary, btnSecondary, inputCls, labelCls, Panel, StatCard } from '@/components/admin/AdminUI';
+import { btnGhost, btnPrimary, btnSecondary, inputCls, labelCls, Panel, StatCard } from '@/components/admin/AdminUI';
 import Modal from '@/components/admin/Modal';
 import ListSelect, { useList } from '@/components/crm/ListSelect';
 import { adminApi } from '@/lib/adminApi';
 import { fmtDate, inr, statusMeta, todayISO } from '@/lib/crm';
 import { downloadCsv } from '@/lib/csv';
-import { accountBalance, ACCOUNT_KINDS, addMonths, ENTRY_KINDS, FEES, monthDays, monthLabel, sumOf, type EntryKind, type LedgerRow, type MoneyAccount } from '@/lib/office';
+import { BulkButton, BulkPick, useBulk } from '@/components/crm/Bulk';
+import { accountBalance, ACCOUNT_KINDS, addMonths, ENTRY_KINDS, FEES, monthDays, monthLabel, netFees, NOT_PROFIT, statement, sumOf, type BookLine, type EntryKind, type LedgerRow, type MoneyAccount } from '@/lib/office';
 
 type EntryDraft = { id: number | null; kind: EntryKind; date: string; amount: string; account_id: number; to_account_id: number; category: string; party: string; reference: string; note: string; salary: boolean };
-type AccountDraft = Omit<MoneyAccount, 'id' | 'opening_balance'> & { id: number | null; opening_balance: string };
+type AccountDraft = Omit<MoneyAccount, 'id' | 'opening_balance'> & { id: number | null; opening_balance: string; move_old?: boolean };
 const PAGE = 100;
 
 function periods() {
@@ -22,7 +23,7 @@ function periods() {
     { value: 'month', label: 'This month', from: `${month}-01`, to: monthDays(month).at(-1)! },
     { value: 'last', label: 'Last month', from: `${last}-01`, to: monthDays(last).at(-1)! },
     { value: 'fy', label: `Year ${fy}-${String(fy + 1).slice(2)}`, from: `${fy}-04-01`, to: `${fy + 1}-03-31` },
-    { value: 'all', label: 'All time', from: '', to: '9999' },
+    { value: 'all', label: 'All time', from: '', to: '9999-12-31' },
   ];
 }
 
@@ -34,6 +35,7 @@ export default function AccountsClient({ accounts, ledger, canDelete, canOpenInv
   const [account, setAccount] = useState(0);
   const [q, setQ] = useState('');
   const [limit, setLimit] = useState(PAGE);
+  const [oldest, setOldest] = useState(false);
   const [entry, setEntry] = useState<EntryDraft | null>(null);
   const [acc, setAcc] = useState<AccountDraft | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,7 +45,14 @@ export default function AccountsClient({ accounts, ledger, canDelete, canOpenInv
 
   const inRange = useMemo(() => ledger.filter((r) => r.date >= range.from && r.date <= range.to), [ledger, range]);
   const shown = inRange.filter((r) => (kind === 'all' || r.kind === kind) && (!account || r.account_id === account || r.to_account_id === account)
-    && (!q || [r.category, r.party, r.reference, r.note, r.by, String(r.amount)].some((v) => v.toLowerCase().includes(q.toLowerCase()))));
+    && (!q || [r.voucher, r.category, r.party, r.reference, r.note, r.by, String(r.amount)].some((v) => v.toLowerCase().includes(q.toLowerCase()))));
+  // The balance after each line stays true even when a search hides some lines.
+  const book = useMemo(() => statement(ledger, accounts, account, range.from, range.to), [ledger, accounts, account, range]);
+  const hidden = kind !== 'all' || !!q, keys = new Set(shown.map((r) => r.key)), lines = book.lines.filter((r) => keys.has(r.key));
+  if (!oldest) lines.reverse();
+  const bulk = useBulk<BookLine>(lines.slice(0, limit), (r) => r.entry?.id ?? null, (r) => `${r.voucher} ${r.party || r.category}`);
+  const { shown: inCats } = useList('income_categories'), { shown: outCats } = useList('expense_categories');
+  const fees = inRange.reduce((s, r) => s + (r.category === FEES ? r.amount : 0), 0), net = netFees(inRange), other = inRange.filter((r) => NOT_PROFIT.includes(r.category)).reduce((s, r) => s + (r.kind === 'income' ? r.amount : -r.amount), 0);
   const income = sumOf(inRange, 'income'), expense = sumOf(inRange, 'expense');
   const lost = ledger.filter((r) => r.account_id === null);
   const byCategory = (k: EntryKind) => {
@@ -67,8 +76,15 @@ export default function AccountsClient({ accounts, ledger, canDelete, canOpenInv
   const deleteEntry = () => entry?.id && confirm(`Delete this ${entry.kind} of ${inr(Number(entry.amount))}? This cannot be undone.`) && run(() => adminApi(`${E}/${entry.id}`, 'DELETE'));
   const saveAcc = () => acc && run(() => adminApi(acc.id ? `${M}/${acc.id}` : M, acc.id ? 'PUT' : 'POST', acc));
   const deleteAcc = () => acc?.id && confirm(`Delete the account ${acc.name}? This cannot be undone.`) && run(() => adminApi(`${M}/${acc.id}`, 'DELETE'));
-  const exportCsv = () => downloadCsv(`accounts-${range.value}-${todayISO()}`, ['Date', 'Type', 'Category', 'Name', 'Details', 'Reference', 'Account', 'To account', 'Money in', 'Money out', 'Transfer', 'Added by'],
-    shown.map((r) => [r.date, statusMeta(ENTRY_KINDS, r.kind).label, r.category, r.party, r.note, r.reference, nameOf(r.account_id), r.to_account_id ? nameOf(r.to_account_id) : '', r.kind === 'income' ? r.amount : '', r.kind === 'expense' ? r.amount : '', r.kind === 'transfer' ? r.amount : '', r.by]));
+  const bookName = account ? nameOf(account) : 'All accounts';
+  function exportCsv(only?: BookLine[]) {
+    const list = only ?? (oldest ? lines : [...lines].reverse()), row = (r: BookLine) => [r.date, r.voucher, statusMeta(ENTRY_KINDS, r.kind).label, r.category, r.party, r.note, r.reference, nameOf(r.account_id), r.to_account_id ? nameOf(r.to_account_id) : '', r.into || '', r.out || '', r.kind === 'transfer' && !account ? r.amount : '', r.balance, r.by];
+    const edge = (name: string, n: number) => ['', '', '', name, '', '', '', '', '', '', '', '', n, ''], whole = !only && !hidden;
+    downloadCsv(`ledger-${bookName.toLowerCase().replace(/\W+/g, '-')}-${range.value}-${todayISO()}`, ['Date', 'Voucher', 'Type', 'Category', 'Name', 'Details', 'Reference', 'Account', 'To account', 'Money in', 'Money out', 'Transfer', 'Balance', 'Added by'],
+      [...(whole ? [edge('Opening balance', book.opening)] : []), ...list.map(row), ...(whole ? [edge('Closing balance', book.closing)] : [])]);
+  }
+  const both = bulk.chosen.some((r) => r.kind === 'income') && bulk.chosen.some((r) => r.kind === 'expense'), cats = bulk.chosen.every((r) => r.kind === 'income') ? inCats : outCats;
+  const edgeRow = (label: string, n: number) => <tr className="bg-[#F7F9FB] font-semibold"><td /><td colSpan={6} className="px-3 py-2.5 text-[#07133B]">{label}</td><td className="px-3 text-right whitespace-nowrap">{inr(n)}</td><td /></tr>;
   const accountOptions = (current: number) => accounts.filter((a) => a.active || a.id === current).map((a) => <option key={a.id} value={a.id}>{a.name}</option>);
 
   return (
@@ -93,16 +109,18 @@ export default function AccountsClient({ accounts, ledger, canDelete, canOpenInv
       </Panel>
 
       <div>
-        <div className="flex flex-wrap gap-1.5 mb-3">{periods().map((p) => <button key={p.value} onClick={() => { setRange(p); setLimit(PAGE); }} aria-pressed={range.value === p.value} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={range.value === p.value ? { background: '#0056D2', color: 'white' } : { background: 'white', color: '#374151', border: '1px solid #E5E7EB' }}>{p.label}</button>)}</div>
+        <div className="flex flex-wrap gap-1.5 mb-3">{periods().map((p) => <button key={p.value} onClick={() => { setRange(p); setLimit(PAGE); }} aria-pressed={range.value === p.value} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={range.value === p.value ? { background: '#0056D2', color: 'white' } : { background: 'white', color: '#374151', border: '1px solid #E5E7EB' }}>{p.label}</button>)}
+          <span className="flex items-center gap-1.5 text-xs text-gray-600"><input type="date" aria-label="From" className={`${inputCls} !w-auto !py-1`} value={range.from} max={range.to} onChange={(e) => e.target.value && setRange({ value: 'dates', label: 'Chosen dates', from: e.target.value, to: range.to.startsWith('9999') ? todayISO() : range.to })} /> to <input type="date" aria-label="To" className={`${inputCls} !w-auto !py-1`} value={range.to.startsWith('9999') ? '' : range.to} min={range.from} onChange={(e) => e.target.value && setRange({ value: 'dates', label: 'Chosen dates', from: range.from, to: e.target.value })} /></span>
+        </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard label="Money in" value={inr(income)} tone="#0F7A4E" />
-          <StatCard label="Money out" value={inr(expense)} tone="#B42318" />
-          <StatCard label={income - expense < 0 ? 'Loss' : 'Profit'} value={inr(Math.abs(income - expense))} tone={income - expense < 0 ? '#B42318' : '#0056D2'} hint="Money in less money out" />
-          <StatCard label="Student fees" value={inr(inRange.reduce((s, r) => s + (r.category === FEES ? r.amount : 0), 0))} tone="#07133B" />
+          <StatCard label="Income" value={inr(income)} tone="#0F7A4E" />
+          <StatCard label="Expenses" value={inr(expense)} tone="#B42318" hint={fees > net ? `Includes ${inr(fees - net)} of fee refunds` : undefined} />
+          <StatCard label={income - expense < 0 ? 'Loss' : 'Profit'} value={inr(Math.abs(income - expense))} tone={income - expense < 0 ? '#B42318' : '#0056D2'} hint={other ? `Owner’s money and loans (${inr(other)}) are not counted` : 'Income less expenses'} />
+          <StatCard label="Student fees" value={inr(net)} hint={fees > net ? `${inr(fees)} received, ${inr(fees - net)} refunded` : undefined} tone="#07133B" />
         </div>
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-4 items-start">
+      <div className="grid lg:grid-cols-[1fr_1fr_1.5fr] gap-4 items-start">
         {(['expense', 'income'] as const).map((k) => (
           <Panel key={k} title={k === 'expense' ? 'Where money went' : 'Where money came from'}>
             {byCategory(k).length === 0 ? <p className="px-5 py-6 text-sm text-gray-500 text-center">Nothing in this period.</p> : (
@@ -116,31 +134,42 @@ export default function AccountsClient({ accounts, ledger, canDelete, canOpenInv
         </Panel>
       </div>
 
-      <Panel title={`Account book (${shown.length})`} action={<button className={btnGhost} onClick={exportCsv}>Export CSV</button>}>
+      <Panel title={`Ledger: ${bookName}`} action={<div className="flex gap-1"><Link target="_blank" className={btnGhost} href={`/admin/crm/accounts/statement?account=${account}&from=${range.from}&to=${range.to}`}>Print statement</Link><button className={btnGhost} onClick={() => exportCsv()}>Export CSV</button></div>}>
         <div className="flex flex-col sm:flex-row gap-2 p-4">
-          <input aria-label="Search" placeholder="Search name, category, reference…" className={`${inputCls} sm:max-w-sm`} value={q} onChange={(e) => setQ(e.target.value)} />
+          <select aria-label="Account" className={`${inputCls} sm:max-w-[180px]`} value={account} onChange={(e) => { setAccount(Number(e.target.value)); setLimit(PAGE); }}><option value={0}>All accounts</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
           <select aria-label="Type" className={`${inputCls} sm:max-w-[160px]`} value={kind} onChange={(e) => setKind(e.target.value)}><option value="all">In and out</option>{ENTRY_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}</select>
-          <select aria-label="Account" className={`${inputCls} sm:max-w-[180px]`} value={account} onChange={(e) => setAccount(Number(e.target.value))}><option value={0}>All accounts</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+          <input aria-label="Search" placeholder="Search name, category, voucher, reference…" className={`${inputCls} sm:max-w-sm`} value={q} onChange={(e) => setQ(e.target.value)} />
+          <select aria-label="Order" className={`${inputCls} sm:max-w-[160px] sm:ml-auto`} value={oldest ? 'old' : 'new'} onChange={(e) => setOldest(e.target.value === 'old')}><option value="new">Newest first</option><option value="old">Oldest first</option></select>
         </div>
+        <dl className="mx-4 mb-4 grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-xl border border-[#E5E9F2] bg-[#E5E9F2] text-sm">
+          {([['Opening balance', book.opening], ['Money in', book.into], ['Money out', book.out], ['Closing balance', book.closing]] as const).map(([k, n]) => <div key={k} className="bg-white px-4 py-2.5"><dt className="text-xs text-gray-500">{k}</dt><dd className="font-bold tabular-nums" style={{ color: n < 0 ? '#B42318' : '#07133B' }}>{inr(n)}</dd></div>)}
+        </dl>
+        <div className="px-4">{bulk.bar(<>
+          {!both && <BulkPick label="Change category" options={cats} onPick={(category) => bulk.each(`changed to ${category}`, (r) => { if (r.kind === 'transfer' || r.entry?.salary_month) throw new Error('its category is fixed'); return adminApi(`${E}/${r.entry!.id}`, 'PUT', { category }); }, 1)} />}
+          <BulkButton onClick={() => exportCsv(bulk.chosen)}>Export</BulkButton>
+          {canDelete && <BulkButton danger onClick={() => confirm(`Delete ${bulk.names()}? The balances change. This cannot be undone.`) && bulk.each('deleted', (r) => adminApi(`${E}/${r.entry!.id}`, 'DELETE'), 1)}>Delete</BulkButton>}
+        </>)}</div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm min-w-[820px]">
-            <thead><tr className="text-left text-xs text-gray-500 border-y border-gray-100">{['Date', 'Type', 'What for', 'Details', 'Account'].map((h) => <th key={h} className="px-4 py-2.5 font-semibold">{h}</th>)}<th className="px-4 text-right font-semibold">Amount</th><th className="px-4" /></tr></thead>
+          <table className="w-full text-sm min-w-[980px]">
+            <thead><tr className="text-left text-xs text-gray-500 border-y border-gray-100"><th className="pl-4 w-8">{bulk.allBox}</th>{['Date', 'Voucher', 'Particulars', 'Account'].map((h) => <th key={h} className="px-3 py-2.5 font-semibold">{h}</th>)}{['Money in', 'Money out', 'Balance'].map((h) => <th key={h} className="px-3 text-right font-semibold">{h}</th>)}<th /></tr></thead>
             <tbody className="divide-y divide-gray-50">
-              {shown.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-500">Nothing here in this period.</td></tr>}
-              {shown.slice(0, limit).map((r) => (
-                <tr key={r.key}>
-                  <td className="px-4 py-3 whitespace-nowrap text-gray-600">{fmtDate(r.date)}</td><td className="px-4"><Badge {...statusMeta(ENTRY_KINDS, r.kind)} /></td>
-                  <td className="px-4"><div className="font-semibold text-gray-900">{r.category}</div><div className="text-xs text-gray-500">{r.party}</div></td>
-                  <td className="px-4 text-xs text-gray-600"><div>{[r.note, r.reference].filter(Boolean).join(' · ') || '—'}</div>{(r.by || r.entry?.updated_by) && <div className="text-gray-400">{[r.by && `by ${r.by}`, r.entry?.updated_by && `changed by ${r.entry.updated_by}`].filter(Boolean).join(', ')}</div>}</td>
-                  <td className="px-4 text-xs text-gray-600 whitespace-nowrap">{nameOf(r.account_id)}{r.to_account_id && ` → ${nameOf(r.to_account_id)}`}</td>
-                  <td className="px-4 text-right font-bold whitespace-nowrap" style={{ color: r.kind === 'income' ? '#0F7A4E' : r.kind === 'expense' ? '#B42318' : '#07133B' }}>{r.kind === 'income' ? '+' : r.kind === 'expense' ? '−' : ''}{inr(r.amount)}</td>
-                  <td className="px-4 text-right">{r.entry ? <button className={btnGhost} onClick={() => editRow(r)}>Edit</button> : canOpenInvoices && <Link className={btnGhost} href={`/admin/crm/invoices/${r.invoice_id}`}>Invoice</Link>}</td>
+              {!hidden && (oldest ? edgeRow('Opening balance', book.opening) : edgeRow('Closing balance', book.closing))}
+              {lines.length === 0 && <tr><td colSpan={9} className="px-4 py-10 text-center text-gray-500">Nothing here in this period.</td></tr>}
+              {lines.slice(0, limit).map((r) => (
+                <tr key={r.key} className="align-top">
+                  <td className="pl-4 py-3">{bulk.box(r)}</td><td className="px-3 py-3 whitespace-nowrap text-gray-600">{fmtDate(r.date)}</td><td className="px-3 py-3 text-xs text-gray-600 whitespace-nowrap">{r.voucher}</td>
+                  <td className="px-3 py-3"><div className="font-semibold text-gray-900">{[r.category, r.party].filter(Boolean).join(': ')}{r.kind === 'transfer' && !account && ` of ${inr(r.amount)}`}</div><div className="text-xs text-gray-600">{[r.note, r.reference].filter(Boolean).join(' · ')}</div>{(r.by || r.entry?.updated_by) && <div className="text-xs text-gray-500">{[r.by && `by ${r.by}`, r.entry?.updated_by && `changed by ${r.entry.updated_by}`].filter(Boolean).join(', ')}</div>}</td>
+                  <td className="px-3 py-3 text-xs text-gray-600 whitespace-nowrap">{nameOf(r.account_id)}{r.to_account_id && ` → ${nameOf(r.to_account_id)}`}</td>
+                  <td className="px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums text-[#0F7A4E]">{r.into ? inr(r.into) : ''}</td><td className="px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums text-[#B42318]">{r.out ? inr(r.out) : ''}</td>
+                  <td className="px-3 py-3 text-right font-bold whitespace-nowrap tabular-nums" style={{ color: r.balance < 0 ? '#B42318' : '#07133B' }}>{inr(r.balance)}</td>
+                  <td className="px-3 py-2 text-right">{r.entry ? <button className={btnGhost} onClick={() => editRow(r)}>Edit</button> : canOpenInvoices && <Link className={btnGhost} href={`/admin/crm/invoices/${r.invoice_id}`}>Invoice</Link>}</td>
                 </tr>
               ))}
+              {!hidden && lines.length <= limit && (oldest ? edgeRow('Closing balance', book.closing) : edgeRow('Opening balance', book.opening))}
             </tbody>
           </table>
         </div>
-        {shown.length > limit && <div className="p-4 text-center"><button className={btnSecondary} onClick={() => setLimit(limit + PAGE)}>Show more</button></div>}
+        {lines.length > limit && <div className="p-4 text-center"><button className={btnSecondary} onClick={() => setLimit(limit + PAGE)}>Show more</button></div>}
       </Panel>
 
       {entry && (
@@ -158,6 +187,8 @@ export default function AccountsClient({ accounts, ledger, canDelete, canOpenInv
             <label className="sm:col-span-2"><span className={labelCls}>Note</span><input className={inputCls} value={entry.note} onChange={(e) => setEntry({ ...entry, note: e.target.value })} /></label>
           </div>
           {entry.kind === 'income' && !entry.id && <p className="mt-3 text-xs text-gray-500">Student fees are recorded on the invoice, not here, so they are not counted twice.</p>}
+          {entry.kind === 'expense' && !entry.id && <p className="mt-3 text-xs text-gray-500">To refund a student, use “Give a refund” on their profile. It comes here by itself.</p>}
+          {NOT_PROFIT.includes(entry.category) && <p className="mt-3 text-xs text-[#0056D2]">{entry.category} changes the balance, but is not counted in the profit.</p>}
         </Modal>
       )}
 
@@ -172,7 +203,8 @@ export default function AccountsClient({ accounts, ledger, canDelete, canOpenInv
           </div>
           <fieldset className="mt-4"><legend className={labelCls}>Fees paid by these modes come into this account</legend>
             <div className="flex flex-wrap gap-x-4 gap-y-2">{[...new Set([...payModes.map((o) => o.value), ...acc.modes])].map((m) => <label key={m} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={acc.modes.includes(m)} onChange={(e) => setAcc({ ...acc, modes: e.target.checked ? [...acc.modes, m] : acc.modes.filter((x) => x !== m) })} /> {m}</label>)}</div>
-            <p className="mt-2 text-xs text-gray-500">Each mode goes to one account. Moving it also moves the fees already received by that mode.</p></fieldset>
+            <p className="mt-2 text-xs text-gray-500">Each mode goes to one account. Fees already received stay where they are.</p>
+            {acc.modes.some((m) => accounts.some((a) => a.id !== acc.id && a.modes.includes(m))) && <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={!!acc.move_old} onChange={(e) => setAcc({ ...acc, move_old: e.target.checked })} /> Also move the fees already received by these modes. This changes the balance of both accounts.</label>}</fieldset>
           {acc.id && <label className="mt-4 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={acc.active} onChange={(e) => setAcc({ ...acc, active: e.target.checked })} /> In use</label>}
         </Modal>
       )}

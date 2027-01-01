@@ -3,6 +3,7 @@ import { listAccounts, listAttendance, listEntries } from '@/lib/accounts';
 import { requirePage } from '@/lib/auth';
 import { todayISO } from '@/lib/crm';
 import { isMonth, monthSummary, salaryDue, type Attendance, type Entry, type Member, type MoneyAccount } from '@/lib/office';
+import { syncFacultyTeam } from '@/lib/facultyTeam';
 import { listMembers } from '@/lib/team';
 import { docPath } from '@/lib/docLink';
 import { settingsOrDefault } from '@/lib/crmStore';
@@ -12,6 +13,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function SalariesPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   await requirePage('accounts');
+  await syncFacultyTeam();
   const asked = (await searchParams).month, now = todayISO().slice(0, 7);
   const month = isMonth(asked) && asked <= now ? asked : now;
   let data: [Member[], Attendance[], Entry[], MoneyAccount[]] = [[], [], [], []], warning: string | undefined;

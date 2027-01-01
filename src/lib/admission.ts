@@ -1,3 +1,4 @@
+import { accountFor } from './accounts';
 import type { Session } from './access';
 import type { AppLogin } from './appSync';
 import { LMS_URL } from './lms';
@@ -36,7 +37,7 @@ export async function welcome(who: Session, student: Student, f: Awaited<ReturnT
     if (inv && f.paid) problem = `Invoice ${inv.number} was already there. Record the ${inr(f.paid)} on it.`;
     if (!inv && f.fee > 0) {
       const bill = await studentBill(student, s.tax_percent, s.invoice_terms);
-      const payments = f.paid ? [{ date: todayISO(), amount: f.paid, mode: f.mode, reference: f.reference, by: byName() }] : [];
+      const payments = f.paid ? [{ date: todayISO(), amount: f.paid, mode: f.mode, reference: f.reference, by: byName(), ...(await accountFor(f.mode)) }] : [];
       inv = normalizeInvoice(await insertNumbered<Invoice>('invoices', (number) => invoiceRow({ ...bill, ...withDiscounts([{ ...bill.items[0], rate: f.fee }], f.off), due_date: todayISO(s.invoice_due_days), student_id: student.id, payments, status: '' }, number)));
       await logActivity(inv.lead_id, 'Invoice', `Invoice ${inv.number} created for ${inr(inv.total)}${f.paid ? `, ${inr(f.paid)} received by ${f.mode}` : ''}`);
     }

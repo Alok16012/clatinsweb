@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Badge, btnPrimary, btnSecondary, inputCls, labelCls, StatCard } from '@/components/admin/AdminUI';
 import Modal from '@/components/admin/Modal';
 import WhatsApp from '@/components/crm/WhatsApp';
+import { BulkPick, useBulk } from '@/components/crm/Bulk';
 import { adminApi } from '@/lib/adminApi';
 import { fmtDate, inr, todayISO } from '@/lib/crm';
 import { downloadCsv } from '@/lib/csv';
@@ -28,6 +29,9 @@ export default function SalariesClient({ rows, month, institute, accounts, witho
     try { await adminApi('/api/admin/crm/salaries', 'POST', { ...pay, row: undefined, member_id: pay.row.id, month }); setPay(null); router.refresh(); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
+  const bulk = useBulk(rows, (r) => (r.paid || !(r.due > 0) ? null : r.id), (r) => r.name);
+  const payMany = (account_id: number, from: string) => confirm(`Mark the salary of ${bulk.names()} as paid from ${from} today? Total ${inr(bulk.chosen.reduce((s, r) => s + r.due, 0))}, without any bonus or deduction. Pay the money yourself.`)
+    && bulk.each('marked as paid', (r) => adminApi('/api/admin/crm/salaries', 'POST', { member_id: r.id, month, date: todayISO(), account_id }), 1);
   const exportCsv = () => downloadCsv(`salaries-${month}`, ['Name', 'Role', 'Monthly salary', 'Present', 'Half days', 'Absent', 'Paid leave', 'Not marked', 'Salary for this month', 'Paid', 'Paid on'],
     rows.map((r) => [r.name, r.designation, r.salary, r.present, r.half, r.absent, r.leave, r.notMarked, r.due, r.paid?.amount ?? 0, r.paid?.date ?? '']));
 
@@ -43,13 +47,15 @@ export default function SalariesClient({ rows, month, institute, accounts, witho
         <StatCard label={`Paid for ${monthLabel(month)}`} value={inr(rows.reduce((s, r) => s + (r.paid?.amount ?? 0), 0))} tone="#0F7A4E" />
         <StatCard label="Still to pay" value={inr(unpaid.reduce((s, r) => s + r.due, 0))} hint={`${unpaid.length} ${unpaid.length === 1 ? 'person' : 'people'}`} tone="#B42318" />
       </div>
+      {bulk.bar(<><span className="text-sm text-[#07133B]">{inr(bulk.chosen.reduce((s, r) => s + r.due, 0))} to pay</span><BulkPick label="Mark as paid from" options={accounts.map((a) => ({ value: String(a.id), label: a.name }))} onPick={(v, l) => payMany(Number(v), l)} /></>)}
       <div className="bg-white rounded-2xl border border-[#E5E9F2] overflow-x-auto">
         <table className="w-full text-sm min-w-[840px]">
-          <thead><tr className="text-xs text-gray-500 border-b border-gray-100 text-right"><th className="px-4 py-3 text-left">Name</th>{['Monthly salary', 'Present', 'Half', 'Absent', 'Leave', 'Not marked', 'For this month'].map((h) => <th key={h} className="px-3 py-3 font-semibold">{h}</th>)}<th className="px-4" /></tr></thead>
+          <thead><tr className="text-xs text-gray-500 border-b border-gray-100 text-right"><th className="pl-4 w-8">{bulk.allBox}</th><th className="px-4 py-3 text-left">Name</th>{['Monthly salary', 'Present', 'Half', 'Absent', 'Leave', 'Not marked', 'For this month'].map((h) => <th key={h} className="px-3 py-3 font-semibold">{h}</th>)}<th className="px-4" /></tr></thead>
           <tbody className="divide-y divide-gray-50">
-            {rows.length === 0 && <tr><td colSpan={9} className="px-4 py-12 text-center text-gray-500">Nobody has a salary for this month. Salaries are set under Team &amp; access.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={10} className="px-4 py-12 text-center text-gray-500">Nobody has a salary for this month. Salaries are set under Team &amp; access.</td></tr>}
             {rows.map((r) => (
               <tr key={r.id} className="text-right">
+                <td className="pl-4">{bulk.box(r)}</td>
                 <td className="px-4 py-3 text-left"><div className="font-semibold text-gray-900">{r.name}</div><div className="text-xs text-gray-500">{r.designation}</div></td>
                 <td className="px-3">{inr(r.salary)}</td><td className="px-3">{r.present}</td><td className="px-3">{r.half}</td><td className="px-3">{r.absent}</td><td className="px-3">{r.leave}</td>
                 <td className="px-3" style={r.notMarked ? { color: '#A1450F', fontWeight: 600 } : undefined}>{r.notMarked}</td><td className="px-3 font-bold">{inr(r.due)}</td>

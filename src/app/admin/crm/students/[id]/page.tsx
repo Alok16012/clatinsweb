@@ -4,9 +4,9 @@ import { Badge, btnPrimary, btnSecondary, PageHeader, Panel, StatCard } from '@/
 import WhatsApp from '@/components/crm/WhatsApp';
 import { can } from '@/lib/access';
 import { requirePage } from '@/lib/auth';
-import { feeDues, fmtDate, inr, INVOICE_STATUSES, invoiceTotals, overdueAmount, statusMeta, todayISO } from '@/lib/crm';
+import { feeDues, fmtDate, inr, INVOICE_STATUSES, invoiceTotals, overdueAmount, refundedOf, statusMeta, todayISO } from '@/lib/crm';
 import { listInvoices } from '@/lib/crmStore';
-import { attendanceRate, maxMarks, parentPhone, rankOf, STUDENT_ATTENDANCE, STUDENT_STATUSES } from '@/lib/students';
+import { attendanceRate, DELETED, maxMarks, parentPhone, rankOf, STUDENT_ATTENDANCE, STUDENT_STATUSES } from '@/lib/students';
 import { getStudent, listBatches, listStudentMarks, listTestMarks, listTests } from '@/lib/studentStore';
 import StudentActions from './StudentActions';
 import AppPanels from '@/components/crm/AppPanels';
@@ -14,6 +14,7 @@ import { ModeBadge } from '@/components/crm/ModeTabs';
 import { appRecord } from '@/lib/lmsStudents';
 import { everyone } from '@/lib/people';
 import { appLogin } from '@/lib/appSync';
+import Refunds from '@/components/crm/Refunds';
 import Checklist from './Checklist';
 
 export const dynamic = 'force-dynamic';
@@ -22,10 +23,10 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   const who = await requirePage('students');
   const s = await getStudent(Number((await params).id));
   if (!s) notFound();
-  const billing = can(who, 'billing');
+  const billing = can(who, 'billing'), gone = s.status === DELETED.value;
   const [batches, allMarks, tests, testMarks, bills] = await Promise.all([listBatches(), listStudentMarks(), listTests(), listTestMarks(), billing ? listInvoices() : []]);
   // First, because it may put the student into the batch that is shown below.
-  const login = await appLogin(s);
+  const login = gone ? null : await appLogin(s);
   const app = (await everyone([s], batches)).people.find((p) => p.id === s.id), record = app?.app_id ? await appRecord(app.app_id) : null;
   const batch = batches.find((b) => b.id === s.batch_id);
   const marks = allMarks.filter((m) => m.student_id === s.id).sort((a, b) => b.date.localeCompare(a.date));
@@ -37,6 +38,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   const mine = bills.filter((i) => i.student_id === s.id), live = mine.filter((i) => i.status !== 'cancelled');
   const balance = live.reduce((n, i) => n + invoiceTotals(i).balance, 0), late = live.reduce((n, i) => n + overdueAmount(i), 0);
   const next = live.flatMap(feeDues).filter((d) => d.date >= todayISO()).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const back = mine.reduce((n, i) => n + refundedOf(i), 0);
   const rate = (r: number | null) => (r === null ? '—' : `${r}%`);
   const info: [string, string][] = [['Student phone', s.phone], ['Parent', s.guardian_name], ['Parent phone', s.guardian_phone], ['Email', s.email], ['Date of birth', s.dob && fmtDate(s.dob)], ['School / class', s.school], ['Target', s.target], ['Address', s.address], ['Joined', fmtDate(s.joined)], ...(s.status === 'active' ? [] : [['Last day', fmtDate(s.left_on)] as [string, string]]), ['Notes', s.notes]];
 
@@ -46,10 +48,10 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
       <PageHeader title={s.name} subtitle={`${s.roll} · ${batch?.name ?? 'No batch yet'}`} actions={<>
         <WhatsApp phone={parentPhone(s)} text={`Dear ${s.guardian_name || 'Parent'}, `} label="WhatsApp parent" />
         <Link href={`/admin/crm/students/${s.id}/card`} className={btnSecondary}>ID card</Link>
-        {billing && <Link href={`/admin/crm/invoices/new?student=${s.id}`} className={btnPrimary}>+ Fee invoice</Link>}
+        {billing && !gone && <Link href={`/admin/crm/invoices/new?student=${s.id}`} className={btnPrimary}>+ Fee invoice</Link>}
         <StudentActions student={s} batches={batches} />
       </>} />
-      <div className="mb-5"><Badge {...statusMeta(STUDENT_STATUSES, s.status)} /> {app && <ModeBadge {...app} />}{s.status === 'pending' && <Link href="/admin/crm/students" className="ml-3 text-sm font-semibold text-[#0056D2]">Verify this admission →</Link>}</div>
+      <div className="mb-5"><Badge {...statusMeta([...STUDENT_STATUSES, DELETED], s.status)} /> {app && <ModeBadge {...app} />}{s.status === 'pending' && <Link href="/admin/crm/students" className="ml-3 text-sm font-semibold text-[#0056D2]">Verify this admission →</Link>}</div>
       {login && <p className={`mb-5 rounded-xl px-4 py-3 text-sm ${login.ok ? 'bg-[#E7F6EE] text-[#0F7A4E]' : 'bg-[#FEF4E8] text-[#A1450F]'}`}>{login.text}</p>}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard label="Attendance this month" value={rate(attendanceRate(month))} />
@@ -63,10 +65,11 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         {billing && (
           <Panel title="Fees">
             {mine.length === 0 ? <p className="px-5 py-6 text-sm text-gray-500 text-center">No fee invoice yet.</p> : (
-              <ul className="divide-y divide-gray-50">{mine.map((i) => <li key={i.id}><Link href={`/admin/crm/invoices/${i.id}`} className="px-5 py-3 flex items-center gap-3 text-sm hover:bg-gray-50"><b className="text-[#0056D2]">{i.number}</b><span className="flex-1 text-xs text-gray-500">Paid {inr(i.paid)} of {inr(i.total)}</span><Badge {...statusMeta(INVOICE_STATUSES, i.status)} /></Link></li>)}</ul>
+              <ul className="divide-y divide-gray-50">{mine.map((i) => <li key={i.id}><Link href={`/admin/crm/invoices/${i.id}`} className="px-5 py-3 flex items-center gap-3 text-sm hover:bg-gray-50"><b className="text-[#0056D2]">{i.number}</b><span className="flex-1 text-xs text-gray-500">Paid {inr(i.paid)} of {inr(i.total)}{refundedOf(i) > 0 && `, ${inr(refundedOf(i))} refunded`}</span><Badge {...statusMeta(INVOICE_STATUSES, i.status)} /></Link></li>)}</ul>
             )}
           </Panel>
         )}
+        {billing && mine.length > 0 && <Panel title={`Refunds${back ? `: ${inr(back)} given back` : ''}`}><Refunds bills={mine} admin={who.admin} /></Panel>}
         <Panel title="Offline test results">
           {results.length === 0 ? <p className="px-5 py-6 text-sm text-gray-500 text-center">No marks yet.</p> : (
             <ul className="divide-y divide-gray-50">{results.map((r) => <li key={r.t.id}><Link href={`/admin/crm/tests/${r.t.id}`} className="px-5 py-3 flex items-center gap-3 text-sm hover:bg-gray-50"><span className="flex-1 min-w-0"><span className="block font-semibold text-gray-900 truncate">{r.t.name}</span><span className="text-xs text-gray-500">{fmtDate(r.t.date)}</span></span><b>{r.total}/{maxMarks(r.t)}</b><span className="text-xs text-gray-500 w-20 text-right">Rank {r.rank} of {r.of}</span></Link></li>)}</ul>

@@ -2,8 +2,8 @@ import { DbNotice, PageHeader, StatCard } from '@/components/admin/AdminUI';
 import { requirePage } from '@/lib/auth';
 import { todayISO } from '@/lib/crm';
 import { findLead } from '@/lib/leadStore';
-import type { Batch, Student } from '@/lib/students';
-import { listBatches, listStudents } from '@/lib/studentStore';
+import { DELETED, type Batch, type Student } from '@/lib/students';
+import { allStudents, listBatches } from '@/lib/studentStore';
 import { listInvoices, listLeads } from '@/lib/crmStore';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
@@ -24,8 +24,8 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   after(syncApp);
   const q = await searchParams;
   const billing = can(who, 'billing');
-  let students: Student[] = [], batches: Batch[] = [], warning: string | undefined;
-  try { [students, batches] = await Promise.all([listStudents(), listBatches()]); } catch (e) { warning = (e as Error).message; }
+  let students: Student[] = [], deleted: Student[] = [], batches: Batch[] = [], warning: string | undefined;
+  try { [students, batches] = await Promise.all([allStudents(), listBatches()]); deleted = students.filter((s) => s.status === DELETED.value); students = students.filter((s) => s.status !== DELETED.value); } catch (e) { warning = (e as Error).message; }
   const found = q.lead ? await findLead(who, q.lead).catch(() => null) : null;
   const known = found && students.find((s) => s.lead_id === found.id);
   if (known && known.status !== 'pending') redirect(`/admin/crm/students/${known.id}`);
@@ -37,7 +37,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     const l = s.lead_id ? from?.get(s.lead_id) : undefined, twin = students.find((x) => x.status !== 'pending' && s.phone && [x.phone, x.guardian_phone].some((p) => p && last10(p) === last10(s.phone)));
     return { student: s, by: l?.assigned_to ?? '', details: l?.details ?? {}, twin: twin ? `${twin.name} (${twin.roll})` : '', billed: '' };
   });
-  const { people, programs, app } = await everyone(students, batches);
+  const { people, programs, app } = await everyone(students, batches, deleted);
   const fromApp = q.app ? people.find((p) => p.app_id === q.app && !p.id) : undefined;
   const bills = billing && (lead || pending.length) ? await listInvoices().catch(() => []) : [];
   const billed = (leadId: number | null) => (leadId && bills.find((i) => i.lead_id === leadId && i.status !== 'cancelled')?.number) || '';
@@ -58,7 +58,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         <StatCard label="Without a batch" value={active.filter((s) => !s.batches.length).length} tone="#A1450F" />
       </div>
       <VerifyPanel waiting={waiting} batches={batches} billing={billing} />
-      <StudentsClient students={people} batches={batches} billing={billing} startBatch={q.batch ?? ''} start={start} />
+      <StudentsClient students={people} deleted={deleted.map((s) => ({ ...s, app_id: '', online: false, offline: true, batches: batches.filter((b) => b.id === s.batch_id).map((b) => b.name) }))} batches={batches} billing={billing} startBatch={q.batch ?? ''} start={start} />
     </div>
   );
 }

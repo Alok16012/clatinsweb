@@ -8,7 +8,8 @@ import { adminApi } from '@/lib/adminApi';
 import { fmtDate, statusMeta, todayISO } from '@/lib/crm';
 import { downloadCsv } from '@/lib/csv';
 import ModeTabs, { ModeBadge } from '@/components/crm/ModeTabs';
-import { inMode, STUDENT_STATUSES, type Batch, type Mode, type Person } from '@/lib/students';
+import { BulkButton, BulkPick, useBulk } from '@/components/crm/Bulk';
+import { DELETE_NOTE, DELETED, inMode, STUDENT_STATUSES, type Batch, type Mode, type Person } from '@/lib/students';
 import StudentForm, { type StudentDraft } from './StudentForm';
 
 const COLUMNS = ['name', 'phone', 'guardian_name', 'guardian_phone', 'batch', 'joined', 'school'] as const;
@@ -20,7 +21,7 @@ function parseSheet(text: string) {
   return rows.map((r) => Object.fromEntries(COLUMNS.map((c, i) => [c, c === 'joined' ? isoDate(r[i] ?? '') : r[i] ?? ''])));
 }
 
-export default function StudentsClient({ students, batches, billing, start, startBatch }: { students: Person[]; batches: Batch[]; billing: boolean; start: StudentDraft | null; startBatch: string }) {
+export default function StudentsClient({ students: live, deleted, batches, billing, start, startBatch }: { students: Person[]; deleted: Person[]; batches: Batch[]; billing: boolean; start: StudentDraft | null; startBatch: string }) {
   const router = useRouter();
   const [q, setQ] = useState('');
   const [mode, setMode] = useState<Mode>('all');
@@ -31,6 +32,7 @@ export default function StudentsClient({ students, batches, billing, start, star
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [done, setDone] = useState('');
+  const gone = status === DELETED.value, students = gone ? deleted : live;
   const names = [...new Set(students.flatMap((s) => s.batches))].sort();
   if (startBatch && !names.includes(startBatch)) names.unshift(startBatch);
   const wanted = students.filter((s) => status === 'all' || s.status === status), count = (m: Mode) => wanted.filter((s) => inMode(s, m)).length;
@@ -40,6 +42,13 @@ export default function StudentsClient({ students, batches, billing, start, star
   const shown = wanted.filter((s) => inMode(s, mode) && (!batch || (batch === '-' ? !s.batches.length : s.batches.includes(batch)))
     && (!q || [s.name, s.roll, s.phone, s.email, s.guardian_name, s.guardian_phone, s.school].some((v) => v.toLowerCase().includes(q.toLowerCase()))));
 
+  // Students who are only in the app are managed in the app's own admin.
+  const bulk = useBulk(shown, (s) => s.id || null, (s) => s.name);
+  const change = (action: string, value: string, said: string) => bulk.once(async () => {
+    const { changed } = await adminApi<{ changed: number }>('/api/admin/crm/students/bulk', 'POST', { ids: bulk.chosen.map((s) => s.id), action, value });
+    return `${changed} ${changed === 1 ? 'student' : 'students'} ${said}.`;
+  });
+
   async function importRows() {
     setBusy(true); setErr('');
     try {
@@ -47,36 +56,43 @@ export default function StudentsClient({ students, batches, billing, start, star
       setSheet(null); setDone(`${r.added} students added.${r.skipped.length ? ` Already there, so skipped: ${r.skipped.join(', ')}.` : ''}`); router.refresh();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
-  const exportCsv = () => downloadCsv(`students-${todayISO()}`, ['Roll no.', 'Name', 'Phone', 'Parent', 'Parent phone', 'Email', 'Date of birth', 'Online / offline', 'Batch', 'Joined', 'Status', 'Target', 'School', 'Address', 'Notes'],
-    shown.map((s) => [s.roll, s.name, s.phone, s.guardian_name, s.guardian_phone, s.email, s.dob, kind(s), s.batches.join(', '), s.joined, statusMeta(STUDENT_STATUSES, s.status).label, s.target, s.school, s.address, s.notes]));
+  const exportCsv = (list = shown) => downloadCsv(`students-${todayISO()}`, ['Roll no.', 'Name', 'Phone', 'Parent', 'Parent phone', 'Email', 'Date of birth', 'Online / offline', 'Batch', 'Joined', 'Status', 'Target', 'School', 'Address', 'Notes'],
+    list.map((s) => [s.roll, s.name, s.phone, s.guardian_name, s.guardian_phone, s.email, s.dob, kind(s), s.batches.join(', '), s.joined, statusMeta([...STUDENT_STATUSES, DELETED], s.status).label, s.target, s.school, s.address, s.notes]));
 
   return (
     <div>
       <div className="flex flex-wrap gap-2 mb-4">
         <button className={btnPrimary} onClick={() => setForm({})}>+ New admission</button>
         <button className={btnSecondary} onClick={() => { setSheet(''); setErr(''); }}>Add many from Excel</button>
-        <button className={btnSecondary} onClick={exportCsv}>Export CSV</button>
+        <button className={btnSecondary} onClick={() => exportCsv()}>Export CSV</button>
       </div>
       {done && <p role="status" className="mb-4 text-sm font-semibold text-[#0F7A4E]">{done}</p>}
       <div className="flex flex-col lg:flex-row gap-2 mb-4 lg:items-center">
         <ModeTabs value={mode} onChange={setMode} counts={{ all: count('all'), offline: count('offline'), online: count('online') }} />
         <input aria-label="Search" placeholder="Search name, roll no., phone, parent…" className={`${inputCls} sm:max-w-sm`} value={q} onChange={(e) => setQ(e.target.value)} />
         <select aria-label="Batch" className={`${inputCls} sm:max-w-[220px]`} value={batch} onChange={(e) => setBatch(e.target.value)}><option value="">All batches</option><option value="-">Without a batch</option>{names.map((b) => <option key={b}>{b}</option>)}</select>
-        <select aria-label="Status" className={`${inputCls} sm:max-w-[160px]`} value={status} onChange={(e) => setStatus(e.target.value)}>{STUDENT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}<option value="all">Everyone</option></select>
+        <select aria-label="Status" className={`${inputCls} sm:max-w-[160px]`} value={status} onChange={(e) => setStatus(e.target.value)}>{STUDENT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}<option value="all">Everyone</option>{deleted.length > 0 && <option value={DELETED.value}>Deleted ({deleted.length})</option>}</select>
       </div>
+      {bulk.bar(gone ? <BulkButton onClick={() => change('restore', '', 'restored')}>Restore</BulkButton> : <>
+        <BulkPick label="Move to batch" options={batches.filter((b) => b.active).map((b) => ({ value: b.name, label: b.name }))} onPick={(v) => confirm(`Move ${bulk.names()} to ${v}? Their app access moves too.`) && change('batch', v, `moved to ${v}`)} />
+        <BulkPick label="Change status" options={STUDENT_STATUSES.filter((s) => s.value !== 'pending').map((s) => ({ value: s.value, label: s.label }))} onPick={(v, l) => confirm(`Mark ${bulk.names()} as ${l}?${v === 'active' ? '' : ' Their batch closes in the app.'}`) && change('status', v, `marked ${l}`)} />
+        <BulkButton onClick={() => exportCsv(bulk.chosen)}>Export</BulkButton>
+        <BulkButton danger onClick={() => confirm(`Delete ${bulk.names()}?\n\n${DELETE_NOTE}`) && change('delete', '', 'deleted')}>Delete</BulkButton>
+      </>)}
       <div className="bg-white rounded-2xl border border-[#E5E9F2] overflow-x-auto">
-        <table className="w-full text-sm min-w-[820px]">
-          <thead><tr className="text-left text-xs text-gray-500 border-b border-gray-100">{['Roll no.', 'Student', 'Parent', 'Batch', 'Joined', 'Status', ''].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
+        <table className="w-full text-sm min-w-[860px]">
+          <thead><tr className="text-left text-xs text-gray-500 border-b border-gray-100"><th className="pl-4 w-8">{bulk.allBox}</th>{['Roll no.', 'Student', 'Parent', 'Batch', 'Joined', 'Status', ''].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-gray-50">
-            {shown.length === 0 && <tr><td colSpan={7} className="px-4 py-12 text-center text-gray-500">{students.length ? 'No students match.' : 'No students yet. Take the first admission, or add many from Excel.'}</td></tr>}
+            {shown.length === 0 && <tr><td colSpan={8} className="px-4 py-12 text-center text-gray-500">{students.length ? 'No students match.' : 'No students yet. Take the first admission, or add many from Excel.'}</td></tr>}
             {shown.map((s) => (
               <tr key={s.id || s.app_id} className="hover:bg-gray-50/60">
+                <td className="pl-4">{bulk.box(s)}</td>
                 <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{s.roll || <span className="text-gray-500">App</span>}</td>
                 <td className="px-4 py-3"><Link href={page(s)} className="font-semibold text-gray-900 hover:text-[#0056D2]">{s.name}</Link><div className="text-xs text-gray-500">{s.phone || s.email}</div><div className="mt-1"><ModeBadge {...s} /></div></td>
                 <td className="px-4 py-3"><div>{s.guardian_name || '—'}</div><div className="text-xs text-gray-500">{s.guardian_phone}</div></td>
                 <td className="px-4 py-3">{s.batches.join(', ') || <span className="text-[#A1450F]">Not decided</span>}</td>
                 <td className="px-4 py-3 text-xs text-gray-600 whitespace-nowrap">{fmtDate(s.joined)}</td>
-                <td className="px-4 py-3"><Badge {...statusMeta(STUDENT_STATUSES, s.status)} /></td>
+                <td className="px-4 py-3"><Badge {...statusMeta([...STUDENT_STATUSES, DELETED], s.status)} /></td>
                 <td className="px-4 py-3 text-right"><Link href={page(s)} className={btnGhost}>Open</Link></td>
               </tr>
             ))}

@@ -4,7 +4,9 @@ import { adminHandler, str } from '@/lib/apiHelpers';
 import { syncBills } from '@/lib/appSync';
 import { getRow, invoiceRow, leadPaid, logActivity, normalizeInvoice, StoreError, updateRow } from '@/lib/crmStore';
 import { studentFromLead } from '@/lib/studentStore';
-import { inr, type Invoice, type InvoicePayment } from '@/lib/crm';
+import { isDate } from '@/lib/office';
+import { accountFor } from '@/lib/accounts';
+import { inr, todayISO, type Invoice, type InvoicePayment } from '@/lib/crm';
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -23,9 +25,11 @@ async function change(params: Ctx['params'], edit: (inv: Invoice) => InvoicePaym
 export async function POST(req: Request, { params }: Ctx) {
   return adminHandler(req, async () => {
     const b = await req.json();
-    const amount = Number(b.amount);
+    const amount = Math.round((Number(b.amount) || 0) * 100) / 100, date = str(b.date) || todayISO();
     if (!(amount > 0)) throw new StoreError('Enter the amount received', 400);
-    const inv = await change(params, (i) => [...i.payments, { date: str(b.date), amount, mode: str(b.mode), reference: str(b.reference), by: byName() }]);
+    if (!isDate(date) || date > todayISO()) throw new StoreError('The payment date is not valid or is in the future', 400);
+    const account = await accountFor(str(b.mode));
+    const inv = await change(params, (i) => [...i.payments, { date, amount, mode: str(b.mode), reference: str(b.reference), by: byName(), ...account }]);
     const p = inv.payments[inv.payments.length - 1];
     await logActivity(inv.lead_id, 'Payment', `${inr(p.amount)} received by ${p.mode} (${p.receipt})`);
     try { if (await leadPaid(inv.lead_id) && !inv.student_id) await studentFromLead(inv.lead_id!); } catch (e) { console.error('[crm] lead not marked converted:', e); }

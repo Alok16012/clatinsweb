@@ -9,7 +9,8 @@ import { LMS_URL, lmsPool } from './lms';
 import { signLmsToken } from './lmsSso';
 import { utc } from './lmsLeads';
 import { listBatches, listStudents } from './studentStore';
-import type { Student } from './students';
+import { DELETED, type Student } from './students';
+import { accountFor } from './accounts';
 
 /**
  * Keeps the app / LMS in step with the CRM, which owns admissions and fees.
@@ -74,7 +75,7 @@ async function takePayment(p: AppPaid): Promise<boolean> {
   const claim = `p:${p.id}`;
   try { await insertRows('lms_leads', [{ lms_id: claim }]); } catch (e) { if (e instanceof StoreError && e.status === 409) return false; throw e; }
   try {
-    const paid = { date: utc(p.date).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }), amount: Math.min(p.amount, balance), mode: 'Online gateway', reference, by: 'Paid in the app' };
+    const paid = { date: utc(p.date).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }), amount: Math.min(p.amount, balance), mode: 'Online gateway', reference, by: 'Paid in the app', ...(await accountFor('Online gateway')) };
     const saved = normalizeInvoice(await updateRow<Invoice>('invoices', inv.id, invoiceRow({ ...inv, payments: [...inv.payments, paid] }, inv.number, inv.payments)));
     await logActivity(saved.lead_id, 'Payment', `${inr(paid.amount)} paid in the app (${saved.payments.at(-1)?.receipt})`);
     return true;
@@ -106,7 +107,8 @@ const told = (a: Answer): AppLogin =>
   : { ok: false, text: `App login ready (${a.email}), but without a course: no batch is chosen, or the batch is not on the website.` };
 
 const why = (s: Student) =>
-  s.status === 'pending' ? 'The app login is made when the admission is approved.'
+  s.status === DELETED.value ? 'This student is deleted, so the CRM no longer manages an app login for them.'
+  : s.status === 'pending' ? 'The app login is made when the admission is approved.'
   : !isEmail(s.email) ? 'No app login yet: add the student’s email, which they log in with.' : '';
 
 /** Sends one student to the app now. Never throws: the CRM's own work is already saved. */
@@ -120,6 +122,21 @@ export async function syncStudent(s: Student | null | undefined): Promise<AppLog
     const known = e instanceof StoreError && e.status === 409;
     return { ok: false, text: known ? `No app login: ${(e as Error).message.replace(/\.$/, '')}.` : 'The app could not be updated just now. It will be tried again by itself.' };
   }
+}
+
+/** After a change to many students: sends each one, or lets go of the deleted ones. The rest is caught up by syncApp. */
+export async function syncMany(before: Student[], now: Student[]): Promise<void> {
+  try {
+    const links = await appLinks();
+    if (!links) return;
+    const known = new Set(links.map((l) => l.ref)), here = new Map(now.map((s) => [s.id, s])), o = await alone(office);
+    const jobs = before.flatMap((old): (() => Promise<unknown>)[] => {
+      const s = here.get(old.id);
+      if (!s || s.status === DELETED.value) return known.has(String(old.id)) ? [() => releaseStudent(old)] : [];
+      return why(s) || (s.status !== 'active' && !known.has(String(s.id))) ? [] : [() => alone(() => push(s, o))];
+    });
+    for (let i = 0; i < jobs.length; i += 4) await Promise.all(jobs.slice(i, i + 4).map((j) => j().catch((e) => console.error('[app sync]', (e as Error).message))));
+  } catch (e) { console.error('[app sync]', e); }
 }
 
 /** For the student's page: how the login is doing, sending it first if the app is behind. */

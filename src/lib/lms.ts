@@ -4,7 +4,7 @@ import { Pool } from 'pg';
  * The CLATians LMS (github.com/Bushra3010/Clatians-LMS) is a separate app with
  * its own admin, database and logins. The website owns the course catalog
  * (courses, batches, categories, faculty) and the LMS syncs it from
- * /api/courses, /api/batches and /api/course-categories. Everything else —
+ * /api/courses, /api/batches, /api/course-categories and /api/faculty. Everything else —
  * app logins, classes, tests, free resources, doubts — is managed in the LMS
  * admin, which this admin links into. Leads, admissions and fees belong to the
  * CRM, which sends them to the app (see appSync.ts).
@@ -23,16 +23,11 @@ export const LMS_GROUPS: LmsGroup[] = [
   { title: 'People', items: [
     { href: '/admin/students', label: 'Students', icon: '🧑‍🎓', desc: 'App logins, blocking, progress', stat: 'students' },
     { href: '/admin/parents', label: 'Parents', icon: '👪', desc: 'Parent portal logins & linked children', stat: 'parents' },
-    { href: '/admin/staff', label: 'Teachers & Staff', icon: '👩‍🏫', desc: 'Teacher portal accounts', stat: 'teachers' },
-  ] },
-  { title: 'Courses & Learning', items: [
-    { href: '/admin/courses', label: 'Courses in app', icon: '📚', desc: 'Study content, students', stat: 'courses' },
-    { href: '/admin/batches', label: 'Batches in app', icon: '🗂️', desc: 'Who is in which batch', stat: 'batches' },
-    { href: '/admin/subjects', label: 'Subjects & Syllabus', icon: '📖', desc: 'Chapters, topics, unlock order' },
+    { href: '/admin/staff', label: 'Teachers & Staff', icon: '👩‍🏫', desc: 'Logins of the website\'s teachers', stat: 'teachers' },
   ] },
   { title: 'Live Classes', items: [
     { href: '/admin/classes', label: 'Live Classes', icon: '🎥', desc: 'Schedule, recordings', stat: 'upcomingClasses' },
-    { href: '/admin/attendance', label: 'Attendance', icon: '✅', desc: 'Per class & per student' },
+    { href: '/admin/attendance', label: 'Attendance', icon: '✅', desc: 'Students and teachers, also in the CRM' },
     { href: '/admin/reviews', label: 'Class Reviews', icon: '⭐', desc: 'Student feedback' },
     { href: '/admin/slots', label: 'Mentorship Slots', icon: '📅', desc: '1:1 bookings' },
   ] },
@@ -44,7 +39,7 @@ export const LMS_GROUPS: LmsGroup[] = [
   { title: 'Free Resources', items: [
     { href: '/admin/resources', label: 'Content Library', icon: '🎁', desc: 'Free videos, classes, PYQs' },
     { href: '/admin/content', label: 'Videos, Notes & Practice', icon: '🎬', desc: 'Approve teacher uploads', stat: 'pendingContent' },
-    { href: '/admin/knowledge', label: 'AI Knowledge Base', icon: '🧠', desc: 'PDFs the AI tutor answers from' },
+    { href: '/admin/knowledge', label: 'AI Knowledge Base', icon: '🧠', desc: 'What the AI answers from, and Claude' },
   ] },
   { title: 'Doubts & Updates', items: [
     { href: '/admin/doubts', label: 'Doubts', icon: '💬', desc: 'Open student questions', stat: 'openDoubts' },

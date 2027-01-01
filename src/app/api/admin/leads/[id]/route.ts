@@ -1,8 +1,8 @@
 import { leadScope } from '@/lib/access';
 import { adminHandler, str } from '@/lib/apiHelpers';
-import { deleteRow, deleteTimeline, listInvoices, logActivity, normalizeLead, StoreError, updateRow } from '@/lib/crmStore';
+import { logActivity, normalizeLead, StoreError, updateRow } from '@/lib/crmStore';
 import { LEAD_STATUSES, statusMeta, fmtDate } from '@/lib/crm';
-import { leadFor, mergeDetails, needAllLeads, stageAfterCall } from '@/lib/leadStore';
+import { changeLeads, leadFor, mergeDetails, stageAfterCall } from '@/lib/leadStore';
 import { isOption } from '@/lib/listStore';
 import { dropPending, studentFromLead } from '@/lib/studentStore';
 
@@ -45,13 +45,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
 export async function DELETE(req: Request, { params }: Ctx) {
   return adminHandler(req, async (who) => {
-    needAllLeads(who);
     const { id } = await leadFor(who, (await params).id);
-    const billed = (await listInvoices().catch(() => [])).some((i) => i.lead_id === id);
-    if (billed) throw new StoreError('This lead has invoices. Mark it Lost instead of deleting.', 409);
-    await dropPending(id).catch((e) => console.error('[crm] waiting student not removed:', e));
-    await deleteRow('leads', id);
-    await deleteTimeline(id);
-    return { success: true };
+    await changeLeads(who, { ids: [id], action: 'delete' });
   });
 }

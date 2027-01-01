@@ -50,6 +50,7 @@ const groups: NavGroup[] = [
     items: [
       { href: '/admin/courses', label: 'Courses', icon: '📚' },
       { href: '/admin/batches', label: 'Batches', icon: '📅' },
+      { href: lms('/admin/subjects'), label: 'Subjects & Syllabus', icon: '📖', external: true },
       { href: '/admin/faculty', label: 'Faculty', icon: '👨‍🏫' },
       { href: lms('/admin'), label: 'LMS Admin', icon: '🎓', external: true },
       { href: lms('/admin/students'), label: 'Students', icon: '🧑‍🎓', external: true },

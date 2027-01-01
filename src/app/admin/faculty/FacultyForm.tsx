@@ -2,15 +2,19 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { FacultyMember } from '@/data/faculty';
+import type { FacultyStaff } from '@/lib/facultyTeam';
 import { adminFetch } from '@/lib/adminFetch';
+import { DELETE_NOTE } from './FacultyListActions';
 import {
   FieldGroup, TextInput, TextareaInput,
   StringArrayEditor, SectionCard, FormActions, Toast,
 } from '@/components/admin/AdminFormHelpers';
 
-export default function FacultyForm({ member, isNew }: { member: FacultyMember; isNew: boolean }) {
+/** `staff` is null for people who may not see salaries. */
+export default function FacultyForm({ member, isNew, staff }: { member: FacultyMember; isNew: boolean; staff: FacultyStaff | null }) {
   const router = useRouter();
   const [data, setData] = useState<FacultyMember>({ ...member });
+  const [pay, setPay] = useState(staff);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
@@ -31,18 +35,18 @@ export default function FacultyForm({ member, isNew }: { member: FacultyMember; 
     try {
       const url = isNew ? '/api/admin/faculty' : `/api/admin/faculty/${member.slug}`;
       const method = isNew ? 'POST' : 'PUT';
-      const res = await adminFetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
-      if (!res.ok) throw new Error('Failed');
+      const res = await adminFetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pay ? { ...data, staff: pay } : data) });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error);
       showToast(isNew ? 'Faculty created!' : 'Faculty saved!', 'success');
       setTimeout(() => router.push('/admin/faculty'), 1000);
-    } catch {
-      showToast('Error saving faculty', 'error');
+    } catch (e) {
+      showToast((e as Error).message || 'Error saving faculty', 'error');
     }
     setLoading(false);
   }
 
   async function handleDelete() {
-    if (!confirm('Delete this faculty member?')) return;
+    if (!confirm(DELETE_NOTE(member.name))) return;
     await adminFetch(`/api/admin/faculty/${member.slug}`, { method: 'DELETE' });
     router.push('/admin/faculty');
   }
@@ -94,7 +98,7 @@ export default function FacultyForm({ member, isNew }: { member: FacultyMember; 
               <TextInput value={data.name} onChange={(v) => set('name', v)} placeholder="e.g. A.K. Singh" required />
             </FieldGroup>
             <FieldGroup label="Slug">
-              <TextInput value={data.slug} onChange={(v) => set('slug', v)} placeholder="e.g. ak-singh" required />
+              {isNew ? <TextInput value={data.slug} onChange={(v) => set('slug', v)} placeholder="Made from the name if left empty" /> : <p className="py-2.5 text-sm text-gray-500">/faculty/{data.slug}</p>}
             </FieldGroup>
             <FieldGroup label="Designation">
               <TextInput value={data.designation} onChange={(v) => set('designation', v)} placeholder="e.g. Director, CLATians" />
@@ -164,6 +168,17 @@ export default function FacultyForm({ member, isNew }: { member: FacultyMember; 
             <TextareaInput value={data.bio} onChange={(v) => set('bio', v)} rows={5} placeholder="Faculty biography..." />
           </FieldGroup>
         </SectionCard>
+
+        {pay && (
+          <SectionCard title="Staff record (only in the CRM)">
+            <p className="text-sm text-gray-500 mb-4">Never shown on the website or in the app. It is used for staff attendance and salaries. Their app login is set in LMS Admin, under Teachers &amp; Staff.</p>
+            <div className="grid md:grid-cols-3 gap-4">
+              <FieldGroup label="Mobile"><TextInput value={pay.phone} onChange={(v) => setPay({ ...pay, phone: v })} placeholder="98765 43210" /></FieldGroup>
+              <FieldGroup label="Joining date"><input type="date" aria-label="Joining date" value={pay.joined} onChange={(e) => setPay({ ...pay, joined: e.target.value })} className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm" /></FieldGroup>
+              <FieldGroup label="Monthly salary (₹)"><input type="number" min={0} aria-label="Monthly salary" value={pay.salary} onChange={(e) => setPay({ ...pay, salary: e.target.value })} placeholder="45000" className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm" /></FieldGroup>
+            </div>
+          </SectionCard>
+        )}
 
         <SectionCard title="Tags">
           <StringArrayEditor label="" items={data.tags} onChange={(v) => set('tags', v)} placeholder="e.g. Legal Reasoning" />

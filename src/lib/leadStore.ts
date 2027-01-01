@@ -1,10 +1,11 @@
 import { leadScope, type Session } from './access';
 import { byName } from './actor';
-import { CALL_RESULTS, isClosedLead, LEAD_SOURCES, todayISO, type CrmLead, type LeadDetails } from './crm';
-import { activityRow, deleteRow, getRow, insertRow, insertRows, leadsByPhone, listLeads, listRows, logActivity, normalizeLead, StoreError, updateRow, updateRows } from './crmStore';
+import { CALL_RESULTS, fmtDate, isClosedLead, LEAD_SOURCES, LEAD_STATUSES, statusMeta, todayISO, type CrmLead, type LeadDetails } from './crm';
+import { activityRow, deleteRow, deleteRows, getRow, insertRow, insertRows, leadsByPhone, listLeads, listRows, logActivity, normalizeLead, StoreError, updateRow, updateRows } from './crmStore';
 import { answerProblem, digitsOf, FIELD_TYPES, KNOWN_FIELDS, slugify, THANKS, type FormField, type LeadForm } from './leadForms';
 import { isOption, shownOptions } from './listStore';
-import type { Member } from './office';
+import { isDate, type Member } from './office';
+import { dropPending } from './studentStore';
 import { listMembers } from './team';
 
 /** Leads: who may see which, sharing new ones out, and public lead forms. */
@@ -80,6 +81,37 @@ export async function assignLeads(ids: unknown, to: unknown): Promise<CrmLead[]>
     await updateRows('leads', 'id', list, { assigned_to: name });
     await insertRows('crm_activities', list.map((id) => activityRow(id, 'Status', name ? `Assigned to ${name}` : 'Unassigned'))).catch((e) => console.error('[leads] not logged:', e));
   }
+  return (await listLeads()).filter((l) => wanted.has(l.id));
+}
+
+/** One change for many leads: `stage`, `follow_up` or `delete`. Telecallers can change their own leads, not delete them. */
+export async function changeLeads(who: Session, b: Record<string, unknown>): Promise<CrmLead[]> {
+  const wanted = new Set((Array.isArray(b.ids) ? b.ids : []).map(Number)), value = text(b.value, 80);
+  if (!wanted.size || wanted.size > 1000) throw new StoreError('Choose between 1 and 1000 leads', 400);
+  const leads = (await visibleLeads(who)).filter((l) => wanted.has(l.id)), ids = leads.map((l) => l.id);
+  if (!leads.length) throw new StoreError('Lead not found', 404);
+  const note = (list: CrmLead[], type: string, say: (l: CrmLead) => string) => insertRows('crm_activities', list.map((l) => activityRow(l.id, type, say(l)))).catch((e) => console.error('[leads] not logged:', e));
+  if (b.action === 'delete') {
+    needAllLeads(who);
+    await dropPending(...ids).catch((e) => console.error('[crm] waiting students not removed:', e));
+    // Bills stay on record, without the lead.
+    for (const table of ['invoices', 'quotations'] as const) await updateRows(table, 'lead_id', ids, { lead_id: null }).catch((e) => { if (!(e instanceof StoreError && e.status === 503)) throw e; });
+    await deleteRows('leads', {}, 'id', ids);
+    await deleteRows('crm_activities', {}, 'lead_id', ids).catch((e) => console.error('[crm] timeline not deleted:', e));
+    return [];
+  }
+  if (b.action === 'stage') {
+    if (!(await isOption('stages', value))) throw new StoreError('Choose a stage', 400);
+    if (value === 'converted') throw new StoreError('An admission needs its batch and fee, so open each lead for that', 400);
+    const moving = leads.filter((l) => l.status !== value), won = moving.filter((l) => l.status === 'converted').map((l) => l.id);
+    await updateRows('leads', 'id', moving.map((l) => l.id), { status: value });
+    if (won.length) await dropPending(...won).catch((e) => console.error('[crm] waiting students not removed:', e));
+    await note(moving, 'Status', (l) => `${statusMeta(LEAD_STATUSES, l.status).label} → ${statusMeta(LEAD_STATUSES, value).label}`);
+  } else if (b.action === 'follow_up') {
+    if (value && !isDate(value)) throw new StoreError('Date is not valid', 400);
+    await updateRows('leads', 'id', ids, { follow_up: value });
+    await note(leads, 'Follow-up', () => (value ? `Next follow-up on ${fmtDate(value)}` : 'Follow-up cleared'));
+  } else throw new StoreError('Choose what to change', 400);
   return (await listLeads()).filter((l) => wanted.has(l.id));
 }
 

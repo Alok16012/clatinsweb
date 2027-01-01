@@ -8,6 +8,7 @@ import { CALL_RESULTS, fmtDate, followUpDue, isClosedLead, LEAD_SOURCES, LEAD_ST
 import ListSelect, { BatchSelect, useList } from '@/components/crm/ListSelect';
 import type { Batch } from '@/lib/students';
 import LeadTimeline from './LeadTimeline';
+import { BulkButton, BulkPick, useBulk } from '@/components/crm/Bulk';
 import ImportLeads from './ImportLeads';
 import Modal from '@/components/admin/Modal';
 import { btnGhost, btnPrimary, btnSecondary, inputCls, labelCls } from '@/components/admin/AdminUI';
@@ -31,10 +32,7 @@ export default function LeadsClient({ initialLeads, invoices, quotations, lmsStu
   const [editing, setEditing] = useState<CrmLead | null>(() => initialLeads.find((l) => l.id === Number(params.get('lead'))) ?? null);
   const [adding, setAdding] = useState(params.get('add') === '1');
   const [added, setAdded] = useState('any');
-  const [picked, setPicked] = useState<Set<number>>(new Set());
-  const [giveTo, setGiveTo] = useState('');
   const [importing, setImporting] = useState(false);
-  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const today = todayISO();
@@ -68,18 +66,20 @@ export default function LeadsClient({ initialLeads, invoices, quotations, lmsStu
     return true;
   });
 
-  const chosen = shown.filter((l) => picked.has(l.id));
+  const bulk = useBulk(shown, (l) => l.id, (l) => l.name), chosen = bulk.chosen, ids = () => chosen.map((l) => l.id);
+  const [when, setWhen] = useState('');
+  const put = (changed: CrmLead[]) => { const byId = new Map(changed.map((l) => [l.id, l])); setLeads((prev) => prev.map((l) => byId.get(l.id) ?? l)); };
+  const change = (action: string, value: string, said: string) => bulk.once(async () => { const n = chosen.length; put((await adminApi<{ leads: CrmLead[] }>('/api/admin/crm/leads/bulk', 'POST', { ids: ids(), action, value })).leads); return `${n} ${n === 1 ? 'lead' : 'leads'} ${said}.`; });
+  const removeMany = () => confirm(`Delete ${bulk.names()}? This cannot be undone. Their invoices stay on record.`) && bulk.once(async () => {
+    const gone = new Set(ids()); await adminApi('/api/admin/crm/leads/bulk', 'POST', { ids: [...gone], action: 'delete' }); setLeads((p) => p.filter((l) => !gone.has(l.id))); return `${gone.size} deleted.`;
+  });
 
-  async function give() {
-    setBusy(true); setNote('');
-    try {
-      const { leads: changed } = await adminApi<{ leads: CrmLead[] }>('/api/admin/crm/leads/assign', 'POST', { ids: chosen.map((l) => l.id), to: giveTo === 'none' ? '' : giveTo });
-      const byId = new Map(changed.map((l) => [l.id, l]));
-      setLeads((prev) => prev.map((l) => byId.get(l.id) ?? l)); setPicked(new Set());
-      const each = new Map<string, number>(); for (const l of changed) each.set(l.assigned_to || 'nobody', (each.get(l.assigned_to || 'nobody') ?? 0) + 1);
-      setNote(`Given: ${[...each].map(([n, c]) => `${n} ${c}`).join(', ')}`);
-    } catch (e) { alert((e as Error).message); } finally { setBusy(false); }
-  }
+  const give = (to: string) => bulk.once(async () => {
+    const { leads: changed } = await adminApi<{ leads: CrmLead[] }>('/api/admin/crm/leads/assign', 'POST', { ids: ids(), to: to === 'none' ? '' : to });
+    put(changed);
+    const count = new Map<string, number>(); for (const l of changed) count.set(l.assigned_to || 'nobody', (count.get(l.assigned_to || 'nobody') ?? 0) + 1);
+    return `Given: ${[...count].map(([n, c]) => `${n} ${c}`).join(', ')}`;
+  });
 
   function upsert(l: CrmLead) {
     setLeads((prev) => (prev.some((x) => x.id === l.id) ? prev.map((x) => (x.id === l.id ? l : x)) : [l, ...prev]));
@@ -105,14 +105,14 @@ export default function LeadsClient({ initialLeads, invoices, quotations, lmsStu
   }
 
   async function remove(l: CrmLead) {
-    if (!confirm(`Delete lead "${l.name}"? This cannot be undone.`)) return;
+    if (!confirm(`Delete lead "${l.name}"? This cannot be undone. Any invoices stay on record.`)) return;
     try { await adminApi(`/api/admin/leads/${l.id}`, 'DELETE'); setLeads((p) => p.filter((x) => x.id !== l.id)); setEditing(null); }
     catch (e) { alert((e as Error).message); }
   }
 
-  function exportCsv() {
+  function exportCsv(list = shown) {
     downloadCsv(`clatians-leads-${today}`, ['ID', 'Date', 'Name', 'Phone', 'Email', 'City', 'Program', 'Exam', 'Source', 'Stage', 'Assigned to', 'Follow-up', 'Class', 'School', 'Mode', 'Parent', 'Parent phone', 'Reason', 'Notes', 'Message', 'Form answers'],
-      shown.map((l) => [l.id, fmtDate(l.created_at), l.name, l.phone, l.email, l.city, l.program, l.exam, LEAD_SOURCES[l.source] ?? l.source, statusMeta(LEAD_STATUSES, l.status).label, l.assigned_to, l.follow_up, l.details.class, l.details.school, l.details.mode, l.details.guardian_name, l.details.guardian_phone, l.details.lost_reason, l.notes, l.message, Object.entries(l.details.answers ?? {}).map(([k, v]) => `${k}: ${v}`).join(' | ')]));
+      list.map((l) => [l.id, fmtDate(l.created_at), l.name, l.phone, l.email, l.city, l.program, l.exam, LEAD_SOURCES[l.source] ?? l.source, statusMeta(LEAD_STATUSES, l.status).label, l.assigned_to, l.follow_up, l.details.class, l.details.school, l.details.mode, l.details.guardian_name, l.details.guardian_phone, l.details.lost_reason, l.notes, l.message, Object.entries(l.details.answers ?? {}).map(([k, v]) => `${k}: ${v}`).join(' | ')]));
   }
 
   const tabs = [{ value: 'all', label: 'All', hint: '' }, { value: 'followups', label: 'Follow-ups due', hint: 'Call these people today' }, ...stageTabs];
@@ -128,7 +128,7 @@ export default function LeadsClient({ initialLeads, invoices, quotations, lmsStu
         <div className="flex flex-wrap gap-2">
           {all && <Link href="/admin/crm/lead-forms" className={btnSecondary}>Lead forms</Link>}
           {all && <button onClick={() => setImporting(true)} className={btnSecondary}>Add from Excel</button>}
-          {all && <button onClick={exportCsv} className={btnSecondary}>Export CSV</button>}
+          {all && <button onClick={() => exportCsv()} className={btnSecondary}>Export CSV</button>}
           <button onClick={() => { setAdding(true); setErr(''); }} className={btnPrimary}>+ Add lead</button>
         </div>
       </div>
@@ -160,28 +160,21 @@ export default function LeadsClient({ initialLeads, invoices, quotations, lmsStu
           {people.map((p) => <option key={p} value={`=${p}`}>{p === me ? `Me (${p})` : p}</option>)}
         </select>}
       </div>
-      {note && <p role="status" className="mb-3 text-sm font-semibold text-[#0F7A4E]">{note}</p>}
-      {all && chosen.length > 0 && (
-        <div className="sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#B8D0FF] bg-[#E7EEFF] px-4 py-2.5">
-          <b className="text-sm text-[#07133B]">{chosen.length} selected</b>
-          <select aria-label="Give to" value={giveTo} onChange={(e) => setGiveTo(e.target.value)} className={`${inputCls} !w-auto`}>
-            <option value="">Give to…</option>
-            {sharing && <option value="share">Share equally</option>}
-            {team.map((n) => <option key={n} value={n}>{n}</option>)}
-            <option value="none">Nobody (remove)</option>
-          </select>
-          <button className={btnPrimary} disabled={busy || !giveTo} onClick={give}>{busy ? 'Saving…' : 'Give'}</button>
-          <button className={btnGhost} onClick={() => setPicked(new Set())}>Clear</button>
-          {team.length === 0 && <Link href="/admin/crm/team" className="text-sm font-semibold text-[#0056D2]">Add a telecaller first →</Link>}
-        </div>
-      )}
+      {bulk.bar(<>
+        {all && (team.length ? <BulkPick label="Give to" options={[...(sharing ? [{ value: 'share', label: 'Share equally' }] : []), ...team.map((n) => ({ value: n, label: n })), { value: 'none', label: 'Nobody (remove)' }]} onPick={give} />
+          : <Link href="/admin/crm/team" className="text-sm font-semibold text-[#0056D2]">Add a telecaller first →</Link>)}
+        <BulkPick label="Change stage" options={stages.filter((s) => s.value !== 'converted')} onPick={(v, l) => change('stage', v, `moved to ${l}`)} />
+        <span className="flex items-center gap-1"><input type="date" aria-label="Next follow-up" className={`${inputCls} !w-auto !py-2`} value={when} onChange={(e) => setWhen(e.target.value)} /><BulkButton onClick={() => change('follow_up', when, when ? `to follow up on ${fmtDate(when)}` : 'without a follow-up now')}>{when ? 'Set follow-up' : 'Clear follow-up'}</BulkButton></span>
+        {all && <BulkButton onClick={() => exportCsv(chosen)}>Export</BulkButton>}
+        {all && <BulkButton danger onClick={removeMany}>Delete</BulkButton>}
+      </>)}
 
       {/* Table */}
       <div className="bg-white rounded-xl border border-gray-100 overflow-x-auto">
         <table className="w-full text-sm min-w-[860px]">
           <thead>
             <tr className="text-left text-xs text-gray-500 border-b border-gray-100">
-              {all && <th className="pl-4 py-3 w-8"><input type="checkbox" aria-label="Select all shown" checked={shown.length > 0 && chosen.length === shown.length} onChange={(e) => setPicked(new Set(e.target.checked ? shown.map((l) => l.id) : []))} /></th>}
+              <th className="pl-4 py-3 w-8">{bulk.allBox}</th>
               <th className="px-4 py-3 font-semibold">Lead</th>
               <th className="px-4 py-3 font-semibold">Interested in</th>
               <th className="px-4 py-3 font-semibold">Source</th>
@@ -192,13 +185,13 @@ export default function LeadsClient({ initialLeads, invoices, quotations, lmsStu
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50">
-            {shown.length === 0 && <tr><td colSpan={all ? 8 : 7} className="px-4 py-10 text-center text-gray-500">{leads.length ? 'No leads match.' : all ? 'No leads yet.' : 'No leads have been given to you yet.'}</td></tr>}
+            {shown.length === 0 && <tr><td colSpan={8} className="px-4 py-10 text-center text-gray-500">{leads.length ? 'No leads match.' : all ? 'No leads yet.' : 'No leads have been given to you yet.'}</td></tr>}
             {shown.map((l) => {
               const st = statusMeta(LEAD_STATUSES, l.status);
               const due = followUpDue(l, today);
               return (
                 <tr key={l.id} className="hover:bg-gray-50/60">
-                  {all && <td className="pl-4 py-3"><input type="checkbox" aria-label={`Select ${l.name}`} checked={picked.has(l.id)} onChange={(e) => setPicked((p) => { const n = new Set(p); if (e.target.checked) n.add(l.id); else n.delete(l.id); return n; })} /></td>}
+                  <td className="pl-4 py-3">{bulk.box(l)}</td>
                   <td className="px-4 py-3">
                     <button onClick={() => setEditing(l)} className="font-semibold text-gray-900 hover:text-[#0056D2] text-left">{l.name}</button>
                     <div className="flex items-center gap-2 text-xs text-gray-500 mt-0.5">

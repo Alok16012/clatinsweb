@@ -4,17 +4,30 @@ import MonthSheet from '@/components/crm/MonthSheet';
 import { listAttendance } from '@/lib/accounts';
 import { requirePage } from '@/lib/auth';
 import { todayISO } from '@/lib/crm';
-import { ATTENDANCE, isDate, isMonth, type Attendance, type StaffName } from '@/lib/office';
+import { appConnected, teacherClasses } from '@/lib/lmsStudents';
+import { AppNotice } from '@/components/crm/ModeTabs';
+import TeacherClasses from './TeacherClasses';
+import { ATTENDANCE, dateSpan, isDate, isMonth, type Attendance, type StaffName } from '@/lib/office';
 import { listStaffNames } from '@/lib/team';
 import DayForm from './DayForm';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AttendancePage({ searchParams }: { searchParams: Promise<{ date?: string; month?: string }> }) {
+export default async function AttendancePage({ searchParams }: { searchParams: Promise<{ show?: string; date?: string; month?: string; from?: string; to?: string }> }) {
   const who = await requirePage('attendance');
   const q = await searchParams;
+  const tabs = (on: string) => <>{[['Daily', ''], ['Monthly sheet', `?month=${date.slice(0, 7)}`], ['Live classes', '?show=classes']].map(([label, to]) => <Link key={label} href={`/admin/crm/attendance${to}`} className={on === label ? btnPrimary : btnSecondary}>{label}</Link>)}</>;
   const month = isMonth(q.month) ? q.month : null;
   const date = isDate(q.date) && q.date <= todayISO() ? q.date : todayISO();
+  if (q.show === 'classes') {
+    const span = dateSpan(q.from, q.to), classes = await teacherClasses(span.from, span.to);
+    return (
+      <div className="max-w-7xl">
+        <PageHeader eyebrow="CRM" title="Teachers in live classes" subtitle="Taken from the app by itself when a teacher starts and ends a class." actions={tabs('Live classes')} />
+        {classes ? <TeacherClasses classes={classes} {...span} /> : <AppNotice connected={appConnected()} admin={who.admin} />}
+      </div>
+    );
+  }
   let staff: StaffName[] = [], records: Attendance[] = [], warning: string | undefined;
   try {
     [staff, records] = await Promise.all([listStaffNames(), month ? listAttendance(`${month}-01`, `${month}-31`) : listAttendance(date, date)]);
@@ -26,7 +39,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
     <div className="max-w-7xl">
       <div className="print:hidden">
         <PageHeader eyebrow="CRM" title="Staff attendance" subtitle="Mark each day, then check the whole month in one sheet."
-          actions={<><Link href="/admin/crm/attendance" className={month ? btnSecondary : btnPrimary}>Daily</Link><Link href={`/admin/crm/attendance?month=${date.slice(0, 7)}`} className={month ? btnPrimary : btnSecondary}>Monthly sheet</Link></>} />
+          actions={tabs(month ? 'Monthly sheet' : 'Daily')} />
         <DbNotice message={warning} />
       </div>
       {shown.length === 0 && !warning ? (

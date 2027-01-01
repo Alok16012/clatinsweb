@@ -7,6 +7,7 @@ import Modal from '@/components/admin/Modal';
 import ListSelect from '@/components/crm/ListSelect';
 import ModeTabs, { ModeBadge } from '@/components/crm/ModeTabs';
 import PrintButton from '@/components/crm/PrintButton';
+import { BulkButton, useBulk } from '@/components/crm/Bulk';
 import { adminApi } from '@/lib/adminApi';
 import { DAYS, findClashes, inMode, NEW_BATCH, type Batch, type BatchCard, type ClassSlot, type Mode } from '@/lib/students';
 
@@ -33,6 +34,8 @@ export default function BatchesClient({ cards, teachers }: { cards: BatchCard[];
   const addSlot = () => { if (!d) return; const last = d.timetable.at(-1); set({ timetable: [...d.timetable, last ? { ...last, day: last.day % 7 + 1 } : { day: 1, from: '16:00', to: '17:30', subject: '', teacher: '' }] }); };
   const count = (m: Mode) => cards.filter((b) => inMode({ online: b.online, offline: !b.online }, m)).length;
   const shown = cards.filter((b) => inMode({ online: b.online, offline: !b.online }, mode));
+  const bulk = useBulk(shown, (b) => b.id, (b) => b.name);
+  const mark = (active: boolean) => bulk.each(active ? 'marked running' : 'marked finished', (b) => adminApi(`/api/admin/crm/batches/${b.id}`, 'PUT', { ...b, active }), 1);
   const batches = shown.flatMap((b) => (b.id === null ? [] : [{ ...b, id: b.id }]));
   const running = batches.filter((b) => b.active), clashes = findClashes(batches);
   const slots = running.filter((b) => !only || b.id === only).flatMap((b) => b.timetable.map((c) => ({ ...c, batch: b.name, room: b.room }))).sort((a, b) => a.from.localeCompare(b.from));
@@ -41,11 +44,15 @@ export default function BatchesClient({ cards, teachers }: { cards: BatchCard[];
     <div className="space-y-6">
       <div className="print:hidden flex flex-wrap items-center gap-3"><ModeTabs value={mode} onChange={(m) => { setMode(m); setOnly(0); }} counts={{ all: count('all'), offline: count('offline'), online: count('online') }} /><button className={btnSecondary} onClick={() => open(blank)}>+ Extra batch</button></div>
       {clashes.length > 0 && <div className="print:hidden rounded-xl px-4 py-3 text-sm" style={{ background: '#FDF0DC', color: '#7A3A0C' }}>{clashes.map((c) => <p key={c}>{c}</p>)}</div>}
+      <div className="print:hidden"><label className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-gray-700">{bulk.allBox} Select all</label>{bulk.bar(<>
+        <BulkButton onClick={() => mark(true)}>Mark running</BulkButton><BulkButton onClick={() => confirm(`Mark ${bulk.names()} as finished?`) && mark(false)}>Mark finished</BulkButton>
+        <BulkButton danger onClick={() => confirm(`Delete ${bulk.names()}? For website batches only the timetable, room and seats go. Batches with students are kept.`) && bulk.each('deleted', (b) => adminApi(`/api/admin/crm/batches/${b.id}`, 'DELETE'), 1)}>Delete</BulkButton>
+      </>)}</div>
       <div className="print:hidden grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {shown.length === 0 && <p className="sm:col-span-2 lg:col-span-3 bg-white rounded-2xl border border-[#E5E9F2] px-5 py-12 text-center text-sm text-gray-500">No batches yet. Add the first one, then put students in it.</p>}
         {shown.map((b) => { const n = b.students, full = b.capacity > 0 && n >= b.capacity; return (
           <div key={b.name} className="bg-white rounded-2xl border border-[#E5E9F2] p-5 flex flex-col">
-            <div className="flex items-start justify-between gap-2"><h2 className="font-bold text-[#07133B]">{b.name}</h2>{!b.active ? <Badge label="Finished" color="#6B7280" bg="#F3F4F6" /> : full && <Badge label="Full" color="#B42318" bg="#FEE4E2" />}</div>
+            <div className="flex items-start justify-between gap-2"><h2 className="font-bold text-[#07133B] flex items-start gap-2">{b.id !== null && <span>{bulk.box(b)}</span>}{b.name}</h2>{!b.active ? <Badge label="Finished" color="#6B7280" bg="#F3F4F6" /> : full && <Badge label="Full" color="#B42318" bg="#FEE4E2" />}</div>
             <p className="text-xs text-gray-500 mt-0.5">{[b.hint, b.room && `Room ${b.room}`].filter(Boolean).join(' · ') || ' '}</p><div className="mt-2 flex gap-1"><ModeBadge online={b.online} offline={!b.online} />{b.site && <Badge label="From website" color="#0056D2" bg="#E7EEFF" />}</div>
             <p className="mt-3 text-2xl font-bold" style={{ color: full ? '#B42318' : '#0056D2' }}>{n}<span className="text-sm font-medium text-gray-500">{b.capacity ? ` of ${b.capacity} seats` : n === 1 ? ' student' : ' students'}</span></p>
             <div className="mt-auto pt-3 flex flex-wrap items-center gap-1"><button className={b.timetable.length ? btnGhost : btnSecondary} onClick={() => open(b)}>{b.timetable.length ? 'Edit timetable' : '+ Make timetable'}</button><Link className={btnGhost} href={`/admin/crm/students?batch=${encodeURIComponent(b.name)}`}>Students</Link>{b.timetable.length > 0 && <span className="ml-auto text-xs text-gray-500">{b.timetable.length} {b.timetable.length === 1 ? 'class' : 'classes'} a week</span>}</div>

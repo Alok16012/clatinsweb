@@ -7,7 +7,7 @@ import { utc } from './lmsLeads';
  * LMS is not connected or cannot be reached, so the CRM keeps working without it.
  */
 export type AppStudent = { id: string; name: string; email: string; phone: string; active: boolean; courses: string[]; batches: string[]; online: boolean; offline: boolean; joined: string };
-export type AppClass = { id: string; date: string; time: string; title: string; subject: string; course_id: string; course: string; teacher: string; people: { id: string; name: string; present: boolean }[] };
+export type AppClass = { id: string; date: string; time: string; title: string; subject: string; batch: string; teacher: string; people: { id: string; name: string; present: boolean }[] };
 export type AppTest = { id: string; name: string; type: string; course: string; date: string; max: number; taken: number; best: number | null; average: number | null };
 export type AppResult = { id: string; name: string; total: number; max: number; correct: number; wrong: number; skipped: number; tries: number; date: string };
 
@@ -41,24 +41,37 @@ export async function appStudents(only?: string): Promise<AppStudent[] | null> {
   });
 }
 
-/** Live classes held between two dates, with everyone in the course marked present or absent, as the LMS counts it. */
+/** Who a class is for, named as the LMS names it (see its lib/classes.ts). Names of people deleted there stay with what they attended. */
+const BATCH = "CASE lc.audience WHEN 'free' THEN 'Free Resources' WHEN 'all' THEN 'All batches' ELSE COALESCE(b.name, c.name, 'No batch') END";
+const JOINS = 'LEFT JOIN courses c ON c.id = lc.course_id LEFT JOIN batches b ON b.id = lc.batch_id LEFT JOIN users t ON t.id = lc.teacher_id';
+// Start times are stored in UTC, so look a day wider and then compare the Indian date.
+const wide = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+const clock = (v: string, locale = 'en-IN') => utc(v).toLocaleTimeString(locale, { hour: locale === 'en-IN' ? 'numeric' : '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+
+/** Live classes held between two dates, with everyone they were for marked present or absent. */
 export async function appClasses(from: string, to: string): Promise<AppClass[] | null> {
-  // Start times are stored in UTC, so look a day wider and then compare the Indian date.
-  const wide = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
-  const span = [wide(from, -1), wide(to, 2)];
-  const where = "lc.status IN ('live', 'ended') AND lc.start_at >= $1 AND lc.start_at < $2";
-  const [classes, joined, members] = await Promise.all([
-    ask<{ id: string; title: string; subject: string; start_at: string; course_id: string | null; course: string | null; teacher: string | null }>(`SELECT lc.id, lc.title, lc.subject, lc.start_at, lc.course_id, c.name AS course, t.name AS teacher FROM live_classes lc LEFT JOIN courses c ON c.id = lc.course_id LEFT JOIN users t ON t.id = lc.teacher_id WHERE ${where} ORDER BY lc.start_at DESC`, span),
-    ask<{ class_id: string; id: string; name: string }>(`SELECT a.class_id, u.id, u.name FROM class_attendance a JOIN live_classes lc ON lc.id = a.class_id JOIN users u ON u.id = a.user_id WHERE u.role = 'student' AND ${where}`, span),
-    ask<{ course_id: string; id: string; name: string }>("SELECT e.course_id, u.id, u.name FROM enrollments e JOIN users u ON u.id = e.user_id WHERE u.role = 'student'"),
-  ]);
-  if (!classes || !joined || !members) return null;
-  const by = <T,>(rows: T[], key: (r: T) => string) => { const m = new Map<string, T[]>(); for (const r of rows) { const k = key(r); m.set(k, [...(m.get(k) ?? []), r]); } return m; };
-  const present = by(joined, (r) => r.class_id), course = by(members, (r) => r.course_id);
-  return classes.map((c) => {
-    const here = new Map((present.get(c.id) ?? []).map((p) => [p.id, p.name])), all = new Map([...(course.get(c.course_id ?? '') ?? []).map((p) => [p.id, p.name] as const), ...here]);
-    return { id: c.id, date: istDay(c.start_at), time: utc(c.start_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }), title: c.title, subject: c.subject ?? '', course_id: c.course_id ?? '', course: c.course ?? '', teacher: c.teacher ?? '', people: [...all].map(([id, name]) => ({ id, name, present: here.has(id) })).sort((a, b) => a.name.localeCompare(b.name)) };
-  }).filter((c) => c.date >= from && c.date <= to);
+  type Row = { id: string; title: string; subject: string | null; start_at: string; batch: string; teacher: string | null; people: AppClass['people'] };
+  const rows = await ask<Row>(`SELECT lc.id, lc.title, lc.subject, lc.start_at, ${BATCH} AS batch, t.name AS teacher,
+      COALESCE((SELECT json_agg(json_build_object('id', p.id, 'name', p.name, 'present', p.present) ORDER BY p.name) FROM (
+        SELECT u.id, u.name, bool_or(x.present) AS present FROM (SELECT user_id, FALSE AS present FROM class_students s WHERE s.class_id = lc.id UNION ALL SELECT user_id, TRUE FROM class_attendance a WHERE a.class_id = lc.id) x
+        JOIN users u ON u.id = x.user_id AND u.role IN ('student', 'deleted') GROUP BY u.id) p), '[]') AS people
+    FROM live_classes lc ${JOINS} WHERE lc.status IN ('live', 'ended') AND lc.start_at >= $1 AND lc.start_at < $2 ORDER BY lc.start_at DESC`, [wide(from, -1), wide(to, 2)]);
+  return rows && rows.map((c) => ({ id: c.id, date: istDay(c.start_at), time: clock(c.start_at), title: c.title, subject: c.subject ?? '', batch: c.batch, teacher: c.teacher ?? '', people: c.people })).filter((c) => c.date >= from && c.date <= to);
+}
+
+export type TeacherClass = { id: string; date: string; time: string; title: string; subject: string; batch: string; teacher: string; slug: string; status: 'Taken' | 'Not taken' | 'Cancelled'; started: string; ended: string; late: number; students: number };
+/** Every live class a teacher had between two dates. A class still to come is left out. */
+export async function teacherClasses(from: string, to: string): Promise<TeacherClass[] | null> {
+  type Row = { id: string; title: string; subject: string | null; start_at: string; status: string; started_at: string | null; ended_at: string | null; batch: string; teacher: string | null; slug: string | null; students: string };
+  const rows = await ask<Row>(`SELECT lc.id, lc.title, lc.subject, lc.start_at, lc.status, lc.started_at, lc.ended_at, ${BATCH} AS batch, t.name AS teacher,
+      (SELECT f.slug FROM faculty f WHERE f.user_id = lc.teacher_id LIMIT 1) AS slug, (SELECT COUNT(*) FROM class_attendance a WHERE a.class_id = lc.id) AS students
+    FROM live_classes lc ${JOINS} WHERE lc.start_at >= $1 AND lc.start_at < $2 ORDER BY lc.start_at DESC`, [wide(from, -1), wide(to, 2)]);
+  return rows && rows.flatMap((r): TeacherClass[] => {
+    const date = istDay(r.start_at), begin = utc(r.start_at).getTime(), taken = r.status === 'live' || r.status === 'ended';
+    if (date < from || date > to || (r.status === 'scheduled' && begin + 36e5 > Date.now())) return [];
+    return [{ id: r.id, date, time: clock(r.start_at), title: r.title, subject: r.subject ?? '', batch: r.batch, teacher: r.teacher ?? 'No teacher', slug: r.slug ?? '', status: taken ? 'Taken' : r.status === 'cancelled' ? 'Cancelled' : 'Not taken',
+      started: r.started_at ? clock(r.started_at, 'en-GB') : '', ended: r.ended_at ? clock(r.ended_at, 'en-GB') : '', late: r.started_at ? Math.max(0, Math.round((utc(r.started_at).getTime() - begin) / 60_000)) : 0, students: Number(r.students) }];
+  });
 }
 
 /** A student's best try in each test counts. */
@@ -82,7 +95,7 @@ export type AppRecord = { held: number; attended: number; classes: { id: string;
 export async function appRecord(id: string): Promise<AppRecord | null> {
   const [classes, tests, payments] = await Promise.all([
     ask<{ id: string; title: string; start_at: string; present: boolean }>(`SELECT lc.id, lc.title, lc.start_at, EXISTS (SELECT 1 FROM class_attendance a WHERE a.class_id = lc.id AND a.user_id = $1) AS present FROM live_classes lc
-      WHERE lc.status IN ('live', 'ended') AND lc.course_id IN (SELECT course_id FROM enrollments WHERE user_id = $1) ORDER BY lc.start_at DESC`, [id]),
+      WHERE lc.status IN ('live', 'ended') AND lc.id IN (SELECT class_id FROM class_students WHERE user_id = $1 UNION SELECT class_id FROM class_attendance WHERE user_id = $1) ORDER BY lc.start_at DESC`, [id]),
     ask<Tried & { rank: string; of: string }>(`SELECT * FROM (SELECT b.*, t.title AS name, RANK() OVER (PARTITION BY b.test_id ORDER BY b.score DESC) AS rank, COUNT(*) OVER (PARTITION BY b.test_id) AS of FROM (${BEST}) b JOIN tests t ON t.id = b.test_id) x WHERE x.user_id = $1 ORDER BY x.submitted_at DESC`, [id]),
     ask<{ created_at: string; amount: number; method: string; course: string | null; invoice_no: string }>("SELECT p.created_at, p.amount, p.method, p.invoice_no, c.name AS course FROM payments p LEFT JOIN courses c ON c.id = p.course_id WHERE p.user_id = $1 AND p.status = 'paid' AND COALESCE(to_jsonb(p)->>'crm_bill', '') = '' ORDER BY p.created_at DESC", [id]),
   ]);

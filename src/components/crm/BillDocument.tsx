@@ -2,7 +2,7 @@ import QRCode from 'qrcode';
 import type { ReactNode } from 'react';
 import {
   amountInWords, billTotals, discountLines, discountName, feeDues, fmtDate, inr, INVOICE_STATUSES, invoiceTotals, QUOTE_STATUSES, quoteStatus, statusMeta, taxLines,
-  type CrmSettings, type Invoice, type InvoicePayment, type Quotation,
+  type CrmSettings, type Invoice, type InvoicePayment, type Refund, type Quotation,
 } from '@/lib/crm';
 
 /**
@@ -208,6 +208,13 @@ export function InvoiceDocument({ inv, s }: { inv: Invoice; s: CrmSettings }) {
           </table>
         </section>
       )}
+      {!!inv.refunds?.length && (
+        <section className="mt-6" style={{ breakInside: 'avoid' }}>
+          <div className={caption}>Refunds given</div>
+          <table className="mt-1 w-full"><tbody>{inv.refunds.map((r) => (
+            <tr key={r.voucher} className="border-b border-gray-200"><td className="py-1.5 pr-3">{fmtDate(r.date)}</td><td className="py-1.5 pr-3">{r.voucher}</td><td className="py-1.5 pr-3">{[r.mode, r.reference].filter(Boolean).join(' · ')}</td><td className="py-1.5 text-right font-semibold tabular-nums">− {money(r.amount)}</td></tr>))}</tbody></table>
+        </section>
+      )}
       {!cancelled && <PayBox s={s} amount={t.balance} reference={inv.number} />}
       <Terms notes={inv.notes} terms={inv.terms} s={s} />
     </Sheet>
@@ -248,6 +255,28 @@ export function ReceiptDocument({ inv, p, s }: { inv: Invoice; p: InvoicePayment
         <dl className="w-[260px] space-y-1"><Row k="Invoice total" v={money(total)} /><Row k="Paid so far" v={money(upTo)} color="#0F7A4E" /><Row k="Balance" v={money(Math.max(total - upTo, 0))} strong /></dl>
         <Signature s={s} />
       </div>
+    </Sheet>
+  );
+}
+
+export function RefundDocument({ inv, r, s }: { inv: Invoice; r: Refund; s: CrmSettings }) {
+  const upTo = (inv.refunds ?? []).slice(0, (inv.refunds ?? []).indexOf(r) + 1).reduce((n, x) => n + x.amount, 0), received = inv.payments.reduce((n, p) => n + p.amount, 0);
+  const lines: [string, string][] = [
+    ['Refunded to', [inv.bill_name, inv.bill_guardian && `(parent / guardian: ${inv.bill_guardian})`].filter(Boolean).join(' ')],
+    ['Amount in words', amountInWords(r.amount)],
+    ['Given by', [r.mode, r.reference].filter(Boolean).join(' · ')],
+    ...(r.reason ? [['Reason', r.reason] as [string, string]] : []),
+    ['Against invoice', `${inv.number} dated ${fmtDate(inv.date)}`],
+  ];
+  return (
+    <Sheet s={s} title="Refund Voucher" meta={[['Voucher no.', r.voucher], ['Date', fmtDate(r.date)]]} footer="This is a computer-generated refund voucher.">
+      <div className="mt-6 flex items-center justify-between rounded px-5 py-4 text-white" style={{ background: BLUE }}><span className="font-semibold">Amount refunded</span><span className="text-[24px] font-bold">{money(r.amount)}</span></div>
+      <table className="mt-5 w-full"><tbody>{lines.map(([k, v]) => <tr key={k} className="border-b border-gray-200 align-top"><td className="w-40 py-2.5 pr-4 text-[#5B6785]">{k}</td><td className="py-2.5 font-semibold" style={{ color: INK }}>{v}</td></tr>)}</tbody></table>
+      <div className="mt-5 flex justify-between items-end gap-8">
+        <dl className="w-[260px] space-y-1"><Row k="Fee received" v={money(received)} /><Row k="Refunded so far" v={money(upTo)} color="#B42318" /><Row k="Kept" v={money(Math.max(received - upTo, 0))} strong /></dl>
+        <Signature s={s} />
+      </div>
+      <p className="mt-10 text-right text-[#5B6785]">Received by: ______________________</p>
     </Sheet>
   );
 }

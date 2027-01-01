@@ -1,9 +1,11 @@
+import { teacherMembers } from './facultyTeam';
+import { teacherClasses } from './lmsStudents';
 import { isOption } from './listStore';
 import { byName } from './actor';
 import { inr, PAYMENT_MODES, todayISO } from './crm';
 import { deleteRow, deleteRows, getRow, insertRow, insertRows, listInvoices, listRows, readContent, StoreError, updateRow, writeContent } from './crmStore';
 import { ACCOUNT_KINDS, ENTRY_KINDS, isDate, isMonth, monthLabel, slipOf, type Attendance, type AttendanceStatus, type Entry, type MemberRow, type MoneyAccount, ATTENDANCE, type Slip } from './office';
-import { toMember } from './team';
+import { listMembers, toMember } from './team';
 import { isSupabaseConfigured } from './supabase';
 
 const text = (v: unknown, max = 200) => String(v ?? '').trim().slice(0, max);
@@ -26,6 +28,21 @@ export async function listAccounts(): Promise<MoneyAccount[]> {
   return rows.map(toAccount).sort((a, b) => a.id - b.id);
 }
 
+/** The account that money of this mode goes into now. Kept with the payment, so the books do not change when modes are moved later. */
+export async function accountFor(mode: string): Promise<{ account_id?: number }> {
+  const a = (await listAccounts().catch(() => [])).find((x) => x.modes.includes(mode));
+  return a ? { account_id: a.id } : {};
+}
+
+/** Fixes the account of payments and refunds already made: `to` gives the new account of one, or undefined to leave it. */
+async function pinMoney(to: (p: { mode: string; account_id?: number }) => number | undefined) {
+  for (const i of await listRows<{ id: number; payments: { mode: string; account_id?: number }[] }>('invoices')) {
+    let changed = false;
+    const payments = (Array.isArray(i.payments) ? i.payments : []).map((p) => { const id = to(p); if (!id || id === p.account_id) return p; changed = true; return { ...p, account_id: id }; });
+    if (changed) await updateRow('invoices', i.id, { payments });
+  }
+}
+
 export async function saveAccount(id: number | null, b: Record<string, unknown>): Promise<MoneyAccount> {
   const all = await listAccounts();
   if (id !== null && !all.some((a) => a.id === id)) throw new StoreError('Account not found', 404);
@@ -39,12 +56,18 @@ export async function saveAccount(id: number | null, b: Record<string, unknown>)
   if (!row.name) throw new StoreError('Account name is required', 400);
   if (others.some((a) => a.name.toLowerCase() === row.name.toLowerCase())) throw new StoreError('An account with this name already exists', 409);
   if (!row.active && row.modes.length) throw new StoreError('Fees still come into this account. Move those payment modes to another account first.', 400);
+  // Fees already received stay in the account they came into, unless the office asks to move them too.
+  const mine = all.find((a) => a.id === id), owner = (mode: string) => all.find((a) => a.modes.includes(mode))?.id;
+  const taken = row.modes.filter((m) => owner(m) && owner(m) !== id), left = (mine?.modes ?? []).filter((m) => !row.modes.includes(m));
+  if (taken.length || left.length) await pinMoney((p) => (p.account_id || !(taken.includes(p.mode) || left.includes(p.mode)) ? undefined : owner(p.mode)));
   // Each payment mode belongs to one account, so ticking it here takes it from the other.
   for (const a of others) {
     const keep = a.modes.filter((m) => !row.modes.includes(m));
     if (keep.length !== a.modes.length) await updateRow('money_accounts', a.id, { modes: keep });
   }
-  return toAccount(id === null ? await insertRow<MoneyAccount>('money_accounts', row) : await updateRow<MoneyAccount>('money_accounts', id, row));
+  const saved = toAccount(id === null ? await insertRow<MoneyAccount>('money_accounts', row) : await updateRow<MoneyAccount>('money_accounts', id, row));
+  if (b.move_old === true && taken.length) await pinMoney((p) => (taken.includes(p.mode) && p.account_id === owner(p.mode) ? saved.id : undefined));
+  return saved;
 }
 
 export async function deleteAccount(id: number): Promise<void> {
@@ -52,6 +75,7 @@ export async function deleteAccount(id: number): Promise<void> {
   if (!account) throw new StoreError('Account not found', 404);
   if (account.modes.length) throw new StoreError('Fees come into this account. Move its payment modes to another account first.', 409);
   if ((await listEntries()).some((e) => e.account_id === id || e.to_account_id === id)) throw new StoreError('This account has entries. Mark it closed instead.', 409);
+  if ((await listInvoices()).some((i) => [...i.payments, ...(i.refunds ?? [])].some((p) => p.account_id === id))) throw new StoreError('Fees were received in this account. Mark it closed instead.', 409);
   await deleteRow('money_accounts', id);
 }
 
@@ -142,10 +166,24 @@ export async function salarySlip(entryId: number): Promise<{ entry: Entry; slip:
 
 /* ── Staff attendance ────────────────────────────────────────────────────── */
 
+/**
+ * Everyone's marks. A teacher who took a live class counts as present that day
+ * without being marked; whatever is marked by hand always comes first.
+ */
 export async function listAttendance(from: string, to: string): Promise<Attendance[]> {
-  return (await listRows<Attendance>('staff_attendance', { column: 'date', from, to })).map((a) => ({
-    member_id: Number(a.member_id), date: a.date, status: a.status, in_time: a.in_time ?? '', out_time: a.out_time ?? '', note: a.note ?? '',
-  }));
+  const [saved, classes, members] = await Promise.all([listRows<Attendance>('staff_attendance', { column: 'date', from, to }), teacherClasses(from, to), listMembers()]);
+  const rows: Attendance[] = saved.map((a) => ({ member_id: Number(a.member_id), date: a.date, status: a.status, in_time: a.in_time ?? '', out_time: a.out_time ?? '', note: a.note ?? '' }));
+  const taken = classes?.filter((c) => c.status === 'Taken') ?? [];
+  if (!taken.length) return rows;
+  const memberOf = await teacherMembers(members), marked = new Set(rows.map((r) => `${r.member_id} ${r.date}`)), days = new Map<string, Attendance>();
+  // Newest first, so the last one seen is the day's first class.
+  for (const c of taken) {
+    const id = memberOf(c.slug, c.teacher), key = `${id} ${c.date}`, day = days.get(key);
+    if (id === null || marked.has(key)) continue;
+    if (day) Object.assign(day, { in_time: c.started || day.in_time, note: `${parseInt(day.note) + 1} live classes` });
+    else days.set(key, { member_id: id, date: c.date, status: 'present', in_time: c.started, out_time: c.ended, note: '1 live class' });
+  }
+  return [...rows, ...days.values()];
 }
 
 /** Saves one day. People sent with an empty status go back to "not marked". */

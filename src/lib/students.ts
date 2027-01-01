@@ -6,6 +6,9 @@ export const STUDENT_STATUSES = [
   { value: 'completed', label: 'Completed', color: '#0056D2', bg: '#E7EEFF' },
   { value: 'left',      label: 'Left',      color: '#6B7280', bg: '#F3F4F6' },
 ] as const;
+export const DELETE_NOTE = 'They leave the student list and their batch closes in the app. Invoices, payments, attendance and marks stay on record. You can bring them back from Students → Deleted.';
+/** Taken out of every list, but kept with their invoices, attendance and marks. Can be brought back. */
+export const DELETED = { value: 'deleted', label: 'Deleted', color: '#B42318', bg: '#FEE4E2' } as const;
 export const STUDENT_ATTENDANCE = [
   { value: 'present', short: 'P',  label: 'Present', color: '#0F7A4E', bg: '#CAF4DE' },
   { value: 'late',    short: 'LT', label: 'Late',    color: '#A1450F', bg: '#FDF0DC' },

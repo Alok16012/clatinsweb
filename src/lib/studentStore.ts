@@ -1,10 +1,10 @@
 import { byName } from './actor';
 import { todayISO, type Invoice } from './crm';
-import { deleteRow, deleteRows, getRow, insertRow, insertRows, leadPaid, listInvoices, listRows, logActivity, normalizeLead, StoreError, updateRow } from './crmStore';
+import { deleteRow, deleteRows, getRow, insertRow, insertRows, leadPaid, listInvoices, listRows, logActivity, normalizeLead, StoreError, updateRow, updateRows } from './crmStore';
 import { batchChoices, sameText } from './lists';
 import { websitePrograms } from './listStore';
 import { isDate } from './office';
-import { STUDENT_ATTENDANCE, STUDENT_STATUSES, type Batch, type OfflineTest, type Student, type StudentMark, type StudentName, type TestMark } from './students';
+import { DELETED, STUDENT_ATTENDANCE, STUDENT_STATUSES, type Batch, type OfflineTest, type Student, type StudentMark, type StudentName, type TestMark } from './students';
 
 /** Storage and checks for offline students, batches, attendance and tests. */
 
@@ -51,7 +51,7 @@ async function batchIdFor(input: unknown): Promise<number | null> {
 
 export async function deleteBatch(id: number): Promise<void> {
   if (!(await getRow('student_batches', id))) throw new StoreError('Batch not found', 404);
-  const [students, marks, tests] = await Promise.all([listStudents(), listRows<StudentMark>('student_attendance'), listTests()]);
+  const [students, marks, tests] = await Promise.all([allStudents(), listRows<StudentMark>('student_attendance'), listTests()]);
   if (students.some((s) => s.batch_id === id) || marks.some((m) => Number(m.batch_id) === id) || tests.some((t) => t.batch_id === id)) {
     throw new StoreError('This batch has students or records. Untick “Running” instead.', 409);
   }
@@ -65,7 +65,9 @@ const toStudent = (s: Student): Student => ({
   guardian_phone: s.guardian_phone ?? '', address: s.address ?? '', school: s.school ?? '', target: s.target ?? '', batch_id: s.batch_id ? Number(s.batch_id) : null,
   joined: s.joined ?? '', status: s.status || 'active', left_on: s.left_on ?? '', documents: list(s.documents), kit: list(s.kit), notes: s.notes ?? '', lead_id: s.lead_id ? Number(s.lead_id) : null,
 });
-export const listStudents = async () => (await listRows<Student>('offline_students')).map(toStudent).sort((a, b) => a.name.localeCompare(b.name));
+/** Deleted students too: for old records, free roll numbers and the Deleted list. */
+export const allStudents = async () => (await listRows<Student>('offline_students')).map(toStudent).sort((a, b) => a.name.localeCompare(b.name));
+export const listStudents = async () => (await allStudents()).filter((s) => s.status !== DELETED.value);
 export const getStudent = async (id: number) => { const s = Number.isInteger(id) ? await getRow<Student>('offline_students', id) : null; return s ? toStudent(s) : null; };
 /** For teachers: no phone numbers, addresses or notes. */
 export const listStudentNames = async (): Promise<StudentName[]> =>
@@ -93,7 +95,7 @@ const addWithRoll = (rows: Record<string, unknown>[]) => withRoll(rows, () => in
 async function withRoll<T>(rows: Record<string, unknown>[], save: () => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     const prefix = `S${todayISO().slice(2, 4)}-`;
-    const last = (await listStudents()).reduce((m, s) => (s.roll.startsWith(prefix) ? Math.max(m, Number(s.roll.slice(prefix.length)) || 0) : m), 0);
+    const last = (await allStudents()).reduce((m, s) => (s.roll.startsWith(prefix) ? Math.max(m, Number(s.roll.slice(prefix.length)) || 0) : m), 0);
     rows.forEach((r, i) => { r.roll = prefix + String(last + i + 1).padStart(3, '0'); });
     try { return await save(); } catch (e) {
       // Someone else took the number in the same moment: count again.
@@ -146,10 +148,10 @@ export async function studentFromLead(leadId: number): Promise<void> {
   } catch (e) { if (!(e instanceof StoreError && e.status === 409)) throw e; } // someone else just did
 }
 
-/** The lead is no longer won, so the unchecked student goes away too. */
-export async function dropPending(leadId: number): Promise<void> {
-  const s = (await listStudents()).find((x) => x.lead_id === leadId && x.status === 'pending');
-  if (s) await deleteRow('offline_students', s.id);
+/** These leads are no longer won, so their unchecked students go away too. */
+export async function dropPending(...leadIds: number[]): Promise<void> {
+  const ids = (await listStudents()).filter((x) => x.status === 'pending' && x.lead_id && leadIds.includes(x.lead_id)).map((s) => s.id);
+  await deleteRows('offline_students', {}, 'id', ids);
 }
 
 /** Office check: approve (gives the roll number) or send back to the telecaller. */
@@ -181,17 +183,41 @@ export async function editStudent(id: number, b: Record<string, unknown>): Promi
   const before = await getStudent(id);
   if (!before) throw new StoreError('Student not found', 404);
   const row: Record<string, unknown> & { batch_id: number | null } = studentRow({ ...before, ...b });
+  if (before.status === DELETED.value) throw new StoreError('This student is deleted. Restore them first.', 409);
   if (before.status === 'pending') Object.assign(row, { status: 'pending', left_on: '' });
   if ('batch_name' in b) row.batch_id = await batchIdFor(b.batch_name);
   else if (row.batch_id !== before.batch_id) await checkBatch(row.batch_id);
   return toStudent(await updateRow<Student>('offline_students', id, row));
 }
 
-export async function deleteStudent(id: number): Promise<void> {
-  if (!(await getStudent(id))) throw new StoreError('Student not found', 404);
-  const [bills, marks, tests] = await Promise.all([listInvoices(), listRows<StudentMark>('student_attendance'), listRows<TestMark>('test_marks')]);
-  if ([...bills, ...marks, ...tests].some((r) => Number(r.student_id) === id)) throw new StoreError('This student has fees, attendance or marks. Change the status to “Left” instead.', 409);
-  await deleteRow('offline_students', id);
+/**
+ * One change for many students. `delete` takes them out of every list and keeps their invoices, payments,
+ * attendance and marks; `restore` brings them back. Gives the students as they were and as they are now.
+ */
+export async function changeStudents(ids: unknown, b: Record<string, unknown>): Promise<{ before: Student[]; now: Student[] }> {
+  const wanted = new Set(list<unknown>(ids).map(Number).filter((n) => Number.isInteger(n) && n > 0));
+  if (!wanted.size || wanted.size > 1000) throw new StoreError('Choose between 1 and 1000 students', 400);
+  const found = (await allStudents()).filter((s) => wanted.has(s.id)), gone = (s: Student) => s.status === DELETED.value;
+  let before = found.filter((s) => !gone(s));
+  const set = (patch: Record<string, unknown>) => updateRows('offline_students', 'id', before.map((s) => s.id), patch);
+  if (b.action === 'delete') {
+    // An admission nobody has checked yet has no records, so it goes away completely.
+    const unchecked = before.filter((s) => s.status === 'pending').map((s) => s.id), rest = before.filter((s) => s.status !== 'pending').map((s) => s.id);
+    await deleteRows('offline_students', {}, 'id', unchecked);
+    // The lead is let go, so the same person can be admitted from it again.
+    await updateRows('offline_students', 'id', rest, { status: DELETED.value, left_on: todayISO(), lead_id: null });
+  } else if (b.action === 'restore') {
+    before = found.filter(gone);
+    await set({ status: 'active', left_on: '' });
+  } else {
+    before = before.filter((s) => s.status !== 'pending');
+    if (b.action === 'batch') await set({ batch_id: await batchIdFor(b.value) });
+    else if (b.action === 'status' && STUDENT_STATUSES.some((s) => s.value === b.value && s.value !== 'pending')) await set({ status: b.value, left_on: b.value === 'active' ? '' : todayISO() });
+    else throw new StoreError('Choose what to change', 400);
+  }
+  if (!before.length) throw new StoreError('Student not found', 404);
+  const ids2 = new Set(before.map((s) => s.id));
+  return { before, now: (await allStudents()).filter((s) => ids2.has(s.id)) };
 }
 
 /** Adds students copied from a sheet. Nothing is saved unless every row is right. */

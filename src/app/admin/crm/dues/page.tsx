@@ -3,8 +3,8 @@ import { requirePage } from '@/lib/auth';
 import { feeDues, overdueAmount, type Invoice } from '@/lib/crm';
 import { listInvoices, settingsOrDefault } from '@/lib/crmStore';
 import { docPath } from '@/lib/docLink';
-import { parentPhone } from '@/lib/students';
-import { listBatches, listStudents } from '@/lib/studentStore';
+import { DELETED, parentPhone } from '@/lib/students';
+import { allStudents, listBatches } from '@/lib/studentStore';
 import { heldPayments, syncAppFirst } from '@/lib/appSync';
 import DuesClient, { type DueRow } from './DuesClient';
 import HeldPayments from './HeldPayments';
@@ -16,12 +16,12 @@ export default async function DuesPage() {
   await syncAppFirst();
   let invoices: Invoice[] = [], warning: string | undefined;
   try { invoices = await listInvoices(); } catch (e) { warning = (e as Error).message; }
-  const [held, students, batches, inst] = await Promise.all([heldPayments(), listStudents().catch(() => []), listBatches().catch(() => []), settingsOrDefault()]);
+  const [held, students, batches, inst] = await Promise.all([heldPayments(), allStudents().catch(() => []), listBatches().catch(() => []), settingsOrDefault()]);
   const rows: DueRow[] = invoices.flatMap((i) => {
     const dues = feeDues(i);
     if (!dues.length) return [];
     const s = students.find((x) => x.id === i.student_id);
-    return [{ id: i.id, number: i.number, name: i.bill_name, phone: i.bill_phone || (s ? parentPhone(s) : ''), batch: batches.find((b) => b.id === s?.batch_id)?.name ?? '', dues, overdue: overdueAmount(i), path: docPath('i', i.id) }];
+    return [{ id: i.id, number: i.number, name: i.bill_name, phone: i.bill_phone || (s ? parentPhone(s) : ''), batch: batches.find((b) => b.id === s?.batch_id)?.name ?? '', dues, overdue: overdueAmount(i), path: docPath('i', i.id), deleted: s?.status === DELETED.value }];
   });
   return (
     <div className="max-w-7xl">

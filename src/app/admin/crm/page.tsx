@@ -10,7 +10,7 @@ import { syncApp } from '@/lib/appSync';
 import { canOpenLead } from '@/lib/leadStore';
 import { attendanceRate } from '@/lib/students';
 import { listStudentMarks, listStudentNames } from '@/lib/studentStore';
-import { fmtDate, inr, INVOICE_STATUSES, isOverdue, LEAD_SOURCES, LEAD_STATUSES, feeDues, followUpDue, overdueAmount, quoteStatus, statusMeta, todayISO } from '@/lib/crm';
+import { fmtDate, inr, INVOICE_STATUSES, isOverdue, LEAD_SOURCES, LEAD_STATUSES, feeDues, followUpDue, overdueAmount, refundedOf, quoteStatus, statusMeta, todayISO } from '@/lib/crm';
 import { Badge, btnPrimary, btnSecondary, DbNotice, HubLink, PageHeader, Panel, StatCard } from '@/components/admin/AdminUI';
 
 export default async function CrmHub() {
@@ -31,7 +31,8 @@ export default async function CrmHub() {
   const billed = live.reduce((s, i) => s + i.total, 0);
   const collected = live.reduce((s, i) => s + i.paid, 0);
   const monthStart = `${todayISO().slice(0, 7)}-01`;
-  const thisMonth = live.flatMap((i) => i.payments).filter((p) => p.date >= monthStart).reduce((s, p) => s + p.amount, 0);
+  const inMonth = (list: { date: string; amount: number }[]) => list.filter((p) => p.date >= monthStart).reduce((s, p) => s + p.amount, 0);
+  const thisMonth = inMonth(invoices.flatMap((i) => i.payments)) - inMonth(invoices.flatMap((i) => i.refunds ?? [])), refunded = invoices.reduce((s, i) => s + refundedOf(i), 0);
   const today = todayISO(), soon = todayISO(3);
   const todo = [
     ...leads.filter((l) => followUpDue(l, today)).map((l) => ({ key: `l${l.id}`, date: l.follow_up, href: `/admin/leads?lead=${l.id}`, what: 'Follow up', who: l.name, note: l.phone })),
@@ -81,7 +82,7 @@ export default async function CrmHub() {
 
       {can(who, 'rep_fees') && seesBills && <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard label="Total billed" value={inr(billed)} href="/admin/crm/invoices" />
-        <StatCard label="Collected" value={inr(collected)} tone="#0F7A4E" href="/admin/crm/invoices?status=paid" />
+        <StatCard label="Collected" value={inr(collected)} hint={refunded ? `${inr(refunded)} refunded in all` : undefined} tone="#0F7A4E" href="/admin/crm/invoices?status=paid" />
         <StatCard label="Outstanding" value={inr(billed - collected)} tone="#B42318" href="/admin/crm/invoices?status=due" />
         <StatCard label="Collected this month" value={inr(thisMonth)} hint={leads.length ? `Conversion: ${Math.round((converted / leads.length) * 100)}% of leads` : undefined} tone="#6D28D9" />
       </div>}

@@ -96,7 +96,9 @@ export const DISCOUNTS = ['Course discount', 'Scholarship', 'Additional discount
 /** `off` is kept on the first item only: how the bill's discount is made up. */
 export type InvoiceItem = { description: string; qty: number; rate: number; sac?: string; off?: Discount[] };
 /** `receipt` is given once by the server and never reused, so printed receipts stay valid. */
-export type InvoicePayment = { date: string; amount: number; mode: string; reference: string; receipt?: string; by?: string };
+export type InvoicePayment = { date: string; amount: number; mode: string; reference: string; receipt?: string; by?: string; account_id?: number };
+/** Money given back on an invoice. Stored in the same column as the payments, marked `refund`, and split off by normalizeInvoice. */
+export type Refund = { date: string; amount: number; mode: string; reference: string; reason: string; voucher: string; by?: string; account_id?: number };
 
 /** One part of the fee and the day it is due. */
 export type Installment = { date: string; amount: number };
@@ -130,6 +132,7 @@ export type Invoice = BillDoc & {
   quotation_id: number | null;
   paid: number;
   payments: InvoicePayment[];
+  refunds?: Refund[];
   /** Not there on databases older than create_offline_students.sql. */
   installments?: Installment[];
 };
@@ -211,6 +214,11 @@ export function invoiceTotals(inv: Pick<Invoice, 'items' | 'discount' | 'tax_per
   const status = inv.status === 'cancelled' ? 'cancelled' : balance <= 0 && t.total > 0 ? 'paid' : paid > 0 ? 'partial' : 'unpaid';
   return { ...t, paid, balance, status };
 }
+
+/** Refunds do not change what was paid or what is still due; they are counted on their own. */
+export const refundedOf = (inv: Pick<Invoice, 'refunds'>) => r2((inv.refunds ?? []).reduce((s, x) => s + x.amount, 0));
+/** What is left of the money received: the most that can still be given back. */
+export const keptOf = (inv: Pick<Invoice, 'payments' | 'refunds'>) => r2(inv.payments.reduce((s, p) => s + (Number(p.amount) || 0), 0) - refundedOf(inv));
 
 /** A sent quotation past its date shows as expired without anyone editing it. */
 export const quoteStatus = (q: Pick<Quotation, 'status' | 'valid_until'>) =>

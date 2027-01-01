@@ -5,7 +5,7 @@ import { getSession, requirePage } from '@/lib/auth';
 import { can } from '@/lib/access';
 import { getRow, normalizeInvoice, settingsOrDefault } from '@/lib/crmStore';
 import type { Invoice } from '@/lib/crm';
-import { InvoiceDocument, ReceiptDocument } from '@/components/crm/BillDocument';
+import { InvoiceDocument, ReceiptDocument, RefundDocument } from '@/components/crm/BillDocument';
 import PrintButton from '@/components/crm/PrintButton';
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ receipt?: string }> };
@@ -25,7 +25,8 @@ export default async function PrintInvoice({ params, searchParams }: Props) {
   const [inv, s] = await Promise.all([load(id), settingsOrDefault()]);
   if (!inv) notFound();
   const payment = receipt ? inv.payments.find((p) => p.receipt === receipt) : undefined;
-  if (receipt && !payment) notFound();
+  const refund = receipt ? inv.refunds?.find((r) => r.voucher === receipt) : undefined;
+  if (receipt && !payment && !refund) notFound();
 
   return (
     <div className="mx-auto max-w-[210mm]">
@@ -33,7 +34,7 @@ export default async function PrintInvoice({ params, searchParams }: Props) {
         <Link href={`/admin/crm/invoices/${inv.id}`} className="text-sm font-semibold text-gray-500 hover:text-[#0056D2]">← Back to invoice</Link>
         <PrintButton />
       </div>
-      {payment ? <ReceiptDocument inv={inv} p={payment} s={s} /> : <InvoiceDocument inv={inv} s={s} />}
+      {refund ? <RefundDocument inv={inv} r={refund} s={s} /> : payment ? <ReceiptDocument inv={inv} p={payment} s={s} /> : <InvoiceDocument inv={inv} s={s} />}
     </div>
   );
 }
