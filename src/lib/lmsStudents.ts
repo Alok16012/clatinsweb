@@ -7,7 +7,7 @@ import { utc } from './lmsLeads';
  * LMS is not connected or cannot be reached, so the CRM keeps working without it.
  */
 export type AppStudent = { id: string; name: string; email: string; phone: string; active: boolean; courses: string[]; batches: string[]; online: boolean; offline: boolean; joined: string };
-export type AppClass = { id: string; date: string; time: string; title: string; subject: string; batch: string; teacher: string; people: { id: string; name: string; present: boolean }[] };
+export type AppClass = { id: string; date: string; time: string; title: string; subject: string; course: string; batch: string; teacher: string; people: { id: string; name: string; present: boolean }[] };
 export type AppTest = { id: string; name: string; type: string; course: string; date: string; max: number; taken: number; best: number | null; average: number | null };
 export type AppResult = { id: string; name: string; total: number; max: number; correct: number; wrong: number; skipped: number; tries: number; date: string };
 
@@ -50,13 +50,13 @@ const clock = (v: string, locale = 'en-IN') => utc(v).toLocaleTimeString(locale,
 
 /** Live classes held between two dates, with everyone they were for marked present or absent. */
 export async function appClasses(from: string, to: string): Promise<AppClass[] | null> {
-  type Row = { id: string; title: string; subject: string | null; start_at: string; batch: string; teacher: string | null; people: AppClass['people'] };
-  const rows = await ask<Row>(`SELECT lc.id, lc.title, lc.subject, lc.start_at, ${BATCH} AS batch, t.name AS teacher,
+  type Row = { id: string; title: string; subject: string | null; start_at: string; course: string | null; batch: string; teacher: string | null; people: AppClass['people'] };
+  const rows = await ask<Row>(`SELECT lc.id, lc.title, lc.subject, lc.start_at, COALESCE(c.name, (SELECT x.name FROM courses x WHERE x.id = b.course_id)) AS course, ${BATCH} AS batch, t.name AS teacher,
       COALESCE((SELECT json_agg(json_build_object('id', p.id, 'name', p.name, 'present', p.present) ORDER BY p.name) FROM (
         SELECT u.id, u.name, bool_or(x.present) AS present FROM (SELECT user_id, FALSE AS present FROM class_students s WHERE s.class_id = lc.id UNION ALL SELECT user_id, TRUE FROM class_attendance a WHERE a.class_id = lc.id) x
         JOIN users u ON u.id = x.user_id AND u.role IN ('student', 'deleted') GROUP BY u.id) p), '[]') AS people
     FROM live_classes lc ${JOINS} WHERE lc.status IN ('live', 'ended') AND lc.start_at >= $1 AND lc.start_at < $2 ORDER BY lc.start_at DESC`, [wide(from, -1), wide(to, 2)]);
-  return rows && rows.map((c) => ({ id: c.id, date: istDay(c.start_at), time: clock(c.start_at), title: c.title, subject: c.subject ?? '', batch: c.batch, teacher: c.teacher ?? '', people: c.people })).filter((c) => c.date >= from && c.date <= to);
+  return rows && rows.map((c) => ({ id: c.id, date: istDay(c.start_at), time: clock(c.start_at), title: c.title, subject: c.subject ?? '', course: c.course ?? '', batch: c.batch, teacher: c.teacher ?? '', people: c.people })).filter((c) => c.date >= from && c.date <= to);
 }
 
 export type TeacherClass = { id: string; date: string; time: string; title: string; subject: string; batch: string; teacher: string; slug: string; status: 'Taken' | 'Not taken' | 'Cancelled'; started: string; ended: string; late: number; students: number };

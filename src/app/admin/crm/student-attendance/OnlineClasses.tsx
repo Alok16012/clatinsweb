@@ -8,9 +8,10 @@ import type { AppClass } from '@/lib/lmsStudents';
 
 /** Students in the app's live classes. The app marks a student present when they join the class. */
 export default function OnlineClasses({ classes, from, to }: { classes: AppClass[]; from: string; to: string }) {
-  const [f, setF] = useState({ batch: '', subject: '', teacher: '', show: '', name: '' });
+  const [f, setF] = useState({ course: '', batch: '', subject: '', teacher: '', show: '', name: '' });
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
-  const held = classes.filter((c) => same(c.batch, f.batch) && same(c.subject, f.subject) && same(c.teacher, f.teacher));
+  const inCourse = classes.filter((c) => same(c.course, f.course));
+  const held = inCourse.filter((c) => same(c.batch, f.batch) && same(c.subject, f.subject) && same(c.teacher, f.teacher));
   const marks = held.flatMap((c) => c.people.filter((p) => p.name.toLowerCase().includes(f.name.trim().toLowerCase())).map((p) => ({ ...p, c })));
   const totals = new Map<string, { name: string; held: number; attended: number }>();
   for (const p of marks) { const t = totals.get(p.id) ?? { name: p.name, held: 0, attended: 0 }; t.held++; if (p.present) t.attended++; totals.set(p.id, t); }
@@ -24,7 +25,8 @@ export default function OnlineClasses({ classes, from, to }: { classes: AppClass
     <div>
       <div className="flex flex-wrap items-end gap-2 mb-4">
         <DateRange base="/admin/crm/student-attendance?show=online" from={from} to={to} />
-        <Pick label="Batch" value={f.batch} onChange={set('batch')} all="All batches" values={classes.map((c) => c.batch)} />
+        <Pick label="Course" value={f.course} onChange={(course) => setF({ ...f, course, batch: '' })} all="All courses" values={classes.map((c) => c.course)} />
+        <Pick label="Batch" value={f.batch} onChange={set('batch')} all="All batches" values={inCourse.map((c) => c.batch)} />
         <Pick label="Subject" value={f.subject} onChange={set('subject')} all="All subjects" values={classes.map((c) => c.subject)} />
         <Pick label="Teacher" value={f.teacher} onChange={set('teacher')} all="All teachers" values={classes.map((c) => c.teacher)} />
         <Pick label="Show" value={f.show} onChange={set('show')} all="Every student" values={[['present', 'Present only'], ['absent', 'Absent only'], ['low', 'Below 60%']]} />

@@ -23,7 +23,7 @@ export class StoreError extends Error {
 }
 
 const missingHint = (table: Table | 'crm_settings', detail = '') =>
-  `Database table/column missing — run supabase/migrations/${table === 'crm_roles' || table === 'lms_leads' || detail.includes('role_id') ? 'create_roles_app_leads.sql' : table === 'lead_forms' || /takes_leads|\bdetails\b/.test(detail) ? 'create_lead_forms.sql' : STUDENT_TABLES.includes(table) || detail.includes('installments') ? 'create_offline_students.sql' : OFFICE_TABLES.includes(table) ? 'create_team_accounts.sql' : 'create_crm_lms.sql'} in the Supabase SQL editor (Admin → Setup shows it).`;
+  `Database table/column missing — run supabase/migrations/${/\b(shifts?|pay_mode|day_rate|rate_online|rate_offline|classes|advance_cut)\b/.test(detail) || (table === 'offline_tests' && /\b(course|subject|start_time|end_time)\b/.test(detail)) ? 'create_shifts_tests_salary.sql' : table === 'crm_roles' || table === 'lms_leads' || detail.includes('role_id') ? 'create_roles_app_leads.sql' : table === 'lead_forms' || /takes_leads|\bdetails\b/.test(detail) ? 'create_lead_forms.sql' : STUDENT_TABLES.includes(table) || detail.includes('installments') ? 'create_offline_students.sql' : OFFICE_TABLES.includes(table) ? 'create_team_accounts.sql' : 'create_crm_lms.sql'} in the Supabase SQL editor (Admin → Setup shows it).`;
 
 function wrap(error: { code?: string; message?: string } | null, table: Table | 'crm_settings') {
   if (!error) return;
@@ -205,6 +205,8 @@ export const normalizeInvoice = (i: Invoice): Invoice => {
     payments: money.filter((p) => !p.refund),
     refunds: i.refunds ?? money.filter((p) => p.refund).map((p) => ({ date: p.date, amount: num(p.amount), mode: p.mode, reference: p.reference ?? '', reason: p.reason ?? '', voucher: p.voucher ?? '', by: p.by, account_id: p.account_id })),
     paid: num(i.paid),
+    // Invoices for ₹0 were saved as unpaid before.
+    status: i.status === 'unpaid' && num(i.total) === 0 ? 'paid' : i.status,
   };
 };
 
@@ -268,7 +270,7 @@ export function invoiceRow(body: Partial<Invoice> & { receipt_seq?: number }, nu
   const refunds = (body.refunds ?? []).map((r) => ({ ...r, refund: true, voucher: r.voucher || `${number}-RF${++next}` }));
   const back = refundedOf({ refunds });
   if (back > t.paid) throw new StoreError(`${inr(back)} of this invoice was refunded, so at least that much must stay recorded as received`, 400);
-  const plan = installmentPlan(body.installments, t.total);
+  const plan = t.total > 0 ? installmentPlan(body.installments, t.total) : []; // nothing to pay, so no plan
   return {
     ...bill, payments: [...payments, ...refunds], due_date: plan.at(-1)?.date ?? text(body.due_date), receipt_seq: next,
     // Left out when there is nothing to store, so databases without the column keep working.

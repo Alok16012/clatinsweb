@@ -115,8 +115,9 @@ export default async function CrmHub() {
         {can(who, 'students') && <HubLink href="/admin/crm/students" icon="🧑‍🎓" title="Students" desc="Online and offline admissions, details, papers, books, ID cards" />}
         {can(who, 'students') && <HubLink href="/admin/crm/batches" icon="🏫" title="Batches & timetable" desc="Seats, rooms, teachers and weekly classes" />}
         {seesClasses && <HubLink href="/admin/crm/student-attendance" icon="✅" title="Student attendance" desc={can(who, 'students') ? 'Mark a batch, tell parents of absent students' : 'Mark a batch and see the whole month'} />}
-        {seesClasses && <HubLink href="/admin/crm/tests" icon="📝" title="Tests & results" desc={can(who, 'students') ? 'Enter marks, ranks, send results to parents' : 'Enter marks and see ranks'} />}
-        {can(who, 'students') && <HubLink href="/admin/crm/messages" icon="💬" title="Message parents" desc="Holidays, meetings and other news on WhatsApp" />}
+        {seesClasses && <HubLink href="/admin/crm/tests" icon="📝" title="Tests" desc="Make a test, see what is ongoing and upcoming" />}
+        {seesClasses && <HubLink href="/admin/crm/results" icon="🏆" title="Results" desc={can(who, 'students') ? 'Enter marks, ranks, send results to parents' : 'Enter marks and see ranks'} />}
+        {can(who, 'students') && <HubLink href="/admin/crm/messages" icon="🔔" title="Notifications" desc="Tell students, parents or both, in the app and on WhatsApp" />}
         {seesBills && <HubLink href="/admin/crm/dues" icon="⏰" title="Fee dues" desc="Overdue and coming instalments, with reminders" />}
         {seesBills && <HubLink href="/admin/crm/invoices" icon="🧾" title="Invoices & Payments" desc="Create invoices, record cash/UPI/cheque payments, print" count={invoices.length} />}
         {seesBills && <HubLink href="/admin/crm/quotations" icon="📄" title="Quotations" desc="Fee proposals you can send and convert to invoices" count={quotations.length} />}

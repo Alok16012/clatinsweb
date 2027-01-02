@@ -2,7 +2,7 @@ import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { AREAS, readyRoles, roleOf, type Area, type CustomRole, type Session } from './access';
 import { deleteRow, getRow, insertRow, listRows, readContent, StoreError, updateRow, updateRows, writeContent } from './crmStore';
-import { isDate, type Attendance, type Entry, type Member, type MemberRow, type StaffName } from './office';
+import { isDate, PAY_MODES, type Attendance, type Entry, type Member, type MemberRow, type StaffName } from './office';
 
 /** Team members: staff records, with an optional login of their own. */
 
@@ -24,13 +24,14 @@ export async function passwordMatches(password: string, stored: string): Promise
 export const toMember = (r: MemberRow): Member => ({
   id: r.id, name: r.name, phone: r.phone ?? '', designation: r.designation ?? '', joined: r.joined ?? '', salary: Number(r.salary) || 0, active: !!r.active,
   can_login: !!r.can_login, username: r.username ?? '', is_admin: !!r.is_admin, areas: Array.isArray(r.areas) ? r.areas : [], last_login: r.last_login ?? '', takes_leads: !!r.takes_leads, role_id: r.role_id ? Number(r.role_id) : null,
+  pay_mode: PAY_MODES.find((m) => m.value === r.pay_mode)?.value ?? 'monthly', day_rate: Number(r.day_rate) || 0, rate_online: Number(r.rate_online) || 0, rate_offline: Number(r.rate_offline) || 0,
 });
 const byNameOrder = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 
 export const listMembers = async (): Promise<Member[]> => (await listRows<MemberRow>('team_members')).map(toMember).sort(byNameOrder);
 /** Names only, for screens used by people who must not see phones, salaries or logins. */
 export const listStaffNames = async (): Promise<StaffName[]> =>
-  (await listMembers()).map(({ id, name, designation, joined, active }) => ({ id, name, designation, joined, active }));
+  (await listMembers()).map(({ id, name, designation, joined, active, pay_mode }) => ({ id, name, designation, joined, active, per_class: pay_mode === 'class' }));
 
 /* ── Login ───────────────────────────────────────────────────────────────── */
 
@@ -125,6 +126,18 @@ export async function deleteRole(id: number): Promise<void> {
   await deleteRow('crm_roles', id);
 }
 
+/** The salary part of a person's row. The newer columns are only written when used, so databases without them keep working. */
+export function payRow(b: Record<string, unknown>, before?: Partial<MemberRow> | null): Record<string, number | string> {
+  const value = (k: 'salary' | 'day_rate' | 'rate_online' | 'rate_offline') => {
+    const n = Number(b[k] ?? before?.[k] ?? 0);
+    if (!(n >= 0) || n > 1e8) throw new StoreError('Write the salary as a plain amount', 400);
+    return n;
+  };
+  const more = { pay_mode: PAY_MODES.find((m) => m.value === (b.pay_mode ?? before?.pay_mode))?.value ?? 'monthly', day_rate: value('day_rate'), rate_online: value('rate_online'), rate_offline: value('rate_offline') };
+  const used = more.pay_mode !== 'monthly' || more.day_rate || more.rate_online || more.rate_offline || (before?.pay_mode && before.pay_mode !== 'monthly') || before?.day_rate || before?.rate_online || before?.rate_offline;
+  return { salary: value('salary'), ...(used ? more : {}) };
+}
+
 /** Leads, forms and notes carry people's names, so a new name goes there too. */
 export async function renameInCrm(from: string, to: string): Promise<void> {
   await updateRows('leads', 'assigned_to', [from], { assigned_to: to });
@@ -137,12 +150,11 @@ export async function saveMember(who: Session, id: number | null, b: Record<stri
   const current = id === null ? null : all.find((m) => m.id === id);
   if (current === undefined) throw new StoreError('Team member not found', 404);
 
-  const salary = Number(b.salary) || 0;
   const role = b.role_id && b.is_admin !== true ? (await listRoles()).find((r) => r.id === Number(b.role_id)) : null;
   if (role === undefined) throw new StoreError('This role was deleted. Choose another one.', 400);
   const areas = role?.areas ?? cleanAreas(b.areas);
   const row: Record<string, unknown> = {
-    name: text(b.name), phone: text(b.phone, 20), designation: text(b.designation), joined: text(b.joined, 10), salary, active: b.active !== false,
+    name: text(b.name), phone: text(b.phone, 20), designation: text(b.designation), joined: text(b.joined, 10), ...payRow(b, current), active: b.active !== false,
     can_login: b.can_login === true, username: text(b.username, 60).toLowerCase(), is_admin: b.is_admin === true, areas,
   };
   if (!row.name) throw new StoreError('Name is required', 400);
@@ -150,7 +162,6 @@ export async function saveMember(who: Session, id: number | null, b: Record<stri
   const renamed = !current || current.name.trim().toLowerCase() !== String(row.name).toLowerCase();
   if (renamed && all.some((m) => m.id !== id && m.name.trim().toLowerCase() === String(row.name).toLowerCase())) throw new StoreError('Someone in the team already has this name. Add a surname or initial.', 409);
   if (row.joined && !isDate(row.joined)) throw new StoreError('Joining date is not valid', 400);
-  if (salary < 0) throw new StoreError('Salary cannot be negative', 400);
   if (row.can_login) {
     if (!/^[a-z0-9][a-z0-9._@+-]{2,59}$/.test(String(row.username))) throw new StoreError('Enter the email this person will log in with', 400);
     if (String(row.username).includes('@') && !/^[^@]+@[^@]+\.[a-z]{2,}$/.test(String(row.username))) throw new StoreError('This email is not valid', 400);

@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { FacultyMember } from '@/data/faculty';
+import PayFields from '@/components/crm/PayFields';
 import type { FacultyStaff } from '@/lib/facultyTeam';
 import { adminFetch } from '@/lib/adminFetch';
 import { DELETE_NOTE } from './FacultyListActions';
@@ -175,7 +176,7 @@ export default function FacultyForm({ member, isNew, staff }: { member: FacultyM
             <div className="grid md:grid-cols-3 gap-4">
               <FieldGroup label="Mobile"><TextInput value={pay.phone} onChange={(v) => setPay({ ...pay, phone: v })} placeholder="98765 43210" /></FieldGroup>
               <FieldGroup label="Joining date"><input type="date" aria-label="Joining date" value={pay.joined} onChange={(e) => setPay({ ...pay, joined: e.target.value })} className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm" /></FieldGroup>
-              <FieldGroup label="Monthly salary (₹)"><input type="number" min={0} aria-label="Monthly salary" value={pay.salary} onChange={(e) => setPay({ ...pay, salary: e.target.value })} placeholder="45000" className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm" /></FieldGroup>
+              <PayFields teacher value={pay} onChange={(p) => setPay({ ...pay, ...p } as FacultyStaff)} />
             </div>
           </SectionCard>
         )}

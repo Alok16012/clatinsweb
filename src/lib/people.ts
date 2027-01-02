@@ -15,7 +15,7 @@ export async function everyone(students: Student[], batches: Batch[], deleted: S
   });
   // Someone deleted here whose app login holds nothing any more is not shown again as an app student.
   for (const a of left) if (a.courses.length || a.batches.length || !deleted.some((s) => sameStudent(s, a, ten))) people.push({
-    id: 0, created_at: a.joined, roll: '', name: a.name, phone: a.phone, email: a.email, dob: '', guardian_name: '', guardian_phone: '', address: '', school: '', target: '', batch_id: null, joined: a.joined,
+    id: 0, created_at: a.joined, roll: '', name: a.name, phone: a.phone, email: a.email, dob: '', guardian_name: '', guardian_phone: '', address: '', school: '', target: '', batch_id: null, shift: '', joined: a.joined,
     status: a.active ? 'active' : 'left', left_on: '', documents: [], kit: [], notes: '', lead_id: null, app_id: a.id, online: a.online, offline: a.offline, batches: a.batches.length ? a.batches : a.courses,
   });
   return { people: people.sort((x, y) => x.name.localeCompare(y.name)), programs, app: !!app };

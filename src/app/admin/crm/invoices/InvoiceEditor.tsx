@@ -13,7 +13,7 @@ import BillFields, { NumInput, ShareButtons, Summary } from '@/components/crm/Bi
 export type InvoiceDraft = Omit<Invoice, 'id' | 'created_at' | 'number' | 'total' | 'paid'> & { id?: number; number?: string };
 const card = 'bg-white rounded-2xl border border-[#E5E9F2] p-5';
 
-export default function InvoiceEditor({ initial, homeState, instituteName, sharePath, admin }: { admin?: boolean; initial: InvoiceDraft; homeState: string; instituteName: string; sharePath?: string }) {
+export default function InvoiceEditor({ initial, homeState, instituteName, sharePath, admin, place }: { admin?: boolean; /** Course, batch and shift of the student. */ place?: string; initial: InvoiceDraft; homeState: string; instituteName: string; sharePath?: string }) {
   const router = useRouter();
   const [inv, setInv] = useState(initial);
   const [dirty, setDirty] = useState(false);
@@ -45,16 +45,17 @@ export default function InvoiceEditor({ initial, homeState, instituteName, share
     return `Payment recorded. Receipt ${receipt} is ready.`;
   });
   const removePayment = (receipt: string | undefined, index: number, amount: number) => {
-    if (!confirm(`Remove the payment of ${inr(amount)}? Do this only if it was entered by mistake.`)) return;
+    if (!confirm(`Delete the payment of ${inr(amount)} for good? It also leaves Accounts, and the amount becomes due again. This cannot be undone.`)) return;
     run(async () => {
       const { invoice } = await adminApi<{ invoice: Invoice }>(`${url}/payments?${receipt ? `receipt=${encodeURIComponent(receipt)}` : `index=${index}`}`, 'DELETE');
       setInv((p) => ({ ...p, payments: invoice.payments, status: invoice.status }));
-      return 'Payment removed';
+      return 'Payment deleted';
     });
   };
   const remove = () => {
-    if (!confirm(`Delete invoice ${inv.number}? This cannot be undone.`)) return;
-    run(async () => { await adminApi(url, 'DELETE'); router.push('/admin/crm/invoices'); });
+    const with_ = inv.payments.length ? ` and its ${inv.payments.length === 1 ? 'payment' : `${inv.payments.length} payments`} of ${inr(t.paid)}? The money also leaves Accounts, and the receipts stop working.` : '?';
+    if (!confirm(`Delete invoice ${inv.number}${with_} This cannot be undone.`)) return;
+    run(async () => { await adminApi(inv.payments.length ? `${url}?payments=delete` : url, 'DELETE'); router.push('/admin/crm/invoices'); });
   };
 
   return (
@@ -63,6 +64,7 @@ export default function InvoiceEditor({ initial, homeState, instituteName, share
         <div>
           <Link href="/admin/crm/invoices" className="text-xs font-semibold text-gray-500 hover:text-[#0056D2]">← Invoices</Link>
           <h1 style={{ color: '#1043E9' }} className="text-2xl font-bold mt-1 flex items-center gap-3">{inv.id ? inv.number : 'New invoice'}{inv.id && <Badge {...statusMeta(INVOICE_STATUSES, t.status)} />}</h1>
+          {place && <p className="text-sm text-gray-600 mt-1">{place}</p>}
           {inv.id && isOverdue(inv) && <p className="text-sm font-semibold text-[#B42318] mt-1">Overdue since {fmtDate(feeDues(inv)[0].date)}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -77,14 +79,14 @@ export default function InvoiceEditor({ initial, homeState, instituteName, share
           {inv.id && (
             <section className={card}>
               <h2 className="font-bold text-[#07133B] mb-3">Payments</h2>
-              {inv.payments.length === 0 && <p className="text-sm text-gray-500 mb-3">No payment yet.</p>}
+              {inv.payments.length === 0 && <p className="text-sm text-gray-500 mb-3">{t.total === 0 ? 'Nothing to pay: the fee is fully covered, so this invoice counts as paid.' : 'No payment yet.'}</p>}
               <ul className="divide-y divide-gray-100 mb-3">
                 {inv.payments.map((p, i) => (
                   <li key={p.receipt ?? i} className="py-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                     <b className="text-[#0F7A4E]">{inr(p.amount)}</b><span className="text-gray-600">{fmtDate(p.date)} · {[p.mode, p.reference, p.by && `by ${p.by}`].filter(Boolean).join(' · ')}</span>
                     <span className="ml-auto flex gap-1">
                       {p.receipt && <Link target="_blank" href={`/admin/crm/invoices/${inv.id}/print?receipt=${encodeURIComponent(p.receipt)}`} className={btnGhost}>Receipt {p.receipt.split('-').at(-1)}</Link>}
-                      {!cancelled && <button type="button" disabled={busy} onClick={() => removePayment(p.receipt, i, p.amount)} className={`${btnGhost} hover:!text-red-600`}>Remove</button>}
+                      {!cancelled && <button type="button" disabled={busy} onClick={() => removePayment(p.receipt, i, p.amount)} className={`${btnGhost} !text-red-600 hover:!bg-red-50`}>Delete</button>}
                     </span>
                   </li>
                 ))}
@@ -126,7 +128,7 @@ export default function InvoiceEditor({ initial, homeState, instituteName, share
               <h2 className="font-bold text-[#07133B] mb-2 text-sm">Send to customer</h2>
               {dirty ? <p className="text-sm text-[#A1450F]">Save your changes first.</p> : (
                 <ShareButtons path={sharePath} phone={inv.bill_phone} email={inv.bill_email} subject={`Invoice ${inv.number} from ${instituteName}`}
-                  message={`Dear ${inv.bill_name}, here is your invoice ${inv.number} from ${instituteName} for ${inr(t.total)}.${t.balance > 0 ? ` Balance due: ${inr(t.balance)}${inv.installments?.length ? `, next instalment ${inr(feeDues(inv)[0].amount)} on ${fmtDate(feeDues(inv)[0].date)}` : inv.due_date ? ` by ${fmtDate(inv.due_date)}` : ''}.` : ' It is fully paid. Thank you!'}`} />
+                  message={`Dear ${inv.bill_name}, here is your invoice ${inv.number} from ${instituteName} for ${inr(t.total)}.${t.total === 0 ? ` The full fee${t.discount > 0 ? ` of ${inr(t.subtotal)} is covered by your scholarship / discount` : ' is covered'}, so there is nothing to pay.` : t.balance > 0 ? ` Balance due: ${inr(t.balance)}${inv.installments?.length ? `, next instalment ${inr(feeDues(inv)[0].amount)} on ${fmtDate(feeDues(inv)[0].date)}` : inv.due_date ? ` by ${fmtDate(inv.due_date)}` : ''}.` : ' It is fully paid. Thank you!'}`} />
               )}
             </div>
           )}
@@ -136,7 +138,7 @@ export default function InvoiceEditor({ initial, homeState, instituteName, share
               {inv.lead_id && <Link className="block font-semibold text-[#0056D2]" href={`/admin/leads?lead=${inv.lead_id}`}>Open the lead →</Link>}
               {inv.quotation_id && <Link className="block font-semibold text-[#0056D2]" href={`/admin/crm/quotations/${inv.quotation_id}`}>Open the quotation →</Link>}
               <button onClick={() => (cancelled ? save({ status: '' }, 'Invoice restored') : confirm(`Cancel invoice ${inv.number}? It stays on record but is no longer due.`) && save({ status: 'cancelled' }, 'Invoice cancelled'))} disabled={busy} className={`${btnSecondary} w-full`}>{cancelled ? 'Restore invoice' : 'Cancel invoice'}</button>
-              {inv.payments.length === 0 && <button onClick={remove} disabled={busy} className="w-full font-semibold text-red-600 py-1 hover:underline">Delete invoice</button>}
+              {(inv.payments.length === 0 || admin) && <button onClick={remove} disabled={busy} className="w-full font-semibold text-red-600 py-1 hover:underline">{inv.payments.length ? 'Delete invoice and payments' : 'Delete invoice'}</button>}
             </div>
           )}
         </aside>

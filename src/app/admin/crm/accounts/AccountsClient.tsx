@@ -40,6 +40,7 @@ export default function AccountsClient({ accounts, ledger, canDelete, canOpenInv
   const [acc, setAcc] = useState<AccountDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [lineErr, setLineErr] = useState('');
   const open = accounts.filter((a) => a.active);
   const nameOf = (id: number | null) => accounts.find((a) => a.id === id)?.name ?? 'No account';
 
@@ -50,7 +51,7 @@ export default function AccountsClient({ accounts, ledger, canDelete, canOpenInv
   const book = useMemo(() => statement(ledger, accounts, account, range.from, range.to), [ledger, accounts, account, range]);
   const hidden = kind !== 'all' || !!q, keys = new Set(shown.map((r) => r.key)), lines = book.lines.filter((r) => keys.has(r.key));
   if (!oldest) lines.reverse();
-  const bulk = useBulk<BookLine>(lines.slice(0, limit), (r) => r.entry?.id ?? null, (r) => `${r.voucher} ${r.party || r.category}`);
+  const bulk = useBulk<BookLine>(lines.slice(0, limit), (r) => (canDelete || r.entry ? r.key : null), (r) => `${r.voucher} ${r.party || r.category}`);
   const { shown: inCats } = useList('income_categories'), { shown: outCats } = useList('expense_categories');
   const fees = inRange.reduce((s, r) => s + (r.category === FEES ? r.amount : 0), 0), net = netFees(inRange), other = inRange.filter((r) => NOT_PROFIT.includes(r.category)).reduce((s, r) => s + (r.kind === 'income' ? r.amount : -r.amount), 0);
   const income = sumOf(inRange, 'income'), expense = sumOf(inRange, 'expense');
@@ -73,6 +74,14 @@ export default function AccountsClient({ accounts, ledger, canDelete, canOpenInv
   }
   const E = '/api/admin/crm/accounts/entries', M = '/api/admin/crm/accounts/money';
   const saveEntry = () => entry && run(() => adminApi(entry.id ? `${E}/${entry.id}` : E, entry.id ? 'PUT' : 'POST', entry));
+  /** Fees and refunds live on their invoice, so they are deleted there and its balance changes with them. */
+  const deleteUrl = (r: LedgerRow) => (r.entry ? `${E}/${r.entry.id}` : `/api/admin/crm/invoices/${r.invoice_id}/${r.key.startsWith('r') ? `refunds?voucher=${encodeURIComponent(r.voucher)}` : `payments?${r.at === undefined ? `receipt=${encodeURIComponent(r.voucher)}` : `index=${r.at}`}`}`);
+  const warnFee = (rows: LedgerRow[]) => (rows.some((r) => !r.entry) ? ' The invoice changes too: a deleted fee becomes due again, and a deleted refund counts as not given.' : '');
+  async function deleteLine(r: LedgerRow) {
+    if (!confirm(`Delete ${r.voucher}, ${inr(r.amount)}${r.party ? ` (${r.party})` : ''}, for good?${warnFee([r])} This cannot be undone.`)) return;
+    setBusy(true); setLineErr('');
+    try { await adminApi(deleteUrl(r), 'DELETE'); router.refresh(); } catch (e) { setLineErr(`${r.voucher}: ${(e as Error).message}`); } finally { setBusy(false); }
+  }
   const deleteEntry = () => entry?.id && confirm(`Delete this ${entry.kind} of ${inr(Number(entry.amount))}? This cannot be undone.`) && run(() => adminApi(`${E}/${entry.id}`, 'DELETE'));
   const saveAcc = () => acc && run(() => adminApi(acc.id ? `${M}/${acc.id}` : M, acc.id ? 'PUT' : 'POST', acc));
   const deleteAcc = () => acc?.id && confirm(`Delete the account ${acc.name}? This cannot be undone.`) && run(() => adminApi(`${M}/${acc.id}`, 'DELETE'));
@@ -145,10 +154,10 @@ export default function AccountsClient({ accounts, ledger, canDelete, canOpenInv
           {([['Opening balance', book.opening], ['Money in', book.into], ['Money out', book.out], ['Closing balance', book.closing]] as const).map(([k, n]) => <div key={k} className="bg-white px-4 py-2.5"><dt className="text-xs text-gray-500">{k}</dt><dd className="font-bold tabular-nums" style={{ color: n < 0 ? '#B42318' : '#07133B' }}>{inr(n)}</dd></div>)}
         </dl>
         <div className="px-4">{bulk.bar(<>
-          {!both && <BulkPick label="Change category" options={cats} onPick={(category) => bulk.each(`changed to ${category}`, (r) => { if (r.kind === 'transfer' || r.entry?.salary_month) throw new Error('its category is fixed'); return adminApi(`${E}/${r.entry!.id}`, 'PUT', { category }); }, 1)} />}
+          {!both && <BulkPick label="Change category" options={cats} onPick={(category) => bulk.each(`changed to ${category}`, (r) => { if (!r.entry || r.kind === 'transfer' || r.entry.salary_month) throw new Error('its category is fixed'); return adminApi(`${E}/${r.entry.id}`, 'PUT', { category }); }, 1)} />}
           <BulkButton onClick={() => exportCsv(bulk.chosen)}>Export</BulkButton>
-          {canDelete && <BulkButton danger onClick={() => confirm(`Delete ${bulk.names()}? The balances change. This cannot be undone.`) && bulk.each('deleted', (r) => adminApi(`${E}/${r.entry!.id}`, 'DELETE'), 1)}>Delete</BulkButton>}
-        </>)}</div>
+          {canDelete && <BulkButton danger onClick={() => confirm(`Delete ${bulk.names()} for good? The balances change.${warnFee(bulk.chosen)} This cannot be undone.`) && bulk.each('deleted', (r) => { if (r.at !== undefined && bulk.chosen.length > 1) throw new Error('has no receipt number, so delete it on its own'); return adminApi(deleteUrl(r), 'DELETE'); }, 1)}>Delete</BulkButton>}
+        </>)}{lineErr && <p role="alert" className="mb-3 rounded-xl bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700">{lineErr}</p>}</div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm min-w-[980px]">
             <thead><tr className="text-left text-xs text-gray-500 border-y border-gray-100"><th className="pl-4 w-8">{bulk.allBox}</th>{['Date', 'Voucher', 'Particulars', 'Account'].map((h) => <th key={h} className="px-3 py-2.5 font-semibold">{h}</th>)}{['Money in', 'Money out', 'Balance'].map((h) => <th key={h} className="px-3 text-right font-semibold">{h}</th>)}<th /></tr></thead>
@@ -162,7 +171,7 @@ export default function AccountsClient({ accounts, ledger, canDelete, canOpenInv
                   <td className="px-3 py-3 text-xs text-gray-600 whitespace-nowrap">{nameOf(r.account_id)}{r.to_account_id && ` → ${nameOf(r.to_account_id)}`}</td>
                   <td className="px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums text-[#0F7A4E]">{r.into ? inr(r.into) : ''}</td><td className="px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums text-[#B42318]">{r.out ? inr(r.out) : ''}</td>
                   <td className="px-3 py-3 text-right font-bold whitespace-nowrap tabular-nums" style={{ color: r.balance < 0 ? '#B42318' : '#07133B' }}>{inr(r.balance)}</td>
-                  <td className="px-3 py-2 text-right">{r.entry ? <button className={btnGhost} onClick={() => editRow(r)}>Edit</button> : canOpenInvoices && <Link className={btnGhost} href={`/admin/crm/invoices/${r.invoice_id}`}>Invoice</Link>}</td>
+                  <td className="px-3 py-2 text-right whitespace-nowrap">{r.entry ? <button className={btnGhost} onClick={() => editRow(r)}>Edit</button> : canOpenInvoices && <Link className={btnGhost} href={`/admin/crm/invoices/${r.invoice_id}`}>Invoice</Link>}{canDelete && <button className={`${btnGhost} !text-red-600 hover:!bg-red-50`} disabled={busy} onClick={() => deleteLine(r)}>Delete</button>}</td>
                 </tr>
               ))}
               {!hidden && lines.length <= limit && (oldest ? edgeRow('Closing balance', book.closing) : edgeRow('Opening balance', book.opening))}

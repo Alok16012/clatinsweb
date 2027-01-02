@@ -6,6 +6,7 @@ import { can } from '@/lib/access';
 import { getRow, normalizeInvoice, settingsOrDefault } from '@/lib/crmStore';
 import type { Invoice } from '@/lib/crm';
 import { InvoiceDocument, ReceiptDocument, RefundDocument } from '@/components/crm/BillDocument';
+import { invoicePlace } from '@/lib/invoicePlace';
 import PrintButton from '@/components/crm/PrintButton';
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ receipt?: string }> };
@@ -34,7 +35,7 @@ export default async function PrintInvoice({ params, searchParams }: Props) {
         <Link href={`/admin/crm/invoices/${inv.id}`} className="text-sm font-semibold text-gray-500 hover:text-[#0056D2]">← Back to invoice</Link>
         <PrintButton />
       </div>
-      {refund ? <RefundDocument inv={inv} r={refund} s={s} /> : payment ? <ReceiptDocument inv={inv} p={payment} s={s} /> : <InvoiceDocument inv={inv} s={s} />}
+      {refund ? <RefundDocument inv={inv} r={refund} s={s} /> : payment ? <ReceiptDocument inv={inv} p={payment} s={s} /> : <InvoiceDocument inv={inv} s={s} place={await invoicePlace(inv)} />}
     </div>
   );
 }

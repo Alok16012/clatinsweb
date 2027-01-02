@@ -7,11 +7,14 @@ import { AREAS, readyRoles, roleOf, ROLES, type CustomRole } from '@/lib/access'
 import RoleForm, { type RoleDraft } from './RoleForm';
 import { BulkButton, useBulk } from '@/components/crm/Bulk';
 import { adminApi } from '@/lib/adminApi';
-import { fmtDate, inr } from '@/lib/crm';
-import type { Member } from '@/lib/office';
+import { fmtDate } from '@/lib/crm';
+import PayFields from '@/components/crm/PayFields';
+import { payLabel, teaches, type Member } from '@/lib/office';
 
 type Draft = Omit<Member, 'id' | 'last_login'> & { id: number | null; password: string };
-const blank: Draft = { id: null, name: '', phone: '', designation: '', joined: '', salary: 0, active: true, can_login: true, username: '', is_admin: false, areas: [], takes_leads: false, role_id: null, password: '' };
+const blank: Draft = { id: null, name: '', phone: '', designation: '', joined: '', salary: 0, active: true, can_login: true, username: '', is_admin: false, areas: [], takes_leads: false, role_id: null, password: '', pay_mode: 'monthly', day_rate: 0, rate_online: 0, rate_offline: 0 };
+
+const GONE = 'The login stops at once and the attendance record goes too. Salaries and advances already paid stay in Accounts, but an advance that is left is no longer tracked, and leads keep this name until you give them to someone else. This cannot be undone.';
 
 /** Areas where new enquiries can be handed to this person. */
 const opensLeads = (d: Pick<Draft, 'is_admin' | 'areas'>) => d.is_admin || d.areas.includes('leads') || d.areas.includes('my_leads');
@@ -24,7 +27,8 @@ function newPassword() {
   return out;
 }
 
-export default function TeamClient({ initial, myId, initialRoles, initialRemoved }: { initialRemoved: string[]; initial: Member[]; myId: number | null; initialRoles: CustomRole[] }) {
+export default function TeamClient({ initial, myId, facultyIds, initialRoles, initialRemoved }: { initialRemoved: string[]; initial: Member[]; myId: number | null; /** Teachers on the website's Faculty page. */ facultyIds: number[]; initialRoles: CustomRole[] }) {
+  const isTeacher = (d: Pick<Draft, 'id' | 'designation'>) => teaches(d.designation) || (d.id !== null && facultyIds.includes(d.id));
   const [roles, setRoles] = useState(initialRoles);
   const [roleForm, setRoleForm] = useState<RoleDraft | null>(null);
   const [removed, setRemoved] = useState(initialRemoved);
@@ -51,7 +55,7 @@ export default function TeamClient({ initial, myId, initialRoles, initialRemoved
     set({ is_admin: name === 'Admin', areas: role?.areas ?? [], role_id: own?.id ?? null, takes_leads: !!role?.areas.includes('my_leads'), ...(titled ? { designation: name } : {}) });
   }
   async function store(d: Draft | (Member & { password: string })) {
-    const { member } = await adminApi<{ member: Member }>(d.id ? `/api/admin/crm/team/${d.id}` : '/api/admin/crm/team', d.id ? 'PUT' : 'POST', d);
+    const { member } = await adminApi<{ member: Member }>(d.id ? `/api/admin/crm/team/${d.id}` : '/api/admin/crm/team', d.id ? 'PUT' : 'POST', { ...d, pay_mode: isTeacher(d) ? d.pay_mode : 'monthly' });
     setMembers((l) => [...l.filter((m) => m.id !== member.id), member].sort((a, b) => a.name.localeCompare(b.name)));
     if (d.password && member.can_login) { setGiven({ name: member.name, username: member.username, password: d.password }); setCopied(false); }
   }
@@ -70,11 +74,11 @@ export default function TeamClient({ initial, myId, initialRoles, initialRemoved
     setBusy(true);
     try { await store({ ...m, can_login: !m.can_login, password: '' }); } catch (e) { alert((e as Error).message); } finally { setBusy(false); }
   }
-  async function remove() {
-    if (!draft?.id || !confirm(`Delete ${draft.name}? This cannot be undone.`)) return;
+  async function remove(m: { id: number | null; name: string }) {
+    if (!m.id || !confirm(`Delete ${m.name} for good?\n\n${GONE}`)) return;
     setBusy(true); setErr('');
-    try { await adminApi(`/api/admin/crm/team/${draft.id}`, 'DELETE'); setMembers((l) => l.filter((m) => m.id !== draft.id)); setDraft(null); }
-    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+    try { await adminApi(`/api/admin/crm/team/${m.id}`, 'DELETE'); setMembers((l) => l.filter((x) => x.id !== m.id)); setDraft(null); }
+    catch (e) { if (draft) setErr((e as Error).message); else alert((e as Error).message); } finally { setBusy(false); }
   }
   async function deleteRole(x: RoleDraft) {
     await adminApi(x.id ? `/api/admin/crm/roles/${x.id}` : `/api/admin/crm/roles?name=${encodeURIComponent(x.replaces ?? '')}`, 'DELETE');
@@ -96,7 +100,7 @@ export default function TeamClient({ initial, myId, initialRoles, initialRemoved
       {bulk.bar(<>
         <BulkButton onClick={() => login(true)}>Allow login</BulkButton>
         <BulkButton onClick={() => confirm(`Stop the login of ${bulk.names()}? They are logged out at once.`) && login(false)}>Stop login</BulkButton>
-        <BulkButton danger onClick={() => confirm(`Delete ${bulk.names()}? This cannot be undone. People with salary or attendance records are kept.`) && bulk.each('deleted', async (m) => { await adminApi(`/api/admin/crm/team/${m.id}`, 'DELETE'); setMembers((l) => l.filter((x) => x.id !== m.id)); }, 1)}>Delete</BulkButton>
+        <BulkButton danger onClick={() => confirm(`Delete ${bulk.names()} for good?\n\n${GONE}`) && bulk.each('deleted', async (m) => { await adminApi(`/api/admin/crm/team/${m.id}`, 'DELETE'); setMembers((l) => l.filter((x) => x.id !== m.id)); }, 1)}>Delete</BulkButton>
       </>)}
       <div className="bg-white rounded-2xl border border-[#E5E9F2] overflow-x-auto">
         <table className="w-full text-sm min-w-[980px]">
@@ -108,7 +112,7 @@ export default function TeamClient({ initial, myId, initialRoles, initialRemoved
               return (
                 <tr key={m.id} className="hover:bg-gray-50/60 align-top">
                   <td className="pl-4 py-3">{bulk.box(m)}</td>
-                  <td className="px-4 py-3"><div className="font-semibold text-gray-900">{m.name}{m.id === myId && <span className="font-normal text-gray-500"> (you)</span>}</div><div className="text-xs text-gray-500">{[m.designation, m.phone, m.salary ? `${inr(m.salary)}/month` : ''].filter(Boolean).join(' · ')}</div></td>
+                  <td className="px-4 py-3"><div className="font-semibold text-gray-900">{m.name}{m.id === myId && <span className="font-normal text-gray-500"> (you)</span>}</div><div className="text-xs text-gray-500">{[m.designation, m.phone, payLabel(m)].filter(Boolean).join(' · ')}</div></td>
                   <td className="px-4 py-3 text-gray-700 whitespace-nowrap">{m.username || <span className="text-gray-500">Not set</span>}</td>
                   <td className="px-4 py-3 max-w-[300px]">{hasAccess ? <><span className="font-semibold text-gray-900">{roleOf(m, roles, ready)}</span><div className="text-xs text-gray-500">{access(m)}</div>{m.takes_leads && <div className="text-xs font-semibold text-[#0F7A4E]">Gets new leads automatically</div>}</> : <span className="text-gray-500">Staff record only</span>}</td>
                   <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{m.last_login ? fmtDate(m.last_login) : hasAccess ? 'Never' : '—'}</td>
@@ -117,6 +121,7 @@ export default function TeamClient({ initial, myId, initialRoles, initialRemoved
                     {m.active && m.can_login && <button className={btnGhost} onClick={() => { setErr(''); setReset({ member: m, password: newPassword() }); }}>New password</button>}
                     {m.active && hasAccess && m.id !== myId && <button className={btnGhost} disabled={busy} onClick={() => toggleLogin(m)}>{m.can_login ? 'Stop login' : 'Allow login'}</button>}
                     <button className={btnGhost} onClick={() => open({ ...m, password: '' })}>Edit</button>
+                    {m.id !== myId && <button className={`${btnGhost} !text-red-600 hover:!bg-red-50`} disabled={busy} onClick={() => remove(m)}>Delete</button>}
                   </td>
                 </tr>
               );
@@ -166,7 +171,7 @@ export default function TeamClient({ initial, myId, initialRoles, initialRemoved
 
       {draft && (
         <Modal wide title={draft.id ? `Edit ${draft.name}` : 'Add user'} onClose={() => setDraft(null)}
-          footer={<>{draft.id && draft.id !== myId && <button onClick={remove} disabled={busy} className="mr-auto text-sm font-semibold text-red-600 hover:underline">Delete</button>}<button className={btnPrimary} disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button></>}>
+          footer={<>{draft.id && draft.id !== myId && <button onClick={() => remove(draft)} disabled={busy} className="mr-auto text-sm font-semibold text-red-600 hover:underline">Delete</button>}<button className={btnPrimary} disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button></>}>
           {err && <p role="alert" className="mb-3 text-sm text-red-600">{err}</p>}
           <div className="grid sm:grid-cols-2 gap-3">
             <label><span className={labelCls}>Name *</span><input className={inputCls} value={draft.name} onChange={(e) => set({ name: e.target.value })} /></label>
@@ -207,8 +212,9 @@ export default function TeamClient({ initial, myId, initialRoles, initialRemoved
           <div className="mt-5 pt-4 border-t border-gray-100 grid sm:grid-cols-2 gap-3">
             <label><span className={labelCls}>Job title</span><input className={inputCls} value={draft.designation} onChange={(e) => set({ designation: e.target.value })} placeholder="Senior telecaller, English teacher…" /></label>
             <label><span className={labelCls}>Joining date</span><input type="date" className={inputCls} value={draft.joined} onChange={(e) => set({ joined: e.target.value })} /></label>
-            <label><span className={labelCls}>Monthly salary (₹)</span><input type="number" min={0} className={inputCls} value={draft.salary || ''} onChange={(e) => set({ salary: Number(e.target.value) })} /></label>
+            <PayFields teacher={isTeacher(draft)} value={draft} onChange={(p) => set(p as Partial<Draft>)} />
             <label className="flex items-center gap-2 text-sm font-semibold sm:pt-5"><input type="checkbox" checked={draft.active} onChange={(e) => set({ active: e.target.checked })} /> Working here</label>
+            {!isTeacher(draft) && <p className="sm:col-span-2 text-xs text-gray-500">Daily and per class salaries are for teachers. Write Teacher in the job title to choose one.</p>}
           </div>
         </Modal>
       )}

@@ -21,15 +21,16 @@ export default async function BatchesPage() {
   const programs = await shownOptions('programs').catch(() => []);
   const site = batchChoices(programs), known = (name: string) => batches.find((b) => sameText(b.name, name.slice(0, 80)));
   const strength = (name: string) => people.filter((p) => p.batches.some((x) => sameText(x, name))).length;
+  const inShift = (b?: Batch) => Object.fromEntries((b?.shifts ?? []).map((x) => [x.id, people.filter((p) => p.batch_id === b!.id && p.shift === x.id).length]));
   // The website's batches come first, in its own order. One without a timetable yet has no id.
   const cards: BatchCard[] = [
-    ...site.map((o) => { const b = known(o.value); return { ...(b ?? { ...NEW_BATCH, name: o.value, course: o.value }), id: b?.id ?? null, site: true, online: !!o.online, hint: [o.parent, o.hint].filter(Boolean).join(' · '), students: strength(o.value) }; }),
-    ...batches.filter((b) => !site.some((o) => sameText(o.value.slice(0, 80), b.name))).map((b) => ({ ...b, site: false, online: isOnlineBatch(programs, b), hint: b.course, students: strength(b.name) })),
+    ...site.map((o) => { const b = known(o.value); return { ...(b ?? { ...NEW_BATCH, name: o.value, course: o.value }), id: b?.id ?? null, site: true, online: !!o.online, hint: [o.parent, o.hint].filter(Boolean).join(' · '), students: strength(o.value), in_shift: inShift(b) }; }),
+    ...batches.filter((b) => !site.some((o) => sameText(o.value.slice(0, 80), b.name))).map((b) => ({ ...b, site: false, online: isOnlineBatch(programs, b), hint: b.course, students: strength(b.name), in_shift: inShift(b) })),
   ];
   const teachers = await listStaffNames().catch(() => []);
   return (
     <div className="max-w-7xl">
-      <div className="print:hidden"><PageHeader eyebrow="CRM · Students" title="Batches & timetable" subtitle="Batches come from the website by themselves. Make their weekly timetable here." /><DbNotice message={warning} /></div>
+      <div className="print:hidden"><PageHeader eyebrow="CRM · Students" title="Batches & timetable" subtitle="Batches come from the website by themselves. Make their shifts and weekly timetable here." /><DbNotice message={warning} /></div>
       <BatchesClient cards={cards} teachers={teachers.filter((t) => t.active).map((t) => t.name)} />
     </div>
   );

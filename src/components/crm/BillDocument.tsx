@@ -159,17 +159,17 @@ async function PayBox({ s, amount, reference }: { s: CrmSettings; amount: number
   );
 }
 
-export function InvoiceDocument({ inv, s }: { inv: Invoice; s: CrmSettings }) {
+export function InvoiceDocument({ inv, s, place = [] }: { inv: Invoice; s: CrmSettings; /** Course, batch and shift, with their headings. */ place?: [string, string][] }) {
   const t = invoiceTotals(inv);
   const cancelled = t.status === 'cancelled';
-  const dues = feeDues(inv), next = dues[0]?.date || inv.due_date;
+  const dues = feeDues(inv), next = t.total > 0 ? dues[0]?.date || inv.due_date : '';
   const plan = cancelled ? [] : [...(inv.installments ?? [])].sort((a, b) => a.date.localeCompare(b.date));
   return (
     <Sheet s={s} title={t.tax > 0 && s.gstin ? 'Tax Invoice' : 'Invoice'} status={statusMeta(INVOICE_STATUSES, t.status)}
       meta={[['Invoice no.', inv.number], ['Date', fmtDate(inv.date)], ...(next ? [['Due date', fmtDate(next)] as [string, string]] : [])]}
       footer={`Thank you for choosing ${s.name}. This is a computer-generated invoice.`}>
       <section className="mt-6 flex flex-col sm:flex-row print:flex-row justify-between gap-6">
-        <BillTo d={inv} label="Billed to" />
+        <div><BillTo d={inv} label="Billed to" />{place.length > 0 && <div className="mt-2">{place.map(([k, v]) => <div key={k}>{k}: <b style={{ color: INK }}>{v}</b></div>)}</div>}</div>
         {!cancelled && (
           <div className="sm:text-right print:text-right shrink-0">
             <div className={caption}>Balance due</div>

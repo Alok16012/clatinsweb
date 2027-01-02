@@ -207,11 +207,12 @@ export function taxLines(tax: number, percent: number, billState: string, homeSt
   return [{ label: `CGST @ ${percent / 2}%`, amount: half }, { label: `SGST @ ${percent / 2}%`, amount: r2(tax - half) }];
 }
 
+/** Nothing left to pay counts as paid, also when a scholarship covers the whole fee. */
 export function invoiceTotals(inv: Pick<Invoice, 'items' | 'discount' | 'tax_percent' | 'payments' | 'status'>) {
   const t = billTotals(inv);
   const paid = r2((inv.payments ?? []).reduce((s, p) => s + (Number(p.amount) || 0), 0));
   const balance = r2(t.total - paid);
-  const status = inv.status === 'cancelled' ? 'cancelled' : balance <= 0 && t.total > 0 ? 'paid' : paid > 0 ? 'partial' : 'unpaid';
+  const status = inv.status === 'cancelled' ? 'cancelled' : balance <= 0 && (t.total > 0 || (inv.items ?? []).some((it) => it.description)) ? 'paid' : paid > 0 ? 'partial' : 'unpaid';
   return { ...t, paid, balance, status };
 }
 

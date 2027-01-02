@@ -45,7 +45,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       {shown.length === 0 && !warning ? (
         <p className="bg-white rounded-2xl border border-[#E5E9F2] px-5 py-12 text-center text-sm text-gray-500">No staff added yet. {who.admin ? <Link href="/admin/crm/team" className="font-semibold text-[#0056D2]">Add your team →</Link> : 'Ask the admin to add them under Team & access.'}</p>
       ) : month ? <MonthSheet people={shown.map((m) => ({ id: m.id, name: m.name, sub: m.designation }))} statuses={ATTENDANCE} month={month} href="/admin/crm/attendance?month=" file="staff-attendance"
-        marks={records.map((r) => ({ id: r.member_id, date: r.date, status: r.status, tip: [r.in_time && `${r.in_time} to ${r.out_time || '?'}`, r.note].filter(Boolean).join(' · ') }))} /> : <DayForm key={date} staff={shown} records={records} date={date} />}
+        marks={records.map((r) => ({ id: r.member_id, date: r.date, status: r.status, tip: [r.in_time && `${r.in_time} to ${r.out_time || '?'}`, r.classes && `${r.classes} offline`, r.online && `${r.online} online`, r.note].filter(Boolean).join(' · ') }))} /> : <DayForm key={date} staff={shown} records={records} date={date} />}
     </div>
   );
 }

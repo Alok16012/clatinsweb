@@ -67,6 +67,7 @@ const API_RULES: [prefix: string, needs: Need[]][] = [
   ['/api/admin/crm/students', ['students']],
   ['/api/admin/crm/batches', ['students']],
   ['/api/admin/crm/student-attendance', ['students', 'classes']],
+  ['/api/admin/crm/notifications', ['students']],
   ['/api/admin/crm/tests', ['students', 'classes']],
   ['/api/admin/crm/quotations', ['billing']],
   ['/api/admin/crm/invoices', ['billing']],

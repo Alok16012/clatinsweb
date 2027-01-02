@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { btnPrimary, inputCls, labelCls } from '@/components/admin/AdminUI';
 import Modal from '@/components/admin/Modal';
 import ListSelect, { BatchSelect } from '@/components/crm/ListSelect';
+import ShiftSelect from '@/components/crm/ShiftSelect';
 import { adminApi } from '@/lib/adminApi';
 import { todayISO } from '@/lib/crm';
 import type { Welcome } from '@/lib/admission';
@@ -45,6 +46,7 @@ export default function StudentForm({ initial, batches, billing, onClose }: { in
         {field('name', 'Student name *')}{field('phone', 'Student phone', 'tel')}
         {field('guardian_name', 'Parent / guardian name')}{field('guardian_phone', 'Parent phone (WhatsApp)', 'tel')}
         <BatchSelect label="Batch" blank="Not decided" batches={batches} value={batch} onChange={(v, o) => { setBatch(v); if (o?.rate && (!fee.fee || Number(fee.fee) === feeOf(batch))) setFee(withFee(fee, String(o.rate))); }} />
+        <ShiftSelect batches={batches} batch={batch} value={f.shift ?? ''} onChange={(shift) => set({ shift })} />
         {field('joined', 'Joining date', 'date')}
         <ListSelect free list="targets" label="Target exam and year" placeholder="CLAT 2028" value={f.target ?? ''} onChange={(target) => set({ target })} />{field('school', 'School / class', 'text', 'DAV, class 12')}
         {field('dob', 'Date of birth', 'date')}{field('email', 'Email (for the app login)', 'email')}

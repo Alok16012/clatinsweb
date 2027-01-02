@@ -4,7 +4,7 @@ import { isOption } from './listStore';
 import { byName } from './actor';
 import { inr, PAYMENT_MODES, todayISO } from './crm';
 import { deleteRow, deleteRows, getRow, insertRow, insertRows, listInvoices, listRows, readContent, StoreError, updateRow, writeContent } from './crmStore';
-import { ACCOUNT_KINDS, ENTRY_KINDS, isDate, isMonth, monthLabel, slipOf, type Attendance, type AttendanceStatus, type Entry, type MemberRow, type MoneyAccount, ATTENDANCE, type Slip } from './office';
+import { ACCOUNT_KINDS, ADVANCE, advancesLeft, ENTRY_KINDS, isDate, isMonth, monthLabel, slipOf, type Attendance, type AttendanceStatus, type Entry, type MemberRow, type MoneyAccount, ATTENDANCE, type Slip } from './office';
 import { listMembers, toMember } from './team';
 import { isSupabaseConfigured } from './supabase';
 
@@ -83,7 +83,7 @@ export async function deleteAccount(id: number): Promise<void> {
 
 const toEntry = (e: Entry): Entry => ({
   ...e, id: Number(e.id), amount: Number(e.amount) || 0, account_id: Number(e.account_id), to_account_id: e.to_account_id ? Number(e.to_account_id) : null,
-  member_id: e.member_id ? Number(e.member_id) : null, salary_month: e.salary_month ?? '', by_name: e.by_name ?? '', updated_by: e.updated_by ?? '',
+  member_id: e.member_id ? Number(e.member_id) : null, salary_month: e.salary_month ?? '', advance_cut: Number(e.advance_cut) || 0, by_name: e.by_name ?? '', updated_by: e.updated_by ?? '',
 });
 export const listEntries = async (): Promise<Entry[]> => (await listRows<Entry>('account_entries')).map(toEntry);
 
@@ -97,7 +97,8 @@ async function entryRow(b: Record<string, unknown>, before?: Entry) {
   const kind = ENTRY_KINDS.find((k) => k.value === b.kind)?.value;
   const amount = money(b.amount), date = text(b.date) || todayISO();
   if (!kind) throw new StoreError('Choose income, expense or transfer', 400);
-  if (!(amount > 0)) throw new StoreError('Enter an amount above 0', 400);
+  // A salary can be 0 when an advance covered all of it.
+  if (!(amount > 0) && !(amount === 0 && Number(b.advance_cut) > 0)) throw new StoreError('Enter an amount above 0', 400);
   if (!isDate(date)) throw new StoreError('Date is not valid', 400);
   if (date > todayISO()) throw new StoreError('The date cannot be in the future', 400);
   const accounts = await listAccounts();
@@ -112,7 +113,8 @@ async function entryRow(b: Record<string, unknown>, before?: Entry) {
 }
 
 export async function addEntry(b: Record<string, unknown>): Promise<Entry> {
-  return toEntry(await insertRow<Entry>('account_entries', { ...(await entryRow(b)), member_id: null, salary_month: '', by_name: byName(), updated_by: '' }));
+  if (b.category === ADVANCE) throw new StoreError('Give a salary advance under Salaries, so it is taken off the next salary', 400);
+  return toEntry(await insertRow<Entry>('account_entries', { ...(await entryRow({ ...b, advance_cut: 0 })), member_id: null, salary_month: '', by_name: byName(), updated_by: '' }));
 }
 
 export async function editEntry(id: number, b: Record<string, unknown>): Promise<Entry> {
@@ -120,13 +122,31 @@ export async function editEntry(id: number, b: Record<string, unknown>): Promise
   if (!raw) throw new StoreError('Entry not found', 404);
   const before = toEntry(raw);
   // A salary stays an expense for that person and month.
-  const fixed = before.salary_month ? { kind: before.kind, category: before.category, party: before.party } : {};
-  return toEntry(await updateRow<Entry>('account_entries', id, { ...(await entryRow({ ...before, ...b, ...fixed }, before)), updated_by: byName() || 'Owner' }));
+  const fixed = before.member_id || before.salary_month ? { kind: before.kind, category: before.category, party: before.party } : {};
+  if (before.category === ADVANCE) await keepTaken(before, money(b.amount ?? before.amount));
+  else if (b.category === ADVANCE) throw new StoreError('Give a salary advance under Salaries, so it is taken off the next salary', 400);
+  return toEntry(await updateRow<Entry>('account_entries', id, { ...(await entryRow({ ...before, ...b, ...fixed, advance_cut: before.advance_cut }, before)), updated_by: byName() || 'Owner' }));
 }
 
 export async function removeEntry(id: number): Promise<void> {
-  if (!(await getRow('account_entries', id))) throw new StoreError('Entry not found', 404);
+  const raw = await getRow<Entry>('account_entries', id);
+  if (!raw) throw new StoreError('Entry not found', 404);
+  if (raw.category === ADVANCE) await keepTaken(toEntry(raw), 0);
   await deleteRow('account_entries', id);
+}
+
+/** An advance cannot become smaller than what later salaries already took back. */
+async function keepTaken(e: Entry, amount: number) {
+  if (!e.member_id || (advancesLeft(await listEntries()).get(e.member_id) ?? 0) - e.amount + amount >= 0) return;
+  throw new StoreError(`Part of this advance was already taken off ${e.party}'s salary. Delete that salary first.`, 409);
+}
+
+/** Money given to someone before their salary. It comes off the next salary by itself. */
+export async function giveAdvance(b: Record<string, unknown>): Promise<Entry> {
+  const member = await getRow<MemberRow>('team_members', Number(b.member_id));
+  if (!member) throw new StoreError('Choose the person', 400);
+  const row = await entryRow({ date: b.date, amount: b.amount, account_id: b.account_id, reference: b.reference, kind: 'expense', category: ADVANCE, party: member.name, note: text(b.note, 500) });
+  return toEntry(await insertRow<Entry>('account_entries', { ...row, member_id: member.id, salary_month: '', by_name: byName(), updated_by: '' }));
 }
 
 /** Records one salary payment. A second one for the same person and month is refused. */
@@ -135,17 +155,22 @@ export async function paySalary(b: Record<string, unknown>): Promise<Entry> {
   if (!member) throw new StoreError('Team member not found', 404);
   if (!isMonth(b.month) || b.month > todayISO().slice(0, 7)) throw new StoreError('Choose a month that has started', 400);
   const month = b.month;
-  const paid = (await listEntries()).find((e) => e.member_id === member.id && e.salary_month === month);
+  const entries = await listEntries(), paid = entries.find((e) => e.member_id === member.id && e.salary_month === month);
   const already = (e?: Entry) => new StoreError(`${member.name}'s salary for ${monthLabel(month)} is already paid${e ? ` (${inr(e.amount)})` : ''}`, 409);
   if (paid) throw already(paid);
   const extra = money(b.extra), less = money(b.less);
   if (extra < 0 || less < 0) throw new StoreError('Write the bonus and the deduction as plain amounts', 400);
   const slip: Slip = { ...slipOf(toMember(member), month, await listAttendance(`${month}-01`, `${month}-31`)), extra, extra_note: text(b.extra_note, 80), less, less_note: text(b.less_note, 80) };
-  const amount = money(slip.due + extra - less);
-  if (!(amount > 0)) throw new StoreError('Nothing is left to pay after the deduction', 400);
-  const row = await entryRow({ ...b, amount, kind: 'expense', category: 'Salary', party: member.name, note: text(b.note) || `Salary for ${monthLabel(month)}` });
+  const gross = money(slip.due + extra - less), owed = Math.max(0, advancesLeft(entries).get(member.id) ?? 0);
+  // Unless the office says how much, as much of the advance as the salary allows is taken back.
+  const advance = b.advance === undefined || b.advance === '' ? Math.min(owed, Math.max(0, gross)) : money(b.advance);
+  if (advance < 0 || advance > owed) throw new StoreError(`${member.name} has an advance of ${inr(owed)} left, so no more than that can be taken off`, 400);
+  const amount = money(gross - advance);
+  slip.advance = advance;
+  if (amount < 0 || (!amount && !advance)) throw new StoreError('Nothing is left to pay after the deduction', 400);
+  const row = await entryRow({ ...b, amount, advance_cut: advance, kind: 'expense', category: 'Salary', party: member.name, note: text(b.note) || `Salary for ${monthLabel(month)}` });
   try {
-    const entry = toEntry(await insertRow<Entry>('account_entries', { ...row, member_id: member.id, salary_month: month, by_name: byName(), updated_by: '' }));
+    const entry = toEntry(await insertRow<Entry>('account_entries', { ...row, ...(advance ? { advance_cut: advance } : {}), member_id: member.id, salary_month: month, by_name: byName(), updated_by: '' }));
     // The payment counts even if this fails; the slip is then worked out from attendance.
     await writeContent(`slip-${entry.id}`, slip).catch((e) => console.error('[salary] slip not kept:', e));
     return entry;
@@ -157,11 +182,11 @@ export async function paySalary(b: Record<string, unknown>): Promise<Entry> {
 /** Everything a salary slip shows. The amount paid always comes from the accounts. */
 export async function salarySlip(entryId: number): Promise<{ entry: Entry; slip: Slip; phone: string; account: string } | null> {
   const raw = Number.isInteger(entryId) ? await getRow<Entry>('account_entries', entryId) : null;
-  if (!raw?.salary_month || !raw.member_id) return null;
+  if (!raw?.salary_month) return null;
   const entry = toEntry(raw), month = entry.salary_month;
-  const [kept, member, records, accounts] = await Promise.all([readContent<Slip>(`slip-${entryId}`).catch(() => null), getRow<MemberRow>('team_members', entry.member_id!), listAttendance(`${month}-01`, `${month}-31`), listAccounts()]);
+  const [kept, member, records, accounts] = await Promise.all([readContent<Slip>(`slip-${entryId}`).catch(() => null), entry.member_id ? getRow<MemberRow>('team_members', entry.member_id) : null, listAttendance(`${month}-01`, `${month}-31`), listAccounts()]);
   if (!kept && !member) return null;
-  return { entry, slip: kept ?? slipOf(toMember(member!), month, records), phone: member?.phone ?? '', account: accounts.find((a) => a.id === entry.account_id)?.kind ?? '' };
+  return { entry, slip: kept ?? { ...slipOf(toMember(member!), month, records), advance: entry.advance_cut }, phone: member?.phone ?? '', account: accounts.find((a) => a.id === entry.account_id)?.kind ?? '' };
 }
 
 /* ── Staff attendance ────────────────────────────────────────────────────── */
@@ -172,16 +197,18 @@ export async function salarySlip(entryId: number): Promise<{ entry: Entry; slip:
  */
 export async function listAttendance(from: string, to: string): Promise<Attendance[]> {
   const [saved, classes, members] = await Promise.all([listRows<Attendance>('staff_attendance', { column: 'date', from, to }), teacherClasses(from, to), listMembers()]);
-  const rows: Attendance[] = saved.map((a) => ({ member_id: Number(a.member_id), date: a.date, status: a.status, in_time: a.in_time ?? '', out_time: a.out_time ?? '', note: a.note ?? '' }));
+  const rows: Attendance[] = saved.map((a) => ({ member_id: Number(a.member_id), date: a.date, status: a.status, in_time: a.in_time ?? '', out_time: a.out_time ?? '', note: a.note ?? '', classes: Number(a.classes) || 0, online: 0 }));
   const taken = classes?.filter((c) => c.status === 'Taken') ?? [];
   if (!taken.length) return rows;
-  const memberOf = await teacherMembers(members), marked = new Set(rows.map((r) => `${r.member_id} ${r.date}`)), days = new Map<string, Attendance>();
+  const memberOf = await teacherMembers(members), marked = new Map(rows.map((r) => [`${r.member_id} ${r.date}`, r])), days = new Map<string, Attendance>();
   // Newest first, so the last one seen is the day's first class.
   for (const c of taken) {
     const id = memberOf(c.slug, c.teacher), key = `${id} ${c.date}`, day = days.get(key);
-    if (id === null || marked.has(key)) continue;
-    if (day) Object.assign(day, { in_time: c.started || day.in_time, note: `${parseInt(day.note) + 1} live classes` });
-    else days.set(key, { member_id: id, date: c.date, status: 'present', in_time: c.started, out_time: c.ended, note: '1 live class' });
+    if (id === null) continue;
+    const byHand = marked.get(key);
+    if (byHand) { byHand.online++; continue; }
+    if (day) Object.assign(day, { online: day.online + 1, in_time: c.started || day.in_time, note: `${parseInt(day.note) + 1} live classes` });
+    else days.set(key, { member_id: id, date: c.date, status: 'present', in_time: c.started, out_time: c.ended, note: '1 live class', classes: 0, online: 1 });
   }
   return [...rows, ...days.values()];
 }
@@ -197,12 +224,17 @@ export async function saveAttendance(date: unknown, input: unknown): Promise<Att
   for (const r of input as Record<string, unknown>[]) {
     const id = Number(r?.member_id);
     if (!known.has(id)) throw new StoreError('Team member not found', 404);
-    if (!r.status) { cleared.add(id); continue; }
-    const status = ATTENDANCE.find((s) => s.value === r.status)?.value as AttendanceStatus | undefined;
+    const classes = Number(r.classes) || 0;
+    if (!Number.isInteger(classes) || classes < 0 || classes > 20) throw new StoreError('Write the offline classes as a number up to 20', 400);
+    if (!r.status && !classes) { cleared.add(id); continue; }
+    // Someone who took classes was there.
+    const status = ATTENDANCE.find((s) => s.value === (r.status || 'present'))?.value as AttendanceStatus | undefined;
     if (!status) throw new StoreError('Unknown attendance status', 400);
-    marked.set(id, { member_id: id, date, status, in_time: time(r.in_time), out_time: time(r.out_time), note: text(r.note), by_name: byName() });
+    marked.set(id, { member_id: id, date, status, in_time: time(r.in_time), out_time: time(r.out_time), note: text(r.note), classes, by_name: byName() });
   }
-  await insertRows('staff_attendance', [...marked.values()], ['member_id', 'date']);
+  // Only sent when used, so databases without the column keep working.
+  const counts = [...marked.values()].some((r) => r.classes) || (await listRows<Attendance>('staff_attendance', { column: 'date', from: date, to: date })).some((r) => Number(r.classes));
+  await insertRows('staff_attendance', [...marked.values()].map(({ classes, ...r }) => (counts ? { ...r, classes } : r)), ['member_id', 'date']);
   await deleteRows('staff_attendance', { date }, 'member_id', [...cleared]);
   return listAttendance(date, date);
 }

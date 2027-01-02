@@ -1,7 +1,7 @@
 import { DbNotice, PageHeader } from '@/components/admin/AdminUI';
 import { requirePage } from '@/lib/auth';
 import type { Member } from '@/lib/office';
-import { syncFacultyTeam } from '@/lib/facultyTeam';
+import { facultyIds, syncFacultyTeam } from '@/lib/facultyTeam';
 import { listMembers, listRoles, removedRoles } from '@/lib/team';
 import TeamClient from './TeamClient';
 
@@ -18,7 +18,7 @@ export default async function TeamPage() {
     <div className="max-w-7xl">
       <PageHeader eyebrow="CRM" title="Team & access" subtitle="Add your staff, set their email and password, and choose or make the role that decides what they can see." />
       <DbNotice message={warning} />
-      <TeamClient initial={members} myId={who.id} initialRoles={roles} initialRemoved={removed} />
+      <TeamClient initial={members} myId={who.id} facultyIds={await facultyIds()} initialRoles={roles} initialRemoved={removed} />
     </div>
   );
 }

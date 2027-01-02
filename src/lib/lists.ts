@@ -53,5 +53,11 @@ export const batchChoices = (programs: Option[]) => programs.filter((o) => o.par
 export const isOnlineBatch = (programs: Option[], b: { name: string; course: string }) =>
   !!(programs.find((o) => sameText(o.value, b.name)) ?? programs.find((o) => b.course && sameText(o.value, b.course)))?.online;
 
+/** The website course a classroom batch belongs to, or the course written on the batch. */
+export function courseOfBatch(programs: Option[], b: { name: string; course: string }): string {
+  const o = programs.find((x) => sameText(x.value.slice(0, 80), b.name)) ?? programs.find((x) => b.course && sameText(x.value, b.course));
+  return o ? o.parent ?? o.value : b.course || 'Other batches';
+}
+
 /** Name of a stage or source, also for ones the admin added (those are saved under their name). */
 export const optionLabel = (options: Option[], value: string) => options.find((o) => o.value === value)?.label ?? value;

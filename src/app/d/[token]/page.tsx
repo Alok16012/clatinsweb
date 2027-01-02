@@ -7,6 +7,7 @@ import { InvoiceDocument, QuotationDocument } from '@/components/crm/BillDocumen
 import SalarySlip from '@/components/crm/SalarySlip';
 import { salarySlip } from '@/lib/accounts';
 import { monthLabel } from '@/lib/office';
+import { invoicePlace } from '@/lib/invoicePlace';
 import PrintButton from '@/components/crm/PrintButton';
 
 type Props = { params: Promise<{ token: string }> };
@@ -32,7 +33,7 @@ export default async function SharedDocument({ params }: Props) {
   return (
     <main className="min-h-screen bg-[#F2F3F8] p-3 sm:p-8 print:bg-white print:p-0">
       <div className="print:hidden mx-auto mb-4 flex max-w-[210mm] justify-end"><PrintButton /></div>
-      {d.kind === 'i' ? <InvoiceDocument inv={d.doc} s={s} /> : d.kind === 's' ? <SalarySlip entry={d.entry} slip={d.slip} account={d.account} s={s} /> : <QuotationDocument q={d.doc} s={s} />}
+      {d.kind === 'i' ? <InvoiceDocument inv={d.doc} s={s} place={await invoicePlace(d.doc)} /> : d.kind === 's' ? <SalarySlip entry={d.entry} slip={d.slip} account={d.account} s={s} /> : <QuotationDocument q={d.doc} s={s} />}
     </main>
   );
 }

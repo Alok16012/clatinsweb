@@ -21,7 +21,7 @@ export default async function AppTestPage({ params }: { params: Promise<{ id: st
   const profile = can(who, 'students');
   return (
     <div className="max-w-6xl">
-      <Link href="/admin/crm/tests?show=online" className="print:hidden text-xs font-semibold text-gray-500 hover:text-[#0056D2]">← Tests</Link>
+      <Link href="/admin/crm/results?show=online" className="print:hidden text-xs font-semibold text-gray-500 hover:text-[#0056D2]">← Results</Link>
       <PageHeader title={t.name} subtitle={['Online test', t.course, `out of ${t.max}`].filter(Boolean).join(' · ')} actions={rows.length > 0 && <span className="print:hidden"><PrintButton /></span>} />
       {t.taken > 0 && <div className="grid grid-cols-3 gap-4 mb-4 max-w-2xl"><StatCard label="Took the test" value={t.taken} /><StatCard label="Highest" value={t.best} tone="#0F7A4E" /><StatCard label="Average" value={t.average} tone="#6D28D9" /></div>}
       <div className="bg-white rounded-2xl border border-[#E5E9F2] overflow-x-auto print:overflow-visible"><table className="w-full text-sm min-w-[640px] print:min-w-0">

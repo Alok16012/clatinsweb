@@ -5,10 +5,15 @@ import { BLUE, caption, cell, INK, money, Sheet, Signature } from './BillDocumen
 
 /** The printed salary slip, on the same A4 paper as invoices. Net pay is always the amount in the accounts. */
 export default function SalarySlip({ entry, slip: p, account, s }: { entry: Entry; slip: Slip; account: string; s: CrmSettings }) {
-  const adjust = Math.round((entry.amount - (p.due + p.extra - p.less)) * 100) / 100;
-  const off = p.absent + p.half / 2 + p.beforeJoining, cut = Math.max(0, p.salary - p.due);
-  const earned: [string, number][] = [['Monthly salary', p.salary], ...(p.extra ? [[p.extra_note || 'Bonus', p.extra] as [string, number]] : []), ...(adjust > 0 ? [['Other adjustment', adjust] as [string, number]] : [])];
-  const taken: [string, number][] = [...(cut ? [[`Unpaid days (${off})`, cut] as [string, number]] : []), ...(p.less ? [[p.less_note || 'Other deduction', p.less] as [string, number]] : []), ...(adjust < 0 ? [['Other adjustment', -adjust] as [string, number]] : [])];
+  const mode = p.pay_mode ?? 'monthly', advance = p.advance ?? 0, worked = p.present + p.leave + p.half / 2;
+  const adjust = Math.round((entry.amount - (p.due + p.extra - p.less - advance)) * 100) / 100;
+  const off = p.absent + p.half / 2 + p.beforeJoining, cut = mode === 'monthly' ? Math.max(0, p.salary - p.due) : 0;
+  // Rounding to whole rupees stays on the last line, so the slip always adds up.
+  const online = Math.round((p.online ?? 0) * (p.rate_online ?? 0) * 100) / 100;
+  const main: [string, number][] = mode === 'class' ? [[`Online classes (${p.online} × ${money(p.rate_online ?? 0)})`, online], [`Offline classes (${p.offline} × ${money(p.rate_offline ?? 0)})`, Math.round((p.due - online) * 100) / 100]]
+    : mode === 'daily' ? [[`Days worked (${worked} × ${money(p.day_rate ?? 0)})`, p.due]] : [['Monthly salary', p.salary]];
+  const earned: [string, number][] = [...main, ...(p.extra ? [[p.extra_note || 'Bonus', p.extra] as [string, number]] : []), ...(adjust > 0 ? [['Other adjustment', adjust] as [string, number]] : [])];
+  const taken: [string, number][] = [...(cut ? [[`Unpaid days (${off})`, cut] as [string, number]] : []), ...(p.less ? [[p.less_note || 'Other deduction', p.less] as [string, number]] : []), ...(advance ? [['Advance taken back', advance] as [string, number]] : []), ...(adjust < 0 ? [['Other adjustment', -adjust] as [string, number]] : [])];
   const sum = (x: [string, number][]) => x.reduce((n, [, v]) => n + v, 0);
   const days: [string, number][] = [['Days in month', p.days], ['Present', p.present], ['Half days', p.half], ['Paid leave', p.leave], ['Holidays', p.holiday], ['Absent', p.absent], ...(p.beforeJoining ? [['Before joining', p.beforeJoining] as [string, number]] : []), ...(p.notMarked ? [['Not marked', p.notMarked] as [string, number]] : [])];
   const about: [string, string][] = [['Designation', p.designation || '—'], ...(p.joined ? [['Date of joining', fmtDate(p.joined)] as [string, string]] : []), ['Paid on', fmtDate(entry.date)], ['Paid through', [account, entry.reference].filter(Boolean).join(' · ') || '—']];

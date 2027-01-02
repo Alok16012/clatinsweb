@@ -13,5 +13,5 @@ const emptyMember: FacultyMember = {
 
 export default async function NewFacultyPage() {
   const who = await requirePage('lms');
-  return <FacultyForm member={emptyMember} isNew={true} staff={can(who, 'accounts') ? { phone: '', joined: '', salary: '' } : null} />;
+  return <FacultyForm member={emptyMember} isNew={true} staff={can(who, 'accounts') ? { phone: '', joined: '', salary: '', pay_mode: 'monthly', day_rate: '', rate_online: '', rate_offline: '' } : null} />;
 }

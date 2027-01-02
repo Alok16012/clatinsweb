@@ -6,7 +6,7 @@ import { can } from '@/lib/access';
 import { requirePage } from '@/lib/auth';
 import { feeDues, fmtDate, inr, INVOICE_STATUSES, invoiceTotals, keptOf, overdueAmount, refundedOf, statusMeta, todayISO } from '@/lib/crm';
 import { listInvoices } from '@/lib/crmStore';
-import { attendanceRate, DELETED, maxMarks, parentPhone, rankOf, STUDENT_ATTENDANCE, STUDENT_STATUSES } from '@/lib/students';
+import { attendanceRate, DELETED, maxMarks, parentPhone, rankOf, shiftLabel, STUDENT_ATTENDANCE, STUDENT_STATUSES } from '@/lib/students';
 import { getStudent, listBatches, listStudentMarks, listTestMarks, listTests } from '@/lib/studentStore';
 import CancelAdmission from './CancelAdmission';
 import StudentActions from './StudentActions';
@@ -29,7 +29,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   // First, because it may put the student into the batch that is shown below.
   const login = gone ? null : await appLogin(s);
   const app = (await everyone([s], batches)).people.find((p) => p.id === s.id), record = app?.app_id ? await appRecord(app.app_id) : null;
-  const batch = batches.find((b) => b.id === s.batch_id);
+  const batch = batches.find((b) => b.id === s.batch_id), shift = batch?.shifts.find((x) => x.id === s.shift);
   const marks = allMarks.filter((m) => m.student_id === s.id).sort((a, b) => b.date.localeCompare(a.date));
   const month = marks.filter((m) => m.date.startsWith(todayISO().slice(0, 7)));
   const results = tests.flatMap((t) => {
@@ -47,7 +47,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   return (
     <div className="max-w-6xl">
       <Link href="/admin/crm/students" className="text-xs font-semibold text-gray-500 hover:text-[#0056D2]">← Students</Link>
-      <PageHeader title={s.name} subtitle={`${s.roll} · ${batch?.name ?? 'No batch yet'}`} actions={<>
+      <PageHeader title={s.name} subtitle={`${s.roll} · ${[batch?.name ?? 'No batch yet', shift && shiftLabel(shift)].filter(Boolean).join(' · ')}`} actions={<>
         <WhatsApp phone={parentPhone(s)} text={`Dear ${s.guardian_name || 'Parent'}, `} label="WhatsApp parent" />
         <Link href={`/admin/crm/students/${s.id}/card`} className={btnSecondary}>ID card</Link>
         {billing && !gone && <Link href={`/admin/crm/invoices/new?student=${s.id}`} className={btnPrimary}>+ Fee invoice</Link>}
@@ -78,7 +78,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
             <ul className="divide-y divide-gray-50">{results.map((r) => <li key={r.t.id}><Link href={`/admin/crm/tests/${r.t.id}`} className="px-5 py-3 flex items-center gap-3 text-sm hover:bg-gray-50"><span className="flex-1 min-w-0"><span className="block font-semibold text-gray-900 truncate">{r.t.name}</span><span className="text-xs text-gray-500">{fmtDate(r.t.date)}</span></span><b>{r.total}/{maxMarks(r.t)}</b><span className="text-xs text-gray-500 w-20 text-right">Rank {r.rank} of {r.of}</span></Link></li>)}</ul>
           )}
         </Panel>
-        <Panel title="Classroom attendance, last 15 days">
+        <Panel title="Classroom attendance, last 15 days" action={<Link href={`/admin/crm/student-attendance?student=${s.id}`} className="text-sm font-semibold text-[#0056D2]">Full record →</Link>}>
           {marks.length === 0 ? <p className="px-5 py-6 text-sm text-gray-500 text-center">No attendance yet.</p> : <ul className="p-4 flex flex-wrap gap-2">{marks.slice(0, 15).map((m) => { const st = statusMeta(STUDENT_ATTENDANCE, m.status); return <li key={m.date} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold" style={{ color: st.color, background: st.bg }}>{fmtDate(m.date).slice(0, 6)} · {st.label}</li>; })}</ul>}
         </Panel>
         {record && <AppPanels r={record} billing={billing} />}

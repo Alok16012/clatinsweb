@@ -4,7 +4,7 @@ import { deleteRow, deleteRows, getRow, insertRow, insertRows, leadPaid, listInv
 import { batchChoices, sameText } from './lists';
 import { websitePrograms } from './listStore';
 import { isDate } from './office';
-import { DELETED, STUDENT_ATTENDANCE, STUDENT_STATUSES, type Batch, type OfflineTest, type Student, type StudentMark, type StudentName, type TestMark } from './students';
+import { DELETED, STUDENT_ATTENDANCE, STUDENT_STATUSES, type Batch, type OfflineTest, type Shift, type Student, type StudentMark, type StudentName, type TestMark } from './students';
 
 /** Storage and checks for offline students, batches, attendance and tests. */
 
@@ -17,20 +17,34 @@ const digits = (v: string) => v.replace(/\D/g, '');
 
 const toBatch = (b: Batch): Batch => ({
   id: Number(b.id), name: b.name, course: b.course ?? '', room: b.room ?? '', capacity: Number(b.capacity) || 0,
-  start_date: b.start_date ?? '', end_date: b.end_date ?? '', timetable: list(b.timetable), active: b.active !== false,
+  start_date: b.start_date ?? '', end_date: b.end_date ?? '', shifts: list(b.shifts), timetable: list(b.timetable), active: b.active !== false,
 });
 export const listBatches = async () => (await listRows<Batch>('student_batches')).map(toBatch).sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
 
 export async function saveBatch(id: number | null, b: Record<string, unknown>): Promise<Batch> {
   const all = await listBatches();
   if (id !== null && !all.some((x) => x.id === id)) throw new StoreError('Batch not found', 404);
-  const time = /^([01]\d|2[0-3]):[0-5]\d$/;
-  const timetable = list<Record<string, unknown>>(b.timetable).slice(0, 100).map((c) => ({ day: Number(c?.day), from: text(c?.from, 5), to: text(c?.to, 5), subject: text(c?.subject, 80), teacher: text(c?.teacher, 80) }));
+  const before = all.find((x) => x.id === id), time = /^([01]\d|2[0-3]):[0-5]\d$/;
+  const shifts: Shift[] = (b.shifts === undefined ? before?.shifts ?? [] : list<Record<string, unknown>>(b.shifts)).slice(0, 30)
+    .map((s) => ({ id: text(s?.id, 20), name: text(s?.name, 40), from: text(s?.from, 5), to: text(s?.to, 5) })).sort((x, y) => x.from.localeCompare(y.from));
+  if (shifts.some((s) => !s.name || !time.test(s.from) || !time.test(s.to) || s.from >= s.to)) throw new StoreError('Every shift needs a name, a start time and a later end time', 400);
+  if (shifts.some((s, i) => !/^[a-z0-9]{6,20}$/.test(s.id) || shifts.some((x, j) => j !== i && (x.id === s.id || sameText(x.name, s.name))))) throw new StoreError('Two shifts of one batch cannot have the same name', 400);
+  const dropped = (before?.shifts ?? []).filter((s) => !shifts.some((x) => x.id === s.id));
+  if (dropped.length) {
+    const inside = (await listStudents()).filter((s) => s.batch_id === id && s.status === 'active'), busy = dropped.find((x) => inside.some((s) => s.shift === x.id));
+    if (busy) throw new StoreError(`Students are in the ${busy.name} shift. Move them to another shift first.`, 409);
+  }
+  const timetable = list<Record<string, unknown>>(b.timetable).slice(0, 200).map((c) => {
+    const shift = shifts.find((s) => s.id === c?.shift), own = !shift || c?.own === true;
+    return { day: Number(c?.day), from: own ? text(c?.from, 5) : shift.from, to: own ? text(c?.to, 5) : shift.to, subject: text(c?.subject, 80), teacher: text(c?.teacher, 80), ...(shift ? { shift: shift.id, ...(own ? { own } : {}) } : {}) };
+  });
   if (timetable.some((c) => !(c.day >= 1 && c.day <= 7) || !time.test(c.from) || !time.test(c.to) || c.from >= c.to)) throw new StoreError('Every class needs a start time and a later end time', 400);
   const row = {
     name: text(b.name, 80), course: text(b.course), room: text(b.room, 60), capacity: Math.max(0, Math.floor(Number(b.capacity) || 0)),
     start_date: day(b.start_date, 'Start date'), end_date: day(b.end_date, 'End date'), active: b.active !== false,
     timetable: timetable.sort((x, y) => x.day - y.day || x.from.localeCompare(y.from)),
+    // Left out while there are none, so batches can be saved before the shifts SQL is run.
+    ...(shifts.length || before?.shifts.length ? { shifts } : {}),
   };
   if (!row.name) throw new StoreError('Batch name is required', 400);
   if (all.some((x) => x.id !== id && x.name.toLowerCase() === row.name.toLowerCase())) throw new StoreError('A batch with this name already exists', 409);
@@ -62,7 +76,7 @@ export async function deleteBatch(id: number): Promise<void> {
 
 const toStudent = (s: Student): Student => ({
   id: Number(s.id), created_at: s.created_at, roll: s.roll, name: s.name, phone: s.phone ?? '', email: s.email ?? '', dob: s.dob ?? '', guardian_name: s.guardian_name ?? '',
-  guardian_phone: s.guardian_phone ?? '', address: s.address ?? '', school: s.school ?? '', target: s.target ?? '', batch_id: s.batch_id ? Number(s.batch_id) : null,
+  guardian_phone: s.guardian_phone ?? '', address: s.address ?? '', school: s.school ?? '', target: s.target ?? '', batch_id: s.batch_id ? Number(s.batch_id) : null, shift: s.shift ?? '',
   joined: s.joined ?? '', status: s.status || 'active', left_on: s.left_on ?? '', documents: list(s.documents), kit: list(s.kit), notes: s.notes ?? '', lead_id: s.lead_id ? Number(s.lead_id) : null,
 });
 /** Deleted students too: for old records, free roll numbers and the Deleted list. */
@@ -71,7 +85,7 @@ export const listStudents = async () => (await allStudents()).filter((s) => s.st
 export const getStudent = async (id: number) => { const s = Number.isInteger(id) ? await getRow<Student>('offline_students', id) : null; return s ? toStudent(s) : null; };
 /** For teachers: no phone numbers, addresses or notes. */
 export const listStudentNames = async (): Promise<StudentName[]> =>
-  (await listStudents()).map(({ id, roll, name, batch_id, joined, status }) => ({ id, roll, name, batch_id, joined, status }));
+  (await listStudents()).map(({ id, roll, name, batch_id, shift, joined, status }) => ({ id, roll, name, batch_id, shift, joined, status }));
 
 function studentRow(b: Record<string, unknown>) {
   // 'pending' is only set and cleared by the verify step below.
@@ -107,6 +121,12 @@ async function withRoll<T>(rows: Record<string, unknown>[], save: () => Promise<
 
 const checkBatch = async (id: number | null) => { if (id && !(await getRow('student_batches', id))) throw new StoreError('Batch not found', 404); };
 
+/** Puts the chosen shift on the row if it is one of the row's batch, else none. Not written while there is nothing to write. */
+async function setShift(row: Record<string, unknown>, wanted: unknown, before = ''): Promise<void> {
+  const shift = wanted ? (await listBatches()).find((b) => b.id === row.batch_id)?.shifts.find((s) => s.id === wanted)?.id ?? '' : '';
+  if (shift || before) row.shift = shift;
+}
+
 export async function admitStudent(b: Record<string, unknown>, leadId: number | null): Promise<Student> {
   const row: Record<string, unknown> = { ...studentRow(b), lead_id: leadId };
   await checkBatch(row.batch_id as number | null);
@@ -116,6 +136,7 @@ export async function admitStudent(b: Record<string, unknown>, leadId: number | 
   const twin = all.find((s) => s.name.toLowerCase() === String(row.name).toLowerCase() && [s.phone, s.guardian_phone].some((p) => p && [row.phone, row.guardian_phone].includes(p)));
   if (twin && !b.allow_duplicate) throw new StoreError(`${twin.name} is already a student (${twin.roll})`, 409);
   if ('batch_name' in b) row.batch_id = await batchIdFor(b.batch_name);
+  await setShift(row, b.shift);
   await addWithRoll([row]);
   const student = (await listStudents()).find((s) => s.roll === row.roll)!;
   if (leadId) {
@@ -163,6 +184,7 @@ export async function verifyStudent(id: number, b: Record<string, unknown>): Pro
     const row: Record<string, unknown> = studentRow({ ...before, ...b, status: 'active' });
     if ('batch_name' in b) row.batch_id = await batchIdFor(b.batch_name);
     else await checkBatch(row.batch_id as number | null);
+    await setShift(row, 'shift' in b ? b.shift : before.shift, before.shift);
     const student = toStudent(await withRoll([row], () => updateRow<Student>('offline_students', id, row)));
     if (before.lead_id) { await logActivity(before.lead_id, 'Status', `Admission checked: roll no. ${student.roll}`); await linkBills(before.lead_id, id); }
     return student;
@@ -187,6 +209,7 @@ export async function editStudent(id: number, b: Record<string, unknown>): Promi
   if (before.status === 'pending') Object.assign(row, { status: 'pending', left_on: '' });
   if ('batch_name' in b) row.batch_id = await batchIdFor(b.batch_name);
   else if (row.batch_id !== before.batch_id) await checkBatch(row.batch_id);
+  await setShift(row, 'shift' in b ? b.shift : before.shift, before.shift);
   return toStudent(await updateRow<Student>('offline_students', id, row));
 }
 
@@ -211,7 +234,16 @@ export async function changeStudents(ids: unknown, b: Record<string, unknown>): 
     await set({ status: 'active', left_on: '' });
   } else {
     before = before.filter((s) => s.status !== 'pending');
-    if (b.action === 'batch') await set({ batch_id: await batchIdFor(b.value) });
+    if (b.action === 'batch') {
+      const batch_id = await batchIdFor(b.value), moved = before.filter((s) => s.shift && s.batch_id !== batch_id).map((s) => s.id);
+      await set({ batch_id });
+      if (moved.length) await updateRows('offline_students', 'id', moved, { shift: '' });
+    } else if (b.action === 'shift') {
+      const batch = (await listBatches()).find((x) => x.shifts.some((s) => s.id === b.value)), out = before.filter((s) => s.batch_id !== batch?.id);
+      if (!batch) throw new StoreError('Shift not found', 404);
+      if (out.length) throw new StoreError(`Not in ${batch.name}: ${out.slice(0, 5).map((s) => s.name).join(', ')}. Move them to the batch first.`, 409);
+      await set({ shift: b.value });
+    }
     else if (b.action === 'status' && STUDENT_STATUSES.some((s) => s.value === b.value && s.value !== 'pending')) await set({ status: b.value, left_on: b.value === 'active' ? '' : todayISO() });
     else throw new StoreError('Choose what to change', 400);
   }
@@ -244,7 +276,7 @@ export async function importStudents(input: unknown): Promise<{ added: number; s
 /* ── Attendance ──────────────────────────────────────────────────────────── */
 
 export const listStudentMarks = async (range?: { from: string; to: string }): Promise<StudentMark[]> =>
-  (await listRows<StudentMark>('student_attendance', range && { column: 'date', ...range })).map((m) => ({ student_id: Number(m.student_id), batch_id: Number(m.batch_id), date: m.date, status: m.status }));
+  (await listRows<StudentMark>('student_attendance', range && { column: 'date', ...range })).map((m) => ({ student_id: Number(m.student_id), batch_id: Number(m.batch_id), date: m.date, status: m.status, shift: m.shift ?? '' }));
 
 /** Saves one batch for one day. An empty status goes back to "not marked". */
 export async function saveStudentAttendance(b: Record<string, unknown>): Promise<StudentMark[]> {
@@ -252,15 +284,21 @@ export async function saveStudentAttendance(b: Record<string, unknown>): Promise
   if (!isDate(date)) throw new StoreError('Date is not valid', 400);
   if (date > todayISO()) throw new StoreError('Attendance cannot be marked for a future date', 400);
   if (!batch_id || !(await getRow('student_batches', batch_id))) throw new StoreError('Choose a batch', 400);
-  const known = new Set((await listStudents()).map((s) => s.id));
-  const marked = new Map<number, Record<string, unknown>>(), cleared = new Set<number>();
+  const known = new Map((await listStudents()).map((s) => [s.id, s]));
+  const before = new Map((await listStudentMarks({ from: date, to: date })).filter((m) => m.batch_id === batch_id).map((m) => [m.student_id, m]));
+  const marked = new Map<number, Record<string, unknown>>(), cleared = new Set<number>(), shifts = new Map<number, string>();
   for (const r of list<Record<string, unknown>>(b.records)) {
     const student_id = Number(r?.student_id);
-    if (!known.has(student_id)) throw new StoreError('Student not found', 404);
+    const s = known.get(student_id);
+    if (!s) throw new StoreError('Student not found', 404);
     if (!r.status) { cleared.add(student_id); continue; }
     if (!STUDENT_ATTENDANCE.some((s) => s.value === r.status)) throw new StoreError('Unknown attendance status', 400);
     marked.set(student_id, { student_id, batch_id, date, status: r.status, by_name: byName() });
+    // A mark keeps the shift it was made in, also after the student moves to another one.
+    shifts.set(student_id, before.get(student_id)?.shift || (s.batch_id === batch_id ? s.shift : ''));
   }
+  // Every row of one save must have the same columns.
+  if ([...shifts.values()].some(Boolean) || [...before.values()].some((m) => m.shift)) for (const [id, row] of marked) row.shift = shifts.get(id);
   await insertRows('student_attendance', [...marked.values()], ['student_id', 'date']);
   await deleteRows('student_attendance', { date, batch_id }, 'student_id', [...cleared]);
   return (await listStudentMarks({ from: date, to: date })).filter((m) => m.batch_id === batch_id);
@@ -268,7 +306,7 @@ export async function saveStudentAttendance(b: Record<string, unknown>): Promise
 
 /* ── Tests ───────────────────────────────────────────────────────────────── */
 
-const toTest = (t: OfflineTest): OfflineTest => ({ id: Number(t.id), name: t.name, date: t.date, batch_id: t.batch_id ? Number(t.batch_id) : null, sections: list(t.sections), by_name: t.by_name ?? '' });
+const toTest = (t: OfflineTest): OfflineTest => ({ id: Number(t.id), name: t.name, date: t.date, course: t.course ?? '', batch_id: t.batch_id ? Number(t.batch_id) : null, shift: t.shift ?? '', subject: t.subject ?? '', start_time: t.start_time ?? '', end_time: t.end_time ?? '', sections: list(t.sections), by_name: t.by_name ?? '' });
 export const listTests = async () => (await listRows<OfflineTest>('offline_tests')).map(toTest).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
 export const getTest = async (id: number) => { const t = Number.isInteger(id) ? await getRow<OfflineTest>('offline_tests', id) : null; return t ? toTest(t) : null; };
 export const listTestMarks = async (): Promise<TestMark[]> =>
@@ -278,10 +316,18 @@ export async function saveTest(id: number | null, b: Record<string, unknown>): P
   const before = id === null ? null : await getTest(id);
   if (id !== null && !before) throw new StoreError('Test not found', 404);
   const sections = list<Record<string, unknown>>(b.sections).map((s) => ({ name: text(s?.name, 60), max: Number(s?.max) || 0 })).filter((s) => s.name || s.max);
-  const row = { name: text(b.name), date: day(b.date, 'Date') || todayISO(), batch_id: Number(b.batch_id) || null, sections };
+  const row = { name: text(b.name), date: day(b.date, 'Date') || todayISO(), batch_id: 'batch_name' in b ? await batchIdFor(b.batch_name) : Number(b.batch_id) || null, sections };
+  const more: Record<string, string> = { course: text(b.course ?? before?.course), shift: '', subject: text(b.subject ?? before?.subject, 80), start_time: text(b.start_time ?? before?.start_time, 5), end_time: text(b.end_time ?? before?.end_time, 5) };
   if (!row.name) throw new StoreError('Test name is required', 400);
   if (!sections.length || sections.length > 12 || sections.some((s) => !s.name || !(s.max > 0))) throw new StoreError('Every section needs a name and maximum marks', 400);
   await checkBatch(row.batch_id);
+  const clock = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if ([more.start_time, more.end_time].some((t) => t && !clock.test(t))) throw new StoreError('The time is not valid', 400);
+  if (more.end_time && !(more.start_time && more.start_time < more.end_time)) throw new StoreError('The test needs a start time before its end time', 400);
+  const wanted = b.shift ?? before?.shift;
+  if (wanted) more.shift = (await listBatches()).find((x) => x.id === row.batch_id)?.shifts.find((s) => s.id === wanted)?.id ?? '';
+  // Only what is filled in or was before, so a plain test can be saved before the new SQL is run.
+  for (const [k, v] of Object.entries(more)) if (v || before?.[k as 'course']) Object.assign(row, { [k]: v });
   if (before && JSON.stringify(before.sections.map((s) => [s.name, s.max])) !== JSON.stringify(sections.map((s) => [s.name, s.max])) && (await listTestMarks()).some((m) => m.test_id === id)) {
     throw new StoreError('Marks are already entered, so the sections cannot change', 409);
   }

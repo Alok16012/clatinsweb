@@ -8,8 +8,8 @@ import { websitePrograms } from './listStore';
 import { LMS_URL, lmsPool } from './lms';
 import { signLmsToken } from './lmsSso';
 import { utc } from './lmsLeads';
-import { listBatches, listStudents } from './studentStore';
-import { DELETED, type Student } from './students';
+import { listBatches, listStudentMarks, listStudents } from './studentStore';
+import { DELETED, shiftLabel, type Student } from './students';
 import { accountFor } from './accounts';
 
 /**
@@ -31,7 +31,7 @@ const hash = (v: string) => createHash('sha256').update(v).digest('hex');
 const isEmail = (v: string) => /^\S+@\S+\.\S+$/.test(v);
 
 /** Sends one signed request to the LMS. The signature covers this exact body and works once, for a minute. */
-async function send<T>(body: { student?: State; seen?: string[]; held?: string[] }): Promise<T> {
+async function send<T>(body: { student?: State; seen?: string[]; held?: string[]; attendance?: { date: string; marks: { ref: string; status: string; place: string }[] }; notice?: { key: string; to: string; title: string; people: { ref: string; student: string; parent: string }[] } }): Promise<T> {
   const raw = JSON.stringify(body), token = signLmsToken(`/crm:${hash(raw)}`);
   if (!token) throw new StoreError('The app is not connected', 503);
   let res: Response;
@@ -217,3 +217,50 @@ export async function heldPayments(): Promise<HeldPayment[]> {
 }
 /** The office has refunded it or recorded it by hand. */
 export const settleHeld = (id: string) => send({ seen: [id] });
+
+/** Who was told about a day's attendance. `reached` is by student id, and missing when nothing could be sent. */
+export type AttendanceNotice = { ok: boolean; text: string; reached?: Record<string, { student: boolean; parents: number }> };
+
+/**
+ * Tells students and their linked parents what was just saved. The app keeps one notice per person and day,
+ * so sending again changes nothing, a corrected mark corrects the notice, and a cleared one takes it away.
+ * The attendance is saved already, so a failure here is only reported.
+ */
+export async function tellAttendance(b: Record<string, unknown>): Promise<AttendanceNotice> {
+  try {
+    const date = String(b.date), batch_id = Number(b.batch_id);
+    const [batches, marks] = await Promise.all([listBatches(), listStudentMarks({ from: date, to: date })]), batch = batches.find((x) => x.id === batch_id);
+    const told = (Array.isArray(b.records) ? b.records : []).map((r) => {
+      const m = marks.find((x) => x.student_id === Number(r.student_id)), shift = batch?.shifts.find((s) => s.id === m?.shift);
+      return { ref: String(Number(r.student_id)), status: m?.status ?? '', place: [batch?.name, shift && shiftLabel(shift)].filter(Boolean).join(', ') };
+    });
+    const { attendance: reached } = await send<{ attendance?: AttendanceNotice['reached'] }>({ attendance: { date, marks: told } });
+    if (!reached) return { ok: false, text: 'Saved, but the app cannot show attendance notices until its own update is live. Use WhatsApp for now.' };
+    const now = told.filter((t) => t.status), students = now.filter((t) => reached[t.ref]?.student).length, parents = now.filter((t) => reached[t.ref]?.parents).length;
+    return { ok: true, reached, text: `App notifications: ${students} of ${now.length} students and the parents of ${parents}.${students < now.length || parents < now.length ? ' The rest have no app login, so tell them on WhatsApp.' : ''}` };
+  } catch (e) {
+    console.error('[attendance notice]', e);
+    return { ok: false, text: `Saved, but no notification went out: ${e instanceof StoreError ? e.message : 'something went wrong'}. Try “Send notifications” again, or use WhatsApp.` };
+  }
+}
+
+/** Sends one written message to students, their linked parents, or both, as a notice in the app. */
+export async function tellPeople(b: Record<string, unknown>): Promise<AttendanceNotice> {
+  const to = ['all', 'student', 'parent'].find((x) => x === b.to), title = String(b.title ?? '').trim().slice(0, 100), text = String(b.text ?? '').trim().slice(0, 1000);
+  const ids = new Set((Array.isArray(b.ids) ? b.ids : []).map(Number));
+  if (!to || !title || !text) throw new StoreError('Write a title and a message', 400);
+  if (/\[[^\]]+\]/.test(text)) throw new StoreError('Fill in the parts in [brackets] first', 400);
+  const people = (await listStudents()).filter((s) => ids.has(s.id) && s.status === 'active');
+  if (!people.length || people.length > 1000) throw new StoreError('Choose between 1 and 1000 students', 400);
+  const fill = (s: Student, name: string) => text.replaceAll('{to}', name).replaceAll('{name}', s.name), key = hash(JSON.stringify([to, title, text, Date.now()])).slice(0, 16);
+  const reached: NonNullable<AttendanceNotice['reached']> = {};
+  // In parts, so a long message to everyone stays within what the app takes at once.
+  for (let i = 0; i < people.length; i += 50) {
+    const r = await send<{ notice?: AttendanceNotice['reached'] }>({ notice: { key, to, title, people: people.slice(i, i + 50).map((s) => ({ ref: String(s.id), student: fill(s, s.name), parent: fill(s, s.guardian_name || 'Parent') })) } });
+    if (!r.notice) return { ok: false, text: 'The app cannot show these notices until its own update is live. Use WhatsApp for now.' };
+    Object.assign(reached, r.notice);
+  }
+  const all = Object.values(reached), students = all.filter((x) => x.student).length, parents = all.filter((x) => x.parents).length;
+  const missing = (to !== 'parent' && students < people.length) || (to !== 'student' && parents < people.length);
+  return { ok: true, reached, text: `Sent in the app to ${[to !== 'parent' && `${students} of ${people.length} students`, to !== 'student' && `the parents of ${parents} of ${people.length}`].filter(Boolean).join(' and ')}.${missing ? ' The rest have no app login, so use WhatsApp for them.' : ''}` };
+}

@@ -8,11 +8,13 @@ import { inr, refundedOf } from '@/lib/crm';
 import { btnPrimary, DbNotice, PageHeader, StatCard } from '@/components/admin/AdminUI';
 import InvoicesList from './InvoicesList';
 import { syncAppFirst } from '@/lib/appSync';
+import { invoicePlaces } from '@/lib/invoicePlace';
 
 export default async function InvoicesPage() {
   const who = await requirePage('billing');
   await syncAppFirst();
   const { invoices, warning } = await loadCrm('invoices');
+  const { options, places } = await invoicePlaces(invoices);
   const live = invoices.filter((i) => i.status !== 'cancelled');
   const billed = live.reduce((s, i) => s + i.total, 0);
   const collected = live.reduce((s, i) => s + i.paid, 0);
@@ -29,7 +31,7 @@ export default async function InvoicesPage() {
         <StatCard label="Collected" value={inr(collected)} hint={refunded ? `${inr(refunded)} refunded in all` : undefined} tone="#0F7A4E" />
         <StatCard label="Outstanding" value={inr(billed - collected)} tone="#B42318" />
       </div>}
-      <Suspense><InvoicesList invoices={invoices} /></Suspense>
+      <Suspense><InvoicesList invoices={invoices} options={options} places={places} admin={who.admin} /></Suspense>
     </div>
   );
 }
