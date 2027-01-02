@@ -21,7 +21,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ lead?: string; app?: string; batch?: string }> }) {
   const who = await requirePage('students');
-  after(syncApp);
+  after(() => syncApp());
   const q = await searchParams;
   const billing = can(who, 'billing');
   let students: Student[] = [], deleted: Student[] = [], batches: Batch[] = [], warning: string | undefined;

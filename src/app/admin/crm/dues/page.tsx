@@ -1,6 +1,6 @@
 import { DbNotice, PageHeader } from '@/components/admin/AdminUI';
 import { requirePage } from '@/lib/auth';
-import { feeDues, overdueAmount, type Invoice } from '@/lib/crm';
+import { feeDues, lateFine, overdueAmount, type Invoice } from '@/lib/crm';
 import { listInvoices, settingsOrDefault } from '@/lib/crmStore';
 import { docPath } from '@/lib/docLink';
 import { DELETED, parentPhone } from '@/lib/students';
@@ -21,7 +21,7 @@ export default async function DuesPage() {
     const dues = feeDues(i);
     if (!dues.length) return [];
     const s = students.find((x) => x.id === i.student_id);
-    return [{ id: i.id, number: i.number, name: i.bill_name, phone: i.bill_phone || (s ? parentPhone(s) : ''), batch: batches.find((b) => b.id === s?.batch_id)?.name ?? '', dues, overdue: overdueAmount(i), path: docPath('i', i.id), deleted: s?.status === DELETED.value }];
+    return [{ id: i.id, number: i.number, name: i.bill_name, phone: i.bill_phone || (s ? parentPhone(s) : ''), batch: batches.find((b) => b.id === s?.batch_id)?.name ?? '', dues, overdue: overdueAmount(i), fine: lateFine(i, inst), path: docPath('i', i.id), deleted: s?.status === DELETED.value }];
   });
   return (
     <div className="max-w-7xl">

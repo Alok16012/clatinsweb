@@ -21,7 +21,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     const current = await load(params);
     const b = (await req.json()) as Partial<Invoice>;
     // Payments never come from this form, so an old open tab can't wipe one out.
-    const row = invoiceRow({ ...current, ...b, payments: current.payments, refunds: current.refunds, receipt_seq: (current as { receipt_seq?: number }).receipt_seq }, current.number, current.payments, !!current.installments?.length);
+    const row = invoiceRow({ ...current, ...b, payments: current.payments, refunds: current.refunds, waivers: current.waivers, receipt_seq: (current as { receipt_seq?: number }).receipt_seq }, current.number, current.payments, !!current.installments?.length);
     const inv = normalizeInvoice(await updateRow<Invoice>('invoices', current.id, row));
     after(() => syncBills(current, inv));
     if (inv.status !== current.status && [inv.status, current.status].includes('cancelled')) {
@@ -39,7 +39,7 @@ export async function DELETE(req: Request, { params }: Ctx) {
     await deleteRow('invoices', inv.id);
     after(() => syncBills(inv));
     if (inv.quotation_id) await updateRow('quotations', inv.quotation_id, { status: 'accepted', invoice_id: null }).catch(() => {});
-    await logActivity(inv.lead_id, 'Invoice', `Invoice ${inv.number} deleted${inv.payments.length ? ` with ${inr(inv.paid)} of payments` : ''}`);
+    await logActivity(inv.lead_id, 'Invoice', `Invoice ${inv.number} deleted${inv.payments.length ? ` with ${inr(inv.payments.reduce((s, p) => s + p.amount, 0))} of payments` : ''}`);
     return { success: true };
   });
 }

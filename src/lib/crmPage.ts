@@ -8,7 +8,7 @@ import { listBatches } from './studentStore';
 /** What both editors need: the institute settings. */
 export async function editorData() {
   const settings = await settingsOrDefault();
-  return { settings, props: { homeState: settings.state, instituteName: settings.name } };
+  return { settings, props: { homeState: settings.state, instituteName: settings.name, fineRule: { fine_per_day: settings.fine_per_day, fine_max: settings.fine_max, fine_from: settings.fine_from } } };
 }
 
 /** A blank document, filled in from a lead when one is given. */

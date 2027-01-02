@@ -1,7 +1,7 @@
 import QRCode from 'qrcode';
 import type { ReactNode } from 'react';
 import {
-  amountInWords, billTotals, discountLines, discountName, feeDues, fmtDate, inr, INVOICE_STATUSES, invoiceTotals, QUOTE_STATUSES, quoteStatus, statusMeta, taxLines,
+  amountInWords, billTotals, discountLines, discountName, feeDues, fmtDate, inr, INVOICE_STATUSES, invoiceTotals, lateFine, lateFines, lateSum, QUOTE_STATUSES, quoteStatus, statusMeta, taxLines, todayISO,
   type CrmSettings, type Invoice, type InvoicePayment, type Refund, type Quotation,
 } from '@/lib/crm';
 
@@ -162,6 +162,7 @@ async function PayBox({ s, amount, reference }: { s: CrmSettings; amount: number
 export function InvoiceDocument({ inv, s, place = [] }: { inv: Invoice; s: CrmSettings; /** Course, batch and shift, with their headings. */ place?: [string, string][] }) {
   const t = invoiceTotals(inv);
   const cancelled = t.status === 'cancelled';
+  const fine = lateFine(inv, s), now = Math.round((t.balance + fine) * 100) / 100;
   const dues = feeDues(inv), next = t.total > 0 ? dues[0]?.date || inv.due_date : '';
   const plan = cancelled ? [] : [...(inv.installments ?? [])].sort((a, b) => a.date.localeCompare(b.date));
   return (
@@ -173,13 +174,14 @@ export function InvoiceDocument({ inv, s, place = [] }: { inv: Invoice; s: CrmSe
         {!cancelled && (
           <div className="sm:text-right print:text-right shrink-0">
             <div className={caption}>Balance due</div>
-            <div className="text-[24px] font-bold leading-tight" style={{ color: t.balance > 0 ? '#B42318' : '#0F7A4E' }}>{money(t.balance)}</div>
+            <div className="text-[24px] font-bold leading-tight" style={{ color: t.balance > 0 ? '#B42318' : '#0F7A4E' }}>{money(now)}</div>
+            {fine > 0 && <div>with {money(fine)} late fine till {fmtDate(todayISO())}</div>}
           </div>
         )}
       </section>
       <Items d={inv} s={s} />
       <Totals d={inv} s={s}>
-        {!cancelled && <div className="!mt-2 space-y-1 px-3"><Row k="Paid" v={money(t.paid)} color="#0F7A4E" /><Row k="Balance due" v={money(t.balance)} strong color={t.balance > 0 ? '#B42318' : '#0F7A4E'} /></div>}
+        {!cancelled && <div className="!mt-2 space-y-1 px-3"><Row k="Paid" v={money(t.paid)} color="#0F7A4E" /><Row k="Balance due" v={money(t.balance)} strong color={t.balance > 0 ? '#B42318' : '#0F7A4E'} />{fine > 0 && <><Row k="Late fine till today" v={money(fine)} color="#B42318" /><Row k="To pay with fine" v={money(now)} strong color="#B42318" /></>}</div>}
       </Totals>
       {plan.length > 0 && (
         <section className="mt-6" style={{ breakInside: 'avoid' }}>
@@ -193,6 +195,7 @@ export function InvoiceDocument({ inv, s, place = [] }: { inv: Invoice; s: CrmSe
           </tbody></table>
         </section>
       )}
+      {fine > 0 && <p className="mt-3">Late fine: {lateFines(inv, s).map((f) => `${money(f.fine)} for ${f.days} ${f.days === 1 ? 'day' : 'days'} on the fee due ${fmtDate(f.date)}${f.less > 0 ? ` (after ${money(f.less)} already paid or waived)` : ''}`).join('; ')}. It grows by {money(s.fine_per_day)} a day{s.fine_max > 0 ? `, up to ${money(s.fine_max)} for one instalment` : ''}, until the fee is paid.</p>}
       {inv.payments.length > 0 && (
         <section className="mt-6" style={{ breakInside: 'avoid' }}>
           <div className={caption}>Payments received</div>
@@ -201,7 +204,7 @@ export function InvoiceDocument({ inv, s, place = [] }: { inv: Invoice; s: CrmSe
               {inv.payments.map((p, i) => (
                 <tr key={p.receipt ?? i} className="border-b border-gray-200">
                   <td className="py-1.5 pr-3">{fmtDate(p.date)}</td><td className="py-1.5 pr-3">{p.receipt}</td>
-                  <td className="py-1.5 pr-3">{[p.mode, p.reference].filter(Boolean).join(' · ')}</td><td className="py-1.5 text-right font-semibold tabular-nums">{money(p.amount)}</td>
+                  <td className="py-1.5 pr-3">{[p.mode, p.reference, lateSum(p.late) > 0 && `with ${money(lateSum(p.late))} late fine`].filter(Boolean).join(' · ')}</td><td className="py-1.5 text-right font-semibold tabular-nums">{money(p.amount)}</td>
                 </tr>
               ))}
             </tbody>
@@ -215,7 +218,7 @@ export function InvoiceDocument({ inv, s, place = [] }: { inv: Invoice; s: CrmSe
             <tr key={r.voucher} className="border-b border-gray-200"><td className="py-1.5 pr-3">{fmtDate(r.date)}</td><td className="py-1.5 pr-3">{r.voucher}</td><td className="py-1.5 pr-3">{[r.mode, r.reference].filter(Boolean).join(' · ')}</td><td className="py-1.5 text-right font-semibold tabular-nums">− {money(r.amount)}</td></tr>))}</tbody></table>
         </section>
       )}
-      {!cancelled && <PayBox s={s} amount={t.balance} reference={inv.number} />}
+      {!cancelled && <PayBox s={s} amount={now} reference={inv.number} />}
       <Terms notes={inv.notes} terms={inv.terms} s={s} />
     </Sheet>
   );
@@ -238,13 +241,14 @@ export function QuotationDocument({ q, s }: { q: Quotation; s: CrmSettings }) {
 
 export function ReceiptDocument({ inv, p, s }: { inv: Invoice; p: InvoicePayment; s: CrmSettings }) {
   // What was still due right after this payment, not today's balance.
-  const upTo = inv.payments.slice(0, inv.payments.indexOf(p) + 1).reduce((n, x) => n + x.amount, 0);
+  const upTo = inv.payments.slice(0, inv.payments.indexOf(p) + 1).reduce((n, x) => n + x.amount - lateSum(x.late), 0), fine = lateSum(p.late);
   const total = billTotals(inv).total;
   const lines: [string, string][] = [
     ['Received from', [inv.bill_name, inv.bill_guardian && `(parent / guardian: ${inv.bill_guardian})`].filter(Boolean).join(' ')],
     ['Amount in words', amountInWords(p.amount)],
     ['Payment mode', [p.mode, p.reference].filter(Boolean).join(' · ')],
     ['Towards', inv.items.map((i) => i.description).join(', ')],
+    ...(fine > 0 ? [['Made up of', `${money(p.amount - fine)} fee and ${money(fine)} late fine`] as [string, string]] : []),
     ['Against invoice', `${inv.number} dated ${fmtDate(inv.date)}`],
   ];
   return (
@@ -252,7 +256,7 @@ export function ReceiptDocument({ inv, p, s }: { inv: Invoice; p: InvoicePayment
       <div className="mt-6 flex items-center justify-between rounded px-5 py-4 text-white" style={{ background: BLUE }}><span className="font-semibold">Amount received</span><span className="text-[24px] font-bold">{money(p.amount)}</span></div>
       <table className="mt-5 w-full"><tbody>{lines.map(([k, v]) => <tr key={k} className="border-b border-gray-200 align-top"><td className="w-40 py-2.5 pr-4 text-[#5B6785]">{k}</td><td className="py-2.5 font-semibold" style={{ color: INK }}>{v}</td></tr>)}</tbody></table>
       <div className="mt-5 flex justify-between items-end gap-8">
-        <dl className="w-[260px] space-y-1"><Row k="Invoice total" v={money(total)} /><Row k="Paid so far" v={money(upTo)} color="#0F7A4E" /><Row k="Balance" v={money(Math.max(total - upTo, 0))} strong /></dl>
+        <dl className="w-[260px] space-y-1"><Row k="Invoice total" v={money(total)} /><Row k={fine > 0 ? 'Fee paid so far' : 'Paid so far'} v={money(upTo)} color="#0F7A4E" /><Row k="Balance" v={money(Math.max(total - upTo, 0))} strong /></dl>
         <Signature s={s} />
       </div>
     </Sheet>

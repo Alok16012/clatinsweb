@@ -1,6 +1,6 @@
 /** Team, attendance and accounts: types and pure helpers (safe for client and server). */
 import type { Area } from './access';
-import { inr, todayISO, type Invoice } from './crm';
+import { inr, lateSum, todayISO, type Invoice } from './crm';
 
 /* ── Team ────────────────────────────────────────────────────────────────── */
 
@@ -141,7 +141,7 @@ export function buildLedger(invoices: Invoice[], entries: Entry[], accounts: Mon
   const fees = invoices.flatMap((i) => i.payments.map((p, n): LedgerRow => ({
     key: `p${i.id}-${p.receipt ?? n}`, order: `${p.date} 1 ${pad(i.id)} ${pad(n)}`, voucher: p.receipt ?? i.number, date: p.date, kind: 'income', amount: Number(p.amount) || 0,
     account_id: where(p), to_account_id: null, category: FEES, party: i.bill_name,
-    reference: p.reference, note: [p.mode, closed(i)].filter(Boolean).join(' · '), by: p.by ?? '', invoice_id: i.id, ...(p.receipt ? {} : { at: n }),
+    reference: p.reference, note: [p.mode, lateSum(p.late) > 0 && `with ${inr(lateSum(p.late))} late fine`, closed(i)].filter(Boolean).join(' · '), by: p.by ?? '', invoice_id: i.id, ...(p.receipt ? {} : { at: n }),
   })));
   const refunds = invoices.flatMap((i) => (i.refunds ?? []).map((r, n): LedgerRow => ({
     key: `r${i.id}-${r.voucher}`, order: `${r.date} 3 ${pad(i.id)} ${pad(n)}`, voucher: r.voucher, date: r.date, kind: 'expense', amount: r.amount,

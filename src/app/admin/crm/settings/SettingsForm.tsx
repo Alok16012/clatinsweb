@@ -4,11 +4,12 @@ import { adminApi } from '@/lib/adminApi';
 import { INDIAN_STATES, type CrmSettings } from '@/lib/crm';
 import { btnPrimary, inputCls, labelCls } from '@/components/admin/AdminUI';
 
-type Field = [key: keyof CrmSettings, label: string, kind?: 'area' | 'number' | 'state'];
+type Field = [key: keyof CrmSettings, label: string, kind?: 'area' | 'number' | 'state' | 'date'];
 const SECTIONS: [string, string, Field[]][] = [
   ['Institute', '', [['name', 'Name on documents *'], ['phone', 'Phone'], ['email', 'Email'], ['website', 'Website'], ['address', 'Address', 'area'], ['state', 'State (for GST)', 'state'], ['signatory', 'Signatory name']]],
   ['Tax', 'Leave GSTIN empty and GST at 0 if the institute is not GST registered.', [['gstin', 'GSTIN'], ['pan', 'PAN'], ['sac', 'SAC code'], ['tax_percent', 'Default GST (%)', 'number']]],
   ['Bank and UPI', 'Shown on unpaid invoices. With a UPI ID, invoices also get a scan-to-pay code for the exact balance.', [['account_name', 'Account name'], ['bank_name', 'Bank and branch'], ['account_number', 'Account number'], ['ifsc', 'IFSC'], ['upi_id', 'UPI ID']]],
+  ['Late fine', 'Added by itself for every day an instalment is late, in the CRM and in the app, until the fee is paid. Put 0 a day to switch it off. Days before “Count from” are free, so nobody is charged for the past.', [['fine_per_day', 'Fine for each late day (₹)', 'number'], ['fine_max', 'Most for one instalment (₹, 0 = no limit)', 'number'], ['fine_from', 'Count from', 'date']]],
   ['Defaults for new documents', '', [['quote_valid_days', 'Quotation valid for (days)', 'number'], ['invoice_due_days', 'Invoice due after (days)', 'number'], ['quote_terms', 'Quotation terms', 'area'], ['invoice_terms', 'Invoice terms', 'area']]],
 ];
 
@@ -26,7 +27,7 @@ export default function SettingsForm({ initial }: { initial: CrmSettings }) {
     const p = { className: inputCls, value: String(s[key]), onChange: (e: { target: { value: string } }) => setS({ ...s, [key]: e.target.value }) };
     return (
       <label key={key} className={`block ${kind === 'area' ? 'sm:col-span-2' : ''}`}><span className={labelCls}>{label}</span>
-        {kind === 'area' ? <textarea rows={key === 'address' ? 2 : 4} {...p} /> : kind === 'state' ? <select {...p}>{INDIAN_STATES.map((x) => <option key={x}>{x}</option>)}</select> : <input type={kind === 'number' ? 'number' : 'text'} min={0} step="any" {...p} />}
+        {kind === 'area' ? <textarea rows={key === 'address' ? 2 : 4} {...p} /> : kind === 'state' ? <select {...p}>{INDIAN_STATES.map((x) => <option key={x}>{x}</option>)}</select> : <input type={kind === 'number' || kind === 'date' ? kind : 'text'} min={0} step="any" {...p} />}
       </label>
     );
   };

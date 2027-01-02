@@ -1,7 +1,7 @@
 import { StatCard } from '@/components/admin/AdminUI';
 import { loadBook } from '@/lib/accounts';
-import { feeDues, fmtDate, inr, overdueAmount, todayISO, type Invoice } from '@/lib/crm';
-import { listInvoices } from '@/lib/crmStore';
+import { feeDues, fmtDate, inr, lateFine, lateSum, overdueAmount, todayISO, type Invoice } from '@/lib/crm';
+import { listInvoices, settingsOrDefault } from '@/lib/crmStore';
 import { appPayments } from '@/lib/lmsLeads';
 import { accountBalance, buildLedger, FEES, NOT_PROFIT, sumOf } from '@/lib/office';
 import { before, buckets, change, daysBetween, groupBy, shiftDay, sum, within, type Period } from '@/lib/reports';
@@ -15,11 +15,11 @@ const payments = (invoices: Invoice[]) => invoices.flatMap((i) => i.payments.map
 const refunds = (invoices: Invoice[]) => invoices.flatMap((i) => (i.refunds ?? []).map((r) => ({ ...r, inv: i })));
 
 export async function feeNumbers(p: Period) {
-  const invoices = await listInvoices(), live = invoices.filter((i) => i.status !== 'cancelled'), all = payments(invoices), given = refunds(invoices);
+  const [invoices, rule] = await Promise.all([listInvoices(), settingsOrDefault()]), live = invoices.filter((i) => i.status !== 'cancelled'), all = payments(invoices), given = refunds(invoices);
   const got = all.filter((x) => within(x.date, p)), back = given.filter((x) => within(x.date, p)), prev = before(p), inPrev = (list: { date: string; amount: number }[]) => sum(list.filter((x) => within(x.date, prev)), (x) => x.amount);
   return {
     // Fees given back are taken off, as in Accounts.
-    invoices, live, got, back, received: sum(got, (x) => x.amount), refunded: sum(back, (x) => x.amount), collected: sum(got, (x) => x.amount) - sum(back, (x) => x.amount), earlier: inPrev(all) - inPrev(given),
+    invoices, live, fineOf: (i: Invoice) => lateFine(i, rule), fine: sum(live, (i) => lateFine(i, rule)), got, back, received: sum(got, (x) => x.amount), refunded: sum(back, (x) => x.amount), collected: sum(got, (x) => x.amount) - sum(back, (x) => x.amount), earlier: inPrev(all) - inPrev(given),
     billed: sum(live.filter((i) => within(i.date, p)), (i) => i.total), pending: sum(live, (i) => i.total - i.paid), overdue: sum(live, overdueAmount),
   };
 }
@@ -28,7 +28,7 @@ export const FeeCards = ({ n, p }: { n: Awaited<ReturnType<typeof feeNumbers>>; 
     <StatCard label="Fees received" value={inr(n.collected)} hint={n.refunded ? `${inr(n.received)} received, ${inr(n.refunded)} refunded` : change(n.collected, n.earlier, daysBetween(p.from, p.to))} tone="#0F7A4E" />
     <StatCard label="New invoices made" value={inr(n.billed)} hint={`${n.live.filter((i) => within(i.date, p)).length} invoices`} />
     <StatCard label="Still to receive (today)" value={inr(n.pending)} hint={`${n.live.filter((i) => i.total > i.paid).length} students have a balance`} tone="#A1450F" />
-    <StatCard label="Overdue (today)" value={inr(n.overdue)} hint={`${n.live.filter((i) => overdueAmount(i) > 0).length} invoices are late`} tone="#B42318" />
+    <StatCard label="Overdue (today)" value={inr(n.overdue)} hint={`${n.live.filter((i) => overdueAmount(i) > 0).length} invoices are late${n.fine ? `, and ${inr(n.fine)} late fine` : ''}`} tone="#B42318" />
   </div>
 );
 export const FeeChart = ({ n, p }: { n: Awaited<ReturnType<typeof feeNumbers>>; p: Period }) => {
@@ -45,6 +45,10 @@ export async function FeesReport({ p }: { p: Period }) {
   const parts = n.live.flatMap(feeDues), late = parts.filter((d) => d.date && d.date < today);
   const range = (a: number, b: number) => sum(late.filter((d) => age(d.date) >= a && age(d.date) <= b), (d) => d.amount);
   const coming = (a: number, b: number) => sum(parts.filter((d) => d.date >= shiftDay(today, a) && d.date <= shiftDay(today, b)), (d) => d.amount);
+  const fines = n.invoices.flatMap((i) => [
+    ...i.payments.filter((x) => lateSum(x.late) > 0).map((x) => ({ i, ...x, what: x.receipt ?? i.number, reason: '', got: lateSum(x.late), let: 0 })),
+    ...(i.waivers ?? []).map((x) => ({ i, ...x, what: i.number, got: 0, let: lateSum(x.late) })),
+  ]).filter((x) => within(x.date, p)).sort((a, b) => b.date.localeCompare(a.date)).map((x) => [x.i.bill_name, fmtDate(x.date), x.what, x.by || 'Main admin', x.reason, x.got, x.let]);
   const perBatch = groupBy(n.live, batchOf, (i) => i.total);
   return (
     <div className="space-y-6">
@@ -61,10 +65,11 @@ export async function FeesReport({ p }: { p: Period }) {
       </div>
       <ReportTable title="Fee by batch (all time)" file={`fee-by-batch-${today}`} total cols={[{ name: 'Batch' }, { name: 'Invoices', kind: 'number' }, { name: 'Total fee', kind: 'money' }, { name: 'Received', kind: 'money' }, { name: 'Balance', kind: 'money' }, { name: 'Overdue', kind: 'money' }]}
         rows={perBatch.map((b) => [b.label, b.rows.length, b.value, sum(b.rows, (i) => i.paid), sum(b.rows, (i) => i.total - i.paid), sum(b.rows, overdueAmount)])} empty="No invoices yet." />
-      <ReportTable title="Who still has to pay" file={`fee-pending-${today}`} total cols={[{ name: 'Student' }, { name: 'Invoice' }, { name: 'Batch' }, { name: 'Total', kind: 'money' }, { name: 'Paid', kind: 'money' }, { name: 'Balance', kind: 'money' }, { name: 'Overdue', kind: 'money' }, { name: 'Oldest due' }]}
-        rows={due.map(({ i, balance, late: l, oldest }) => [i.bill_name, i.number, batchOf(i), i.total, i.paid, balance, l, oldest ? fmtDate(oldest) : ''])} empty="Every fee is paid." />
+      <ReportTable title="Who still has to pay" file={`fee-pending-${today}`} total cols={[{ name: 'Student' }, { name: 'Invoice' }, { name: 'Batch' }, { name: 'Total', kind: 'money' }, { name: 'Paid', kind: 'money' }, { name: 'Balance', kind: 'money' }, { name: 'Overdue', kind: 'money' }, { name: 'Late fine', kind: 'money' }, { name: 'Oldest due' }]}
+        rows={due.map(({ i, balance, late: l, oldest }) => [i.bill_name, i.number, batchOf(i), i.total, i.paid, balance, l, n.fineOf(i), oldest ? fmtDate(oldest) : ''])} empty="Every fee is paid." />
       <ReportTable title="Receipts" file={`receipts-${tag}`} total cols={[{ name: 'Student' }, { name: 'Date' }, { name: 'Receipt' }, { name: 'Paid by' }, { name: 'Reference' }, { name: 'Received by' }, { name: 'Amount', kind: 'money' }]}
         rows={[...n.got].sort((a, b) => b.date.localeCompare(a.date)).map((g) => [g.inv.bill_name, fmtDate(g.date), g.receipt ?? g.inv.number, g.mode, g.reference, g.by || 'Main admin', g.amount])} />
+      {fines.length > 0 && <ReportTable title="Late fines received and waived" file={`late-fines-${tag}`} total cols={[{ name: 'Student' }, { name: 'Date' }, { name: 'Receipt' }, { name: 'By' }, { name: 'Reason' }, { name: 'Received', kind: 'money' }, { name: 'Waived', kind: 'money' }]} rows={fines} />}
       {n.back.length > 0 && <ReportTable title="Refunds" file={`refunds-${tag}`} total cols={[{ name: 'Student' }, { name: 'Date' }, { name: 'Voucher' }, { name: 'Given by' }, { name: 'Reason' }, { name: 'Recorded by' }, { name: 'Amount', kind: 'money' }]} rows={n.back.map((g) => [g.inv.bill_name, fmtDate(g.date), g.voucher, g.mode, g.reason, g.by || 'Main admin', g.amount])} />}
       {app && <ReportTable title="Paid inside the app (separate from the fees above)" file={`app-payments-${tag}`} total cols={[{ name: 'Student' }, { name: 'Date' }, { name: 'Course' }, { name: 'Paid by' }, { name: 'Invoice' }, { name: 'Amount', kind: 'money' }]} rows={app.map((a) => [a.name, fmtDate(a.date), a.course, a.method, a.invoice, a.amount])} />}
     </div>

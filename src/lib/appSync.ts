@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { after } from 'next/server';
 import { actor } from './actor';
-import { feeDues, inr, invoiceTotals, type Invoice } from './crm';
-import { deleteRows, getRow, insertRows, invoiceRow, listInvoices, listRows, logActivity, normalizeInvoice, StoreError, updateRow } from './crmStore';
+import { feeDues, fineTerms, inr, invoiceTotals, lateFines, spreadFine, type FineRule, type Invoice } from './crm';
+import { deleteRows, getRow, insertRows, invoiceRow, listInvoices, listRows, logActivity, getSettings, normalizeInvoice, settingsOrDefault, StoreError, updateRow } from './crmStore';
 import { sameText } from './lists';
 import { websitePrograms } from './listStore';
 import { LMS_URL, lmsPool } from './lms';
@@ -21,9 +21,9 @@ import type { Ask } from './syllabus';
  */
 
 /** A fee paid in the app that is not on an invoice yet. */
-type AppPaid = { id: string; bill: string; amount: number; date: string; method: string; reference: string };
+type AppPaid = { id: string; bill: string; /** With the fine. */ amount: number; fine?: number; date: string; method: string; reference: string };
 type Answer = { email: string; created: boolean; batch: 'ok' | 'none' | 'missing' | 'nocourse'; waiting: AppPaid[] };
-type Bill = { id: string; number: string; dues: { date: string; amount: number }[] };
+type Bill = { id: string; number: string; dues: { date: string; amount: number; /** The app counts the days itself, so the fine grows there without another message. */ fine?: { day: number; max: number; start: string; less: number } }[] };
 type State = { ref: string; name: string; email: string; phone: string; batch: string; course: string; active: boolean; gone?: boolean; bills: Bill[]; hash: string };
 /** How a student's app login is doing, in words for the office. */
 export type AppLogin = { ok: boolean; text: string };
@@ -51,10 +51,10 @@ export async function askSyllabus<T>(ask: Ask): Promise<T> {
   return syllabus;
 }
 
-type Office = { batches: { id: number; name: string; course: string }[]; places: Awaited<ReturnType<typeof websitePrograms>>; invoices: Invoice[] };
+type Office = { batches: { id: number; name: string; course: string }[]; places: Awaited<ReturnType<typeof websitePrograms>>; invoices: Invoice[]; rule: FineRule };
 const office = async (): Promise<Office> => {
-  const [batches, places, invoices] = await Promise.all([listBatches(), websitePrograms(), listInvoices()]);
-  return { batches, places, invoices };
+  const [batches, places, invoices, rule] = await Promise.all([listBatches(), websitePrograms(), listInvoices(), getSettings()]);
+  return { batches, places, invoices, rule };
 };
 
 function stateOf(s: Student, o: Office): State {
@@ -62,7 +62,15 @@ function stateOf(s: Student, o: Office): State {
   // A classroom batch is named after the website's batch, or belongs to one of its courses.
   const at = batch && (o.places.find((p) => sameText(p.value.slice(0, 80), batch.name)) ?? o.places.find((p) => batch.course && sameText(p.value, batch.course)));
   const bills = o.invoices.filter((i) => i.student_id === s.id).sort((a, b) => a.id - b.id)
-    .map((i) => ({ id: String(i.id), number: i.number, dues: feeDues(i).map((d) => ({ date: d.date || i.date, amount: d.amount })) })).filter((b) => b.dues.length);
+    .map((i) => {
+      // Parts due on the same day share one fine.
+      const terms = new Map(fineTerms(i, o.rule).map((t) => [t.date, t]));
+      return { id: String(i.id), number: i.number, dues: feeDues(i).map((d) => {
+        const t = terms.get(d.date);
+        terms.delete(d.date);
+        return { date: d.date || i.date, amount: d.amount, ...(t ? { fine: { day: o.rule.fine_per_day, max: o.rule.fine_max, start: t.start, less: t.less } } : {}) };
+      }) };
+    }).filter((b) => b.dues.length);
   const state = {
     ref: String(s.id), name: s.name, email: s.email.trim().toLowerCase(), phone: s.phone.replace(/\D/g, '').slice(-10),
     batch: at?.parent ? at.slug ?? '' : '', course: at && !at.parent ? at.slug ?? '' : '', active: s.status !== 'left', bills,
@@ -77,13 +85,14 @@ async function takePayment(p: AppPaid): Promise<boolean> {
   const inv = normalizeInvoice(raw), reference = `App ${p.reference}`;
   if (inv.payments.some((x) => x.reference === reference)) return true;
   // The app asks for whole rupees, so it may take a few paise more than the balance.
-  const { balance } = invoiceTotals(inv);
-  if (inv.status === 'cancelled' || p.amount - balance >= 1) return false;
+  const { balance } = invoiceTotals(inv), fine = Math.max(0, Number(p.fine) || 0), fee = p.amount - fine;
+  if (inv.status === 'cancelled' || fee - balance >= 1) return false;
   // Claimed first, so two people opening the CRM together cannot record it twice.
   const claim = `p:${p.id}`;
   try { await insertRows('lms_leads', [{ lms_id: claim }]); } catch (e) { if (e instanceof StoreError && e.status === 409) return false; throw e; }
   try {
-    const paid = { date: utc(p.date).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }), amount: Math.min(p.amount, balance), mode: 'Online gateway', reference, by: 'Paid in the app', ...(await accountFor('Online gateway')) };
+    const date = utc(p.date).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }), late = fine ? { late: spreadFine(fine, lateFines(inv, await settingsOrDefault(), date), date) } : {};
+    const paid = { date, amount: Math.min(fee, balance) + fine, ...late, mode: 'Online gateway', reference, by: 'Paid in the app', ...(await accountFor('Online gateway')) };
     const saved = normalizeInvoice(await updateRow<Invoice>('invoices', inv.id, invoiceRow({ ...inv, payments: [...inv.payments, paid] }, inv.number, inv.payments)));
     await logActivity(saved.lead_id, 'Payment', `${inr(paid.amount)} paid in the app (${saved.payments.at(-1)?.receipt})`);
     return true;
@@ -181,13 +190,13 @@ async function appLinks(): Promise<Link[] | null> {
   } catch (e) { console.error('[app sync]', (e as Error).message); return null; }
 }
 
-const EVERY = 60_000, AT_ONCE = 12;
+const EVERY = 60_000, FEW = 12;
 let last = 0, running: Promise<void> | null = null;
 
-/** Finds students whose app does not match the CRM and sends a few of them. Runs when the CRM is opened. */
-export function syncApp(): Promise<void> {
-  if (running) return running;
-  if (!lmsPool() || Date.now() - last < EVERY) return Promise.resolve();
+/** Finds students whose app does not match the CRM and sends a few of them. Runs when the CRM is opened, and with a larger number after a change for everyone. */
+export function syncApp(atOnce = FEW): Promise<void> {
+  if (running) return atOnce > FEW ? running.then(() => syncApp(atOnce)) : running;
+  if (!lmsPool() || (atOnce === FEW && Date.now() - last < EVERY)) return Promise.resolve();
   running = alone(async () => {
     const links = await appLinks();
     if (!links) return;
@@ -198,11 +207,11 @@ export function syncApp(): Promise<void> {
       return !why(s) && (l ? l.waiting || l.hash !== stateOf(s, o).hash : s.status === 'active');
     });
     // In a random order, so a few that keep failing never stand in the way of the rest. Payments go first.
-    const todo = wrong.map((s) => ({ s, at: link.get(String(s.id))?.waiting ? 0 : Math.random() + 1 })).sort((a, b) => a.at - b.at).slice(0, AT_ONCE);
+    const todo = wrong.map((s) => ({ s, at: link.get(String(s.id))?.waiting ? 0 : Math.random() + 1 })).sort((a, b) => a.at - b.at).slice(0, atOnce);
     for (let i = 0; i < todo.length; i += 4) {
       await Promise.all(todo.slice(i, i + 4).map(({ s }) => push(s, o).catch((e) => console.error('[app sync]', s.id, (e as Error).message))));
     }
-    for (const l of links.filter((x) => !here.has(x.ref)).slice(0, AT_ONCE)) await releaseStudent({ id: l.ref, name: l.name, email: l.email });
+    for (const l of links.filter((x) => !here.has(x.ref)).slice(0, atOnce)) await releaseStudent({ id: l.ref, name: l.name, email: l.email });
   }).catch((e) => console.error('[app sync]', e)).finally(() => { last = Date.now(); running = null; });
   return running;
 }

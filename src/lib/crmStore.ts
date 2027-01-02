@@ -1,9 +1,9 @@
 import { readJSON, writeJSON } from './dataStore';
 import { isSupabaseConfigured, supabaseAdmin } from './supabase';
 import { byName } from './actor';
-import type { Activity, CrmLead, CrmSettings, Invoice, InvoiceItem, InvoicePayment, Quotation, Refund } from './crm';
+import type { Activity, CrmLead, CrmSettings, Invoice, InvoiceItem, InvoicePayment, LateFine, Quotation, Refund, Waiver } from './crm';
 import { isDate } from './office';
-import { billTotals, cleanDiscounts, discountSum, DEFAULT_SETTINGS, invoiceTotals, inr, QUOTE_STATUSES, refundedOf, todayISO } from './crm';
+import { billTotals, cleanDiscounts, discountSum, DEFAULT_SETTINGS, invoiceTotals, inr, lateSum, QUOTE_STATUSES, refundedOf, todayISO } from './crm';
 
 /**
  * Storage for CRM / LMS records.
@@ -197,13 +197,17 @@ const normalizeBill = (d: Partial<Invoice & Quotation>) => ({
   discount: num(d.discount), tax_percent: num(d.tax_percent), total: num(d.total),
 });
 
+const cleanLate = (v: unknown): LateFine => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([d, n]) => isDate(d) && num(n) > 0).map(([d, n]) => [d, num(n)]));
+
 export const normalizeInvoice = (i: Invoice): Invoice => {
-  const money = (Array.isArray(i.payments) ? i.payments : []) as (InvoicePayment & Partial<Refund> & { refund?: boolean })[];
+  const stored = (Array.isArray(i.payments) ? i.payments : []) as (InvoicePayment & Partial<Refund> & { refund?: boolean; waiver?: boolean })[];
+  const money = stored.filter((p) => !p.waiver);
   return {
     ...i, ...normalizeBill(i),
     quotation_id: i.quotation_id ? Number(i.quotation_id) : null,
     payments: money.filter((p) => !p.refund),
     refunds: i.refunds ?? money.filter((p) => p.refund).map((p) => ({ date: p.date, amount: num(p.amount), mode: p.mode, reference: p.reference ?? '', reason: p.reason ?? '', voucher: p.voucher ?? '', by: p.by, account_id: p.account_id })),
+    waivers: i.waivers ?? (stored.filter((p) => p.waiver) as unknown as Waiver[]).map((w) => ({ id: w.id, date: w.date, reason: w.reason ?? '', by: w.by, late: cleanLate(w.late), ...(w.all ? { all: true } : {}) })),
     paid: num(i.paid),
     // Invoices for ₹0 were saved as unpaid before.
     status: i.status === 'unpaid' && num(i.total) === 0 ? 'paid' : i.status,
@@ -253,7 +257,7 @@ function installmentPlan(v: unknown, total: number) {
 export function invoiceRow(body: Partial<Invoice> & { receipt_seq?: number }, number: string, previous: InvoicePayment[] = [], clearPlan = false) {
   const bill = billRow(body);
   const cleaned = (body.payments ?? [])
-    .map((p) => ({ date: text(p.date) || todayISO(), amount: num(p.amount), mode: text(p.mode) || 'Cash', reference: text(p.reference), receipt: text(p.receipt), ...(text(p.by) ? { by: text(p.by) } : {}), ...(Number(p.account_id) ? { account_id: Number(p.account_id) } : {}) }))
+    .map((p) => ({ date: text(p.date) || todayISO(), amount: num(p.amount), mode: text(p.mode) || 'Cash', reference: text(p.reference), receipt: text(p.receipt), ...(text(p.by) ? { by: text(p.by) } : {}), ...(Number(p.account_id) ? { account_id: Number(p.account_id) } : {}), ...(lateSum(cleanLate(p.late)) ? { late: cleanLate(p.late) } : {}) }))
     .filter((p) => p.amount !== 0);
   if (cleaned.some((p) => p.amount < 0)) throw new StoreError('A payment cannot be negative', 400);
   // Only receipt numbers this invoice already issued are kept; new payments get the next one.
@@ -269,10 +273,10 @@ export function invoiceRow(body: Partial<Invoice> & { receipt_seq?: number }, nu
   // Refund vouchers share the counter of the receipts: CLT-2026-0001-R1, -R2, -RF3.
   const refunds = (body.refunds ?? []).map((r) => ({ ...r, refund: true, voucher: r.voucher || `${number}-RF${++next}` }));
   const back = refundedOf({ refunds });
-  if (back > t.paid) throw new StoreError(`${inr(back)} of this invoice was refunded, so at least that much must stay recorded as received`, 400);
+  if (back > Math.round(payments.reduce((s, p) => s + p.amount, 0) * 100) / 100) throw new StoreError(`${inr(back)} of this invoice was refunded, so at least that much must stay recorded as received`, 400);
   const plan = t.total > 0 ? installmentPlan(body.installments, t.total) : []; // nothing to pay, so no plan
   return {
-    ...bill, payments: [...payments, ...refunds], due_date: plan.at(-1)?.date ?? text(body.due_date), receipt_seq: next,
+    ...bill, payments: [...payments, ...refunds, ...(body.waivers ?? []).map((w) => ({ ...w, waiver: true }))], due_date: plan.at(-1)?.date ?? text(body.due_date), receipt_seq: next,
     // Left out when there is nothing to store, so databases without the column keep working.
     ...(plan.length || clearPlan ? { installments: plan } : {}),
     student_id: body.student_id ? Number(body.student_id) : null,
@@ -364,6 +368,10 @@ export async function saveSettings(body: Record<string, unknown>): Promise<CrmSe
     if (k in body) next[k] = typeof d === 'number' ? Math.max(0, num(body[k])) : text(body[k]);
   }
   next.gstin = String(next.gstin).toUpperCase(); next.pan = String(next.pan).toUpperCase(); next.ifsc = String(next.ifsc).toUpperCase();
+  next.fine_per_day = Math.round(Number(next.fine_per_day)); next.fine_max = Math.round(Number(next.fine_max));
+  if (next.fine_from && !isDate(String(next.fine_from))) throw new StoreError('The first day of the late fine is not a valid date', 400);
+  // Switching it on must not charge people for the past, unless an earlier day is chosen.
+  if (next.fine_per_day && !next.fine_from) next.fine_from = todayISO();
   if (!next.name) throw new StoreError('Institute name is required', 400);
   if (next.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(String(next.gstin))) throw new StoreError('GSTIN should be 15 characters, like 10ABCDE1234F1Z5', 400);
   if (next.ifsc && !/^[A-Z]{4}0[A-Z\d]{6}$/.test(String(next.ifsc))) throw new StoreError('IFSC should be 11 characters, like SBIN0001234', 400);

@@ -16,7 +16,7 @@ import { Badge, btnPrimary, btnSecondary, DbNotice, HubLink, PageHeader, Panel, 
 export default async function CrmHub() {
   const who = await requirePage(...CRM_AREAS);
   const scope = leadScope(who), seesLeads = !!scope, seesBills = can(who, 'billing');
-  after(syncApp);
+  after(() => syncApp());
   await (seesLeads && syncLmsLeads());
   // Only what this person may open is loaded at all.
   const { leads: allLeads, invoices, quotations, warning } = await loadCrm(...(seesLeads ? ['leads' as const] : []), ...(seesBills ? ['invoices' as const, 'quotations' as const] : []));

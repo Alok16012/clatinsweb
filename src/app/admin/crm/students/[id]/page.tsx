@@ -4,8 +4,8 @@ import { Badge, btnPrimary, btnSecondary, PageHeader, Panel, StatCard } from '@/
 import WhatsApp from '@/components/crm/WhatsApp';
 import { can } from '@/lib/access';
 import { requirePage } from '@/lib/auth';
-import { feeDues, fmtDate, inr, INVOICE_STATUSES, invoiceTotals, keptOf, overdueAmount, refundedOf, statusMeta, todayISO } from '@/lib/crm';
-import { listInvoices } from '@/lib/crmStore';
+import { feeDues, fmtDate, inr, INVOICE_STATUSES, invoiceTotals, keptOf, lateFine, overdueAmount, refundedOf, statusMeta, todayISO } from '@/lib/crm';
+import { listInvoices, settingsOrDefault } from '@/lib/crmStore';
 import { attendanceRate, DELETED, maxMarks, parentPhone, rankOf, shiftLabel, STUDENT_ATTENDANCE, STUDENT_STATUSES } from '@/lib/students';
 import { getStudent, listBatches, listStudentMarks, listTestMarks, listTests } from '@/lib/studentStore';
 import CancelAdmission from './CancelAdmission';
@@ -37,7 +37,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
     return mine ? [{ t, total: mine.total, rank: rankOf(mine.total, all), of: all.length }] : [];
   });
   const mine = bills.filter((i) => i.student_id === s.id), live = mine.filter((i) => i.status !== 'cancelled');
-  const balance = live.reduce((n, i) => n + invoiceTotals(i).balance, 0), late = live.reduce((n, i) => n + overdueAmount(i), 0);
+  const balance = live.reduce((n, i) => n + invoiceTotals(i).balance, 0), late = live.reduce((n, i) => n + overdueAmount(i), 0), rule = await settingsOrDefault(), fine = live.reduce((n, i) => n + lateFine(i, rule), 0);
   const next = live.flatMap(feeDues).filter((d) => d.date >= todayISO()).sort((a, b) => a.date.localeCompare(b.date))[0];
   const back = mine.reduce((n, i) => n + refundedOf(i), 0);
   const kept = mine.reduce((n, i) => n + Math.max(0, keptOf(i)), 0);
@@ -60,7 +60,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         <StatCard label="Attendance this month" value={rate(attendanceRate(month))} />
         <StatCard label="Attendance in all" value={rate(attendanceRate(marks))} hint={marks.length ? `Absent on ${marks.filter((m) => m.status === 'absent').length} of ${marks.length} days` : undefined} />
         {billing && <StatCard label="Fee still to pay" value={live.length ? inr(balance) : 'No invoice'} hint={next ? `Next ${inr(next.amount)} on ${fmtDate(next.date)}` : undefined} tone="#07133B" />}
-        {billing && <StatCard label="Overdue now" value={inr(late)} tone={late > 0 ? '#B42318' : '#0F7A4E'} />}
+        {billing && <StatCard label="Overdue now" value={inr(late)} hint={fine > 0 ? `+ ${inr(fine)} late fine till today` : undefined} tone={late > 0 ? '#B42318' : '#0F7A4E'} />}
       </div>
       <div className="grid lg:grid-cols-2 gap-4 items-start">
         <Panel title="Details"><dl className="px-5 py-3 text-sm divide-y divide-gray-50">{info.filter(([, v]) => v).map(([k, v]) => <div key={k} className="py-2 flex gap-4"><dt className="w-32 shrink-0 text-gray-500">{k}</dt><dd className="text-gray-900 whitespace-pre-line min-w-0 break-words">{v}</dd></div>)}</dl></Panel>

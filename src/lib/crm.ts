@@ -96,7 +96,11 @@ export const DISCOUNTS = ['Course discount', 'Scholarship', 'Additional discount
 /** `off` is kept on the first item only: how the bill's discount is made up. */
 export type InvoiceItem = { description: string; qty: number; rate: number; sac?: string; off?: Discount[] };
 /** `receipt` is given once by the server and never reused, so printed receipts stay valid. */
-export type InvoicePayment = { date: string; amount: number; mode: string; reference: string; receipt?: string; by?: string; account_id?: number };
+export type InvoicePayment = { date: string; amount: number; mode: string; reference: string; receipt?: string; by?: string; account_id?: number; late?: LateFine };
+/** A late fine, by the due date it was charged for. Part of a payment's amount, but never of the fee. */
+export type LateFine = Record<string, number>;
+/** A late fine let go. Stored with the payments, like refunds. `all`: this invoice gets no late fine any more. */
+export type Waiver = { id: string; date: string; reason: string; by?: string; late: LateFine; all?: boolean };
 /** Money given back on an invoice. Stored in the same column as the payments, marked `refund`, and split off by normalizeInvoice. */
 export type Refund = { date: string; amount: number; mode: string; reference: string; reason: string; voucher: string; by?: string; account_id?: number };
 
@@ -133,6 +137,7 @@ export type Invoice = BillDoc & {
   paid: number;
   payments: InvoicePayment[];
   refunds?: Refund[];
+  waivers?: Waiver[];
   /** Not there on databases older than create_offline_students.sql. */
   installments?: Installment[];
 };
@@ -150,6 +155,8 @@ export type CrmSettings = {
   account_name: string; bank_name: string; account_number: string; ifsc: string; upi_id: string;
   signatory: string; quote_valid_days: number; invoice_due_days: number;
   invoice_terms: string; quote_terms: string;
+  /** Late fine: ₹ a day for each late instalment (0 = off), the most for one instalment (0 = no limit), and the first day that counts. */
+  fine_per_day: number; fine_max: number; fine_from: string;
 };
 
 export const DEFAULT_SETTINGS: CrmSettings = {
@@ -159,6 +166,7 @@ export const DEFAULT_SETTINGS: CrmSettings = {
   gstin: '', pan: '', sac: '999293', tax_percent: 0,
   account_name: '', bank_name: '', account_number: '', ifsc: '', upi_id: '',
   signatory: '', quote_valid_days: 15, invoice_due_days: 7,
+  fine_per_day: 0, fine_max: 0, fine_from: '',
   invoice_terms: '1. Please quote the invoice number with every payment.\n2. Keep the receipt issued for each payment.\n3. Subject to Patna jurisdiction.',
   quote_terms: '1. Fees are valid until the date shown above.\n2. A seat is confirmed only after the first payment is received.\n3. Batch timing and start date may change; enrolled students are informed in advance.',
 };
@@ -207,10 +215,12 @@ export function taxLines(tax: number, percent: number, billState: string, homeSt
   return [{ label: `CGST @ ${percent / 2}%`, amount: half }, { label: `SGST @ ${percent / 2}%`, amount: r2(tax - half) }];
 }
 
-/** Nothing left to pay counts as paid, also when a scholarship covers the whole fee. */
+export const lateSum = (late?: LateFine) => r2(Object.values(late ?? {}).reduce((s, n) => s + n, 0));
+
+/** `paid` is the fee only, without late fines. Nothing left to pay counts as paid, also when a scholarship covers the whole fee. */
 export function invoiceTotals(inv: Pick<Invoice, 'items' | 'discount' | 'tax_percent' | 'payments' | 'status'>) {
   const t = billTotals(inv);
-  const paid = r2((inv.payments ?? []).reduce((s, p) => s + (Number(p.amount) || 0), 0));
+  const paid = r2((inv.payments ?? []).reduce((s, p) => s + (Number(p.amount) || 0) - lateSum(p.late), 0));
   const balance = r2(t.total - paid);
   const status = inv.status === 'cancelled' ? 'cancelled' : balance <= 0 && (t.total > 0 || (inv.items ?? []).some((it) => it.description)) ? 'paid' : paid > 0 ? 'partial' : 'unpaid';
   return { ...t, paid, balance, status };
@@ -243,6 +253,37 @@ export function feeDues(inv: Payable): Installment[] {
 /** The part whose date has passed. */
 export const overdueAmount = (inv: Payable) => r2(feeDues(inv).reduce((s, d) => s + (d.date && d.date < todayISO() ? d.amount : 0), 0));
 export const isOverdue = (inv: Payable) => overdueAmount(inv) > 0;
+
+export type FineRule = Pick<CrmSettings, 'fine_per_day' | 'fine_max' | 'fine_from'>;
+type Fined = Payable & Pick<Invoice, 'waivers'>;
+const shiftISO = (date: string, days: number) => new Date(Date.parse(date) + days * 864e5).toISOString().slice(0, 10);
+/** The day after which a fee due on `due` starts to cost a fine. */
+const fineStart = (due: string, rule: FineRule) => (rule.fine_from && rule.fine_from > due ? shiftISO(rule.fine_from, -1) : due);
+
+/** How the fine of each unpaid due date is worked out; `less` was already paid or waived. Empty when there is no fine. */
+export function fineTerms(inv: Fined, rule: FineRule): { date: string; start: string; less: number }[] {
+  if (!(rule.fine_per_day > 0) || inv.waivers?.some((w) => w.all)) return [];
+  const less = (date: string) => r2([...(inv.payments ?? []), ...(inv.waivers ?? [])].reduce((s, x) => s + (x.late?.[date] ?? 0), 0));
+  return [...new Set(feeDues(inv).map((d) => d.date).filter(Boolean))].map((date) => ({ date, start: fineStart(date, rule), less: less(date) }));
+}
+/** The late fine on a day, for each late due date. It grows by itself every day until the fee is paid. The app sums the same way. */
+export function lateFines(inv: Fined, rule: FineRule, on = todayISO()): { date: string; days: number; fine: number; less: number }[] {
+  return fineTerms(inv, rule).flatMap(({ date, start, less }) => {
+    const days = Math.round((Date.parse(on) - Date.parse(start)) / 864e5);
+    const fine = r2(Math.min(rule.fine_per_day * days, rule.fine_max || Infinity) - less);
+    return days > 0 && fine > 0 ? [{ date, days, fine, less }] : [];
+  });
+}
+export const lateFine = (inv: Fined, rule: FineRule, on?: string) => r2(lateFines(inv, rule, on).reduce((s, f) => s + f.fine, 0));
+/** Puts an amount on the oldest fines first. Anything more stays on the oldest one. */
+export function spreadFine(amount: number, fines: { date: string; fine: number }[], otherwise: string): LateFine {
+  const late: LateFine = {};
+  let left = amount;
+  for (const f of fines) { const n = Math.min(left, f.fine); if (n > 0) late[f.date] = r2(n); left = r2(left - n); }
+  const first = fines[0]?.date ?? otherwise;
+  if (left > 0) late[first] = r2((late[first] ?? 0) + left);
+  return late;
+}
 
 /** Splits a total into monthly parts; the last one takes the rounding. */
 export function splitFee(total: number, parts: number, first: string): Installment[] {
