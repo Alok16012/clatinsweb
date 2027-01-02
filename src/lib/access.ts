@@ -82,6 +82,7 @@ const API_RULES: [prefix: string, needs: Need[]][] = [
   ['/api/admin/course-categories', ['lms']],
   ['/api/admin/batches', ['lms']],
   ['/api/admin/faculty', ['lms']],
+  ['/api/admin/syllabus', ['lms']],
 ];
 
 /** May this person call this admin API? Any address not listed is for admins only. */

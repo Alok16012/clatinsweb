@@ -11,6 +11,7 @@ import { utc } from './lmsLeads';
 import { listBatches, listStudentMarks, listStudents } from './studentStore';
 import { DELETED, shiftLabel, type Student } from './students';
 import { accountFor } from './accounts';
+import type { Ask } from './syllabus';
 
 /**
  * Keeps the app / LMS in step with the CRM, which owns admissions and fees.
@@ -31,7 +32,7 @@ const hash = (v: string) => createHash('sha256').update(v).digest('hex');
 const isEmail = (v: string) => /^\S+@\S+\.\S+$/.test(v);
 
 /** Sends one signed request to the LMS. The signature covers this exact body and works once, for a minute. */
-async function send<T>(body: { student?: State; seen?: string[]; held?: string[]; attendance?: { date: string; marks: { ref: string; status: string; place: string }[] }; notice?: { key: string; to: string; title: string; people: { ref: string; student: string; parent: string }[] } }): Promise<T> {
+async function send<T>(body: { student?: State; seen?: string[]; held?: string[]; attendance?: { date: string; marks: { ref: string; status: string; place: string }[] }; notice?: { key: string; to: string; title: string; people: { ref: string; student: string; parent: string }[] } ; syllabus?: Ask }): Promise<T> {
   const raw = JSON.stringify(body), token = signLmsToken(`/crm:${hash(raw)}`);
   if (!token) throw new StoreError('The app is not connected', 503);
   let res: Response;
@@ -41,6 +42,13 @@ async function send<T>(body: { student?: State; seen?: string[]; held?: string[]
   const data = await res.json().catch(() => null) as (T & { error?: string }) | null;
   if (!res.ok || !data) throw new StoreError(res.status === 409 && data?.error ? data.error : 'The app could not be updated', res.status === 409 ? 409 : 503);
   return data;
+}
+
+/** Reads or changes the subjects and syllabuses, which live in the app. */
+export async function askSyllabus<T>(ask: Ask): Promise<T> {
+  const { syllabus } = await send<{ syllabus?: T }>({ syllabus: ask });
+  if (!syllabus) throw new StoreError('The app cannot do this until its own update is live', 503); // an older app answers { ok: true }
+  return syllabus;
 }
 
 type Office = { batches: { id: number; name: string; course: string }[]; places: Awaited<ReturnType<typeof websitePrograms>>; invoices: Invoice[] };

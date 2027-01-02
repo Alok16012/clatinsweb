@@ -43,7 +43,7 @@ export default async function LmsHub() {
       <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-10">
         <HubLink href="/admin/courses" icon="📚" title="Courses" desc="Programs, categories, curriculum, fees" count={courses.length} />
         <HubLink href="/admin/batches" icon="📅" title="Batches" desc="Dates, seats, fees, EMI, faculty" count={batches.length} />
-        <HubLink href={lmsLink('/admin/subjects')} external icon="📖" title="Subjects & Syllabus" desc="Chapters, topics, videos and notes" />
+        <HubLink href="/admin/subjects" icon="📖" title="Subjects & Syllabus" desc="Chapters, topics, videos and notes" />
         <HubLink href="/admin/faculty" icon="👨‍🏫" title="Faculty" desc="Shown on the site, in the app and in the CRM" count={faculty.length} />
       </div>
 
